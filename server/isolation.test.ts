@@ -1,0 +1,487 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { AddressInfo } from 'net';
+import type { Server } from 'http';
+import { createBaseApp } from './app';
+
+describe('REWIND API Multi-User Isolation, Validation & Cron Auth', () => {
+  let server: Server;
+  let baseUrl: string;
+  let tokenA = '';
+  let tokenB = '';
+  let userBTaskId = '';
+  let userBHabitId = '';
+
+  beforeAll(async () => {
+    process.env.CRON_SECRET = 'test-cron-secret-value';
+    const app = createBaseApp();
+    server = app.listen(0);
+    const addr = server.address() as AddressInfo;
+    baseUrl = `http://127.0.0.1:${addr.port}`;
+
+    // Sign in User A and User B via OTP/email session
+    const resA = await fetch(`${baseUrl}/api/auth/session`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'usera@university.edu', name: 'User A' }),
+    });
+    const dataA = (await resA.json()) as { token: string };
+    tokenA = dataA.token;
+
+    const resB = await fetch(`${baseUrl}/api/auth/session`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'userb@university.edu', name: 'User B' }),
+    });
+    const dataB = (await resB.json()) as { token: string };
+    tokenB = dataB.token;
+
+    // Create a distinct private task & habit for User B
+    const createTaskB = await fetch(`${baseUrl}/api/tasks`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${tokenB}`,
+      },
+      body: JSON.stringify({
+        title: 'User B Private Thesis Draft',
+        notes: 'Confidential notes',
+        urgent: false,
+        important: true,
+        dueAt: null,
+        estimateMin: 45,
+      }),
+    });
+    const createdTaskJson = (await createTaskB.json()) as { task: { id: string } };
+    userBTaskId = createdTaskJson.task.id;
+
+    const createHabitB = await fetch(`${baseUrl}/api/habits`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${tokenB}`,
+      },
+      body: JSON.stringify({ name: 'User B Private Habit', targetPerDay: 1 }),
+    });
+    const createdHabitJson = (await createHabitB.json()) as { habit: { id: string } };
+    userBHabitId = createdHabitJson.habit.id;
+  });
+
+  const originalGeminiKey = process.env.GEMINI_API_KEY;
+
+  afterAll(async () => {
+    if (originalGeminiKey !== undefined) {
+      process.env.GEMINI_API_KEY = originalGeminiKey;
+    } else {
+      delete process.env.GEMINI_API_KEY;
+    }
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  });
+
+  it('rejects unauthenticated requests to protected routes with 401', async () => {
+    const wsRes = await fetch(`${baseUrl}/api/workspace`);
+    expect(wsRes.status).toBe(401);
+
+    const tasksRes = await fetch(`${baseUrl}/api/tasks`);
+    expect(tasksRes.status).toBe(401);
+
+    const exportRes = await fetch(`${baseUrl}/api/export`);
+    expect(exportRes.status).toBe(401);
+
+    const feedbackRes = await fetch(`${baseUrl}/api/feedback`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ category: 'bug', message: 'Unauth test message' }),
+    });
+    expect(feedbackRes.status).toBe(401);
+
+    const adminRes = await fetch(`${baseUrl}/api/admin/summary`);
+    expect(adminRes.status).toBe(401);
+  });
+
+  it('prevents User A from reading User B tasks or habits', async () => {
+    const listARes = await fetch(`${baseUrl}/api/tasks`, {
+      headers: { Authorization: `Bearer ${tokenA}` },
+    });
+    expect(listARes.status).toBe(200);
+    const listA = (await listARes.json()) as { tasks: { id: string; title: string }[] };
+    expect(listA.tasks.some((t) => t.id === userBTaskId)).toBe(false);
+
+    const wsARes = await fetch(`${baseUrl}/api/workspace`, {
+      headers: { Authorization: `Bearer ${tokenA}` },
+    });
+    const wsA = (await wsARes.json()) as {
+      tasks: { id: string }[];
+      habits: { id: string }[];
+    };
+    expect(wsA.tasks.some((t) => t.id === userBTaskId)).toBe(false);
+    expect(wsA.habits.some((h) => h.id === userBHabitId)).toBe(false);
+  });
+
+  it('prevents User A from modifying, moving, timing, or deleting User B tasks and habits', async () => {
+    const patchRes = await fetch(`${baseUrl}/api/tasks/${userBTaskId}`, {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${tokenA}`,
+      },
+      body: JSON.stringify({ title: 'Tampered by User A', status: 'done' }),
+    });
+    expect(patchRes.status).toBe(404);
+
+    const moveRes = await fetch(`${baseUrl}/api/tasks/${userBTaskId}/move`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${tokenA}`,
+      },
+      body: JSON.stringify({ quadrant: 'Q4' }),
+    });
+    expect(moveRes.status).toBe(404);
+
+    const timeRes = await fetch(`${baseUrl}/api/time-logs`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${tokenA}`,
+      },
+      body: JSON.stringify({
+        taskId: userBTaskId,
+        startedAt: new Date(Date.now() - 60_000).toISOString(),
+        endedAt: new Date().toISOString(),
+      }),
+    });
+    expect(timeRes.status).toBe(404);
+
+    const delRes = await fetch(`${baseUrl}/api/tasks/${userBTaskId}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${tokenA}` },
+    });
+    expect(delRes.status).toBe(404);
+
+    const habitLogRes = await fetch(`${baseUrl}/api/habits/${userBHabitId}/log`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${tokenA}`,
+      },
+      body: JSON.stringify({ date: '2026-12-06', value: 1 }),
+    });
+    expect(habitLogRes.status).toBe(404);
+
+    const habitDelRes = await fetch(`${baseUrl}/api/habits/${userBHabitId}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${tokenA}` },
+    });
+    expect(habitDelRes.status).toBe(404);
+
+    // Verify User B task is completely untouched
+    const listBRes = await fetch(`${baseUrl}/api/tasks`, {
+      headers: { Authorization: `Bearer ${tokenB}` },
+    });
+    const listB = (await listBRes.json()) as {
+      tasks: { id: string; title: string; quadrant: string; status: string }[];
+    };
+    const userBTask = listB.tasks.find((t) => t.id === userBTaskId);
+    expect(userBTask).toBeDefined();
+    expect(userBTask?.title).toBe('User B Private Thesis Draft');
+    expect(userBTask?.quadrant).toBe('Q2');
+    expect(userBTask?.status).toBe('todo');
+  });
+
+  it('rejects invalid Zod task payloads with HTTP 400', async () => {
+    const badRes = await fetch(`${baseUrl}/api/tasks`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${tokenA}`,
+      },
+      body: JSON.stringify({
+        title: '',
+        urgent: true,
+        important: true,
+        estimateMin: 999,
+      }),
+    });
+    expect(badRes.status).toBe(400);
+  });
+
+  it('protects /api/cron/carryover with CRON_SECRET', async () => {
+    const unauthCron = await fetch(`${baseUrl}/api/cron/carryover`, {
+      method: 'POST',
+    });
+    expect(unauthCron.status).toBe(401);
+
+    const wrongCron = await fetch(`${baseUrl}/api/cron/carryover`, {
+      method: 'POST',
+      headers: { Authorization: 'Bearer wrong-secret' },
+    });
+    expect(wrongCron.status).toBe(401);
+
+    const validCron = await fetch(`${baseUrl}/api/cron/carryover`, {
+      method: 'POST',
+      headers: { Authorization: 'Bearer test-cron-secret-value' },
+    });
+    expect(validCron.status).toBe(200);
+    const json = (await validCron.json()) as { ok: boolean };
+    expect(json.ok).toBe(true);
+  });
+
+  it('enforces strict Zod validation on dates, time logs, and query filters', async () => {
+    const badDueRes = await fetch(`${baseUrl}/api/tasks`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${tokenB}`,
+      },
+      body: JSON.stringify({
+        title: 'Task with malformed date',
+        urgent: false,
+        important: true,
+        dueAt: 'not-a-valid-date',
+        estimateMin: 25,
+      }),
+    });
+    expect(badDueRes.status).toBe(400);
+
+    const badTimeLog = await fetch(`${baseUrl}/api/time-logs`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${tokenB}`,
+      },
+      body: JSON.stringify({
+        taskId: userBTaskId,
+        startedAt: '2026-12-06T12:00:00.000Z',
+        endedAt: '2026-12-06T11:00:00.000Z',
+      }),
+    });
+    expect(badTimeLog.status).toBe(400);
+
+    const badTaskDateFilter = await fetch(`${baseUrl}/api/tasks?date=12-06-2026`, {
+      headers: { Authorization: `Bearer ${tokenB}` },
+    });
+    expect(badTaskDateFilter.status).toBe(400);
+
+    const badExportFormat = await fetch(`${baseUrl}/api/export?format=xml`, {
+      headers: { Authorization: `Bearer ${tokenB}` },
+    });
+    expect(badExportFormat.status).toBe(400);
+  });
+
+  it('exports CSV and JSON strictly scoped to the authenticated user and neutralizes CSV formulas', async () => {
+    // Create a task for User A with a formula-like title
+    const createFormula = await fetch(`${baseUrl}/api/tasks`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${tokenA}`,
+      },
+      body: JSON.stringify({
+        title: '=SUM(1+1)',
+        notes: '',
+        urgent: false,
+        important: false,
+        dueAt: null,
+        estimateMin: 15,
+      }),
+    });
+    expect(createFormula.status).toBe(201);
+
+    const csvRes = await fetch(`${baseUrl}/api/export?format=csv`, {
+      headers: { Authorization: `Bearer ${tokenA}` },
+    });
+    expect(csvRes.status).toBe(200);
+    const csvText = await csvRes.text();
+    expect(csvText).toContain(`"'=SUM(1+1)"`);
+    expect(csvText).not.toContain('User B Private Thesis Draft');
+
+    const jsonRes = await fetch(`${baseUrl}/api/export?format=json`, {
+      headers: { Authorization: `Bearer ${tokenA}` },
+    });
+    expect(jsonRes.status).toBe(200);
+    const jsonData = (await jsonRes.json()) as { tasks: { title: string }[] };
+    expect(jsonData.tasks.some((t) => t.title === 'User B Private Thesis Draft')).toBe(false);
+  });
+
+  it('carries unfinished past-due tasks when saving Night Review and validates feedback & admin summary', async () => {
+    // Create a past-due task for User A
+    const pastDueIso = new Date(Date.now() - 48 * 60 * 60 * 1000).toISOString();
+    const pastTaskRes = await fetch(`${baseUrl}/api/tasks`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${tokenA}`,
+      },
+      body: JSON.stringify({
+        title: 'Past due lab report',
+        notes: '',
+        urgent: false,
+        important: true,
+        dueAt: pastDueIso,
+        estimateMin: 30,
+      }),
+    });
+    expect(pastTaskRes.status).toBe(201);
+
+    const reviewRes = await fetch(`${baseUrl}/api/reviews`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${tokenA}`,
+      },
+      body: JSON.stringify({
+        date: new Date().toISOString().slice(0, 10),
+        mood: 4,
+        wentWell: 'Protected Q2 study block',
+        didnt: 'Late evening distraction',
+        fix: 'Start with Q2 before messages',
+      }),
+    });
+    expect(reviewRes.status).toBe(200);
+    const reviewPayload = (await reviewRes.json()) as {
+      review: { id: string };
+      tasks: { title: string; status: string; carriedCount: number }[];
+    };
+    const carriedTask = reviewPayload.tasks.find((t) => t.title === 'Past due lab report');
+    expect(carriedTask?.status).toBe('carried');
+    expect(carriedTask?.carriedCount).toBeGreaterThanOrEqual(1);
+
+    // Feedback validation & submission
+    const badFeedback = await fetch(`${baseUrl}/api/feedback`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${tokenA}`,
+      },
+      body: JSON.stringify({ category: 'bug', message: 'hi', page: '/today', viewport: '1280x800' }),
+    });
+    expect(badFeedback.status).toBe(400);
+
+    const goodFeedback = await fetch(`${baseUrl}/api/feedback`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${tokenA}`,
+      },
+      body: JSON.stringify({
+        category: 'feedback',
+        message: 'Night review carry-over worked smoothly on tablet.',
+        page: '/review',
+        viewport: '820x1180',
+      }),
+    });
+    expect(goodFeedback.status).toBe(201);
+
+    // Admin summary returns aggregate counts without leaking private task titles
+    const summaryRes = await fetch(`${baseUrl}/api/admin/summary`, {
+      headers: { Authorization: `Bearer ${tokenA}` },
+    });
+    expect(summaryRes.status).toBe(200);
+    const summaryText = await summaryRes.text();
+    const summary = JSON.parse(summaryText) as {
+      totalUsers: number;
+      activeToday: number;
+      aiCallsToday: number;
+      feedbackCount: number;
+    };
+    expect(summary.totalUsers).toBeGreaterThanOrEqual(2);
+    expect(summary.feedbackCount).toBeGreaterThanOrEqual(1);
+    expect(summaryText).not.toContain('User B Private Thesis Draft');
+  });
+
+  it('clears sample workspace for User A without affecting User B', async () => {
+    const clearRes = await fetch(`${baseUrl}/api/workspace/clear-sample`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${tokenA}` },
+    });
+    expect(clearRes.status).toBe(200);
+    const cleared = (await clearRes.json()) as {
+      tasks: unknown[];
+      habits: unknown[];
+      reviews: unknown[];
+    };
+    expect(cleared.tasks).toHaveLength(0);
+    expect(cleared.habits).toHaveLength(0);
+    expect(cleared.reviews).toHaveLength(0);
+
+    const listBRes = await fetch(`${baseUrl}/api/tasks`, {
+      headers: { Authorization: `Bearer ${tokenB}` },
+    });
+    const listB = (await listBRes.json()) as { tasks: { id: string }[] };
+    expect(listB.tasks.some((t) => t.id === userBTaskId)).toBe(true);
+  });
+
+  it('enforces per-user daily AI rate limits on backend AI routes', async () => {
+    delete process.env.GEMINI_API_KEY;
+
+    for (let i = 0; i < 30; i += 1) {
+      const res = await fetch(`${baseUrl}/api/ai/parse-tasks`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${tokenA}`,
+        },
+        body: JSON.stringify({ input: `unique student task item ${i}` }),
+      });
+      // Without GEMINI_API_KEY configured in test env, server returns 503 after recording the quota call
+      expect(res.status).toBe(503);
+    }
+
+    // 31st distinct call for User A hits daily rate limit (429)
+    const limitedRes = await fetch(`${baseUrl}/api/ai/parse-tasks`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${tokenA}`,
+      },
+      body: JSON.stringify({ input: 'unique student task item 31' }),
+    });
+    expect(limitedRes.status).toBe(429);
+
+    // User B maintains an independent daily AI quota
+    const userBRes = await fetch(`${baseUrl}/api/ai/parse-tasks`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${tokenB}`,
+      },
+      body: JSON.stringify({ input: 'user b task prompt' }),
+    });
+    expect(userBRes.status).toBe(503);
+  });
+
+  it('deletes User A account without impacting User B data', async () => {
+    const goalRes = await fetch(`${baseUrl}/api/goals`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${tokenB}`,
+      },
+      body: JSON.stringify({ title: 'Build portfolio', category: 'projects', weeklyTargetHours: 4 }),
+    });
+    expect(goalRes.status).toBe(201);
+
+    const sleepRes = await fetch(`${baseUrl}/api/sleep-logs`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${tokenB}`,
+      },
+      body: JSON.stringify({ date: '2026-12-06', bedtime: '22:45', hours: 7.5 }),
+    });
+    expect(sleepRes.status).toBe(200);
+
+    const delARes = await fetch(`${baseUrl}/api/account`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${tokenA}` },
+    });
+    expect(delARes.status).toBe(200);
+
+    const listBRes = await fetch(`${baseUrl}/api/tasks`, {
+      headers: { Authorization: `Bearer ${tokenB}` },
+    });
+    expect(listBRes.status).toBe(200);
+    const listB = (await listBRes.json()) as { tasks: { id: string }[] };
+    expect(listB.tasks.some((t) => t.id === userBTaskId)).toBe(true);
+  });
+});

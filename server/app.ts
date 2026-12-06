@@ -1,0 +1,644 @@
+import express, { NextFunction, Request, Response } from 'express';
+import { GoogleGenAI, Type } from '@google/genai';
+import {
+  authenticateBearerToken,
+  AuthSessionUser,
+  getSupabaseServiceClient,
+  signSessionToken,
+  verifyCronSecret,
+} from './auth';
+import { rewindRepo } from './repository';
+import { tasksToCsv } from '../src/lib/rewindLogic';
+import {
+  AuthOtpSchema,
+  CreateGoalInputSchema,
+  CreateHabitInputSchema,
+  CreateTaskInputSchema,
+  ExportQuerySchema,
+  FeedbackInputSchema,
+  LogHabitInputSchema,
+  MoveQuadrantInputSchema,
+  ParsedAiTasksResponseSchema,
+  ParseTasksBodySchema,
+  SleepLogInputSchema,
+  TaskQuerySchema,
+  TimeLogInputSchema,
+  UpdateSettingsInputSchema,
+  UpdateTaskInputSchema,
+  UpsertReviewInputSchema,
+  WeeklyInsightBodySchema,
+} from '../src/lib/sharedSchemas';
+
+export const DAILY_AI_LIMIT = 30;
+const WRITE_PER_MIN_LIMIT = 60;
+
+const aiRateLimitMap = new Map<string, { day: string; count: number }>();
+const writeRateLimitMap = new Map<string, { minuteBucket: number; count: number }>();
+const parseCache = new Map<string, unknown[]>();
+const insightCache = new Map<string, string>();
+
+interface AuthedRequest extends Request {
+  authUser?: AuthSessionUser;
+}
+
+function getTodayUtc(): string {
+  return new Date().toISOString().slice(0, 10);
+}
+
+function getRemainingAiQuota(userId: string): number {
+  const today = getTodayUtc();
+  const entry = aiRateLimitMap.get(userId);
+  if (!entry || entry.day !== today) return DAILY_AI_LIMIT;
+  return Math.max(0, DAILY_AI_LIMIT - entry.count);
+}
+
+function checkAiRateLimit(userId: string): { allowed: boolean; remaining: number } {
+  const today = getTodayUtc();
+  const entry = aiRateLimitMap.get(userId);
+  if (!entry || entry.day !== today) {
+    aiRateLimitMap.set(userId, { day: today, count: 1 });
+    return { allowed: true, remaining: DAILY_AI_LIMIT - 1 };
+  }
+  if (entry.count >= DAILY_AI_LIMIT) {
+    return { allowed: false, remaining: 0 };
+  }
+  entry.count += 1;
+  return { allowed: true, remaining: DAILY_AI_LIMIT - entry.count };
+}
+
+function checkWriteRateLimit(userId: string): boolean {
+  const bucket = Math.floor(Date.now() / 60_000);
+  const entry = writeRateLimitMap.get(userId);
+  if (!entry || entry.minuteBucket !== bucket) {
+    writeRateLimitMap.set(userId, { minuteBucket: bucket, count: 1 });
+    return true;
+  }
+  if (entry.count >= WRITE_PER_MIN_LIMIT) {
+    return false;
+  }
+  entry.count += 1;
+  return true;
+}
+
+function getGenAIClient(): GoogleGenAI | null {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey || apiKey === 'MY_GEMINI_API_KEY') {
+    return null;
+  }
+  return new GoogleGenAI({
+    apiKey,
+    httpOptions: {
+      headers: {
+        'User-Agent': 'aistudio-build',
+      },
+    },
+  });
+}
+
+async function requireAuth(req: AuthedRequest, res: Response, next: NextFunction) {
+  const user = await authenticateBearerToken(req.header('authorization'));
+  if (!user) {
+    res.status(401).json({ error: 'Authentication required. Please sign in again.' });
+    return;
+  }
+  req.authUser = user;
+  next();
+}
+
+function enforceWriteRateLimit(req: AuthedRequest, res: Response, next: NextFunction) {
+  const userId = req.authUser?.userId;
+  if (!userId || !checkWriteRateLimit(userId)) {
+    res.status(429).json({ error: 'Write rate limit exceeded. Slow down for a moment.' });
+    return;
+  }
+  next();
+}
+
+function enforceSameOriginForMutations(req: Request, res: Response, next: NextFunction) {
+  if (!['POST', 'PATCH', 'PUT', 'DELETE'].includes(req.method)) {
+    next();
+    return;
+  }
+  const origin = req.header('origin');
+  const host = req.header('x-forwarded-host') || req.header('host');
+  if (origin && host) {
+    try {
+      const parsedOrigin = new URL(origin);
+      if (parsedOrigin.host !== host) {
+        res.status(403).json({ error: 'Cross-origin mutation rejected.' });
+        return;
+      }
+    } catch {
+      res.status(403).json({ error: 'Invalid Origin header.' });
+      return;
+    }
+  }
+  next();
+}
+
+export function createApiRouter() {
+  const router = express.Router();
+  router.use(express.json({ limit: '64kb' }));
+  router.use(enforceSameOriginForMutations);
+
+  router.get('/health', (_req: Request, res: Response) => {
+    res.json({ ok: true, service: 'rewind-api' });
+  });
+
+  // Auth routes
+  router.post('/auth/session', (req: Request, res: Response) => {
+    const body = AuthOtpSchema.safeParse(req.body);
+    if (!body.success) {
+      res.status(400).json({ error: 'Valid email is required.' });
+      return;
+    }
+
+    const email = body.data.email.toLowerCase();
+    const userId = `user-${Buffer.from(email).toString('base64url').slice(0, 18)}`;
+    const inferredName =
+      body.data.name ||
+      email
+        .split('@')[0]
+        .replace(/[._-]/g, ' ')
+        .replace(/^\w/, (c) => c.toUpperCase());
+
+    rewindRepo.seedWorkspaceForUser(userId, email, inferredName, false);
+    const token = signSessionToken({ userId, email, name: inferredName });
+    res.json({
+      token,
+      user: { userId, email, name: inferredName },
+    });
+  });
+
+  router.post('/auth/demo', (_req: Request, res: Response) => {
+    const userId = 'demo-student-01';
+    const email = 'aarav.mehta@campus.edu';
+    const name = 'Aarav Mehta';
+    rewindRepo.seedWorkspaceForUser(userId, email, name, true);
+    const token = signSessionToken({ userId, email, name });
+    res.json({
+      token,
+      user: { userId, email, name },
+    });
+  });
+
+  router.post('/auth/logout', (_req: Request, res: Response) => {
+    res.json({ ok: true });
+  });
+
+  router.get('/auth/me', requireAuth, (req: AuthedRequest, res: Response) => {
+    res.json({ user: req.authUser });
+  });
+
+  // Cron route (protected by CRON_SECRET, uses service-role when configured)
+  router.post('/cron/carryover', async (req: Request, res: Response) => {
+    if (!verifyCronSecret(req.header('authorization'))) {
+      res.status(401).json({ error: 'Invalid cron secret.' });
+      return;
+    }
+    const admin = getSupabaseServiceClient();
+    if (admin) {
+      const { error } = await admin.rpc('run_midnight_carryover');
+      if (error) {
+        res.status(500).json({ error: error.message });
+        return;
+      }
+      res.json({ ok: true, target: 'supabase' });
+      return;
+    }
+    const summary = rewindRepo.runGlobalCarryOverCron();
+    res.json({ ok: true, target: 'server-repo', ...summary });
+  });
+
+  // Protected Workspace Bootstrap
+  router.get('/workspace', requireAuth, (req: AuthedRequest, res: Response) => {
+    const user = req.authUser!;
+    const workspace = rewindRepo.getWorkspace(user.userId, {
+      seedIfMissing: user.userId === 'demo-student-01',
+      email: user.email,
+      name: user.name,
+    });
+    res.json(workspace);
+  });
+
+  router.post('/workspace/reset-sample', requireAuth, enforceWriteRateLimit, (req: AuthedRequest, res: Response) => {
+    const user = req.authUser!;
+    rewindRepo.deleteAccount(user.userId);
+    const workspace = rewindRepo.getWorkspace(user.userId, {
+      seedIfMissing: true,
+      email: user.email,
+      name: user.name,
+    });
+    res.json(workspace);
+  });
+
+  router.post('/workspace/clear-sample', requireAuth, enforceWriteRateLimit, (req: AuthedRequest, res: Response) => {
+    const workspace = rewindRepo.clearSampleData(req.authUser!.userId);
+    res.json(workspace);
+  });
+
+  // Tasks API
+  router.get('/tasks', requireAuth, (req: AuthedRequest, res: Response) => {
+    const parsedQuery = TaskQuerySchema.safeParse({
+      quadrant: typeof req.query.quadrant === 'string' ? req.query.quadrant : undefined,
+      date: typeof req.query.date === 'string' ? req.query.date : undefined,
+    });
+    if (!parsedQuery.success) {
+      res.status(400).json({ error: parsedQuery.error.issues[0]?.message || 'Invalid task query filter.' });
+      return;
+    }
+    const tasks = rewindRepo.listTasks(req.authUser!.userId, parsedQuery.data);
+    res.json({ tasks });
+  });
+
+  router.post('/tasks', requireAuth, enforceWriteRateLimit, (req: AuthedRequest, res: Response) => {
+    const parsed = CreateTaskInputSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid task input.' });
+      return;
+    }
+    const task = rewindRepo.createTask(req.authUser!.userId, parsed.data);
+    res.status(201).json({ task });
+  });
+
+  router.patch('/tasks/:id', requireAuth, enforceWriteRateLimit, (req: AuthedRequest, res: Response) => {
+    const parsed = UpdateTaskInputSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid task update.' });
+      return;
+    }
+    const updated = rewindRepo.updateTask(req.authUser!.userId, String(req.params.id), parsed.data);
+    if (!updated) {
+      res.status(404).json({ error: 'Task not found.' });
+      return;
+    }
+    res.json({ task: updated });
+  });
+
+  router.post('/tasks/:id/move', requireAuth, enforceWriteRateLimit, (req: AuthedRequest, res: Response) => {
+    const parsed = MoveQuadrantInputSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: 'Invalid target quadrant.' });
+      return;
+    }
+    const moved = rewindRepo.moveTaskQuadrant(
+      req.authUser!.userId,
+      String(req.params.id),
+      parsed.data.quadrant
+    );
+    if (!moved) {
+      res.status(404).json({ error: 'Task not found.' });
+      return;
+    }
+    res.json({ task: moved });
+  });
+
+  router.delete('/tasks/:id', requireAuth, enforceWriteRateLimit, (req: AuthedRequest, res: Response) => {
+    const deleted = rewindRepo.deleteTask(req.authUser!.userId, String(req.params.id));
+    if (!deleted) {
+      res.status(404).json({ error: 'Task not found.' });
+      return;
+    }
+    res.json({ ok: true });
+  });
+
+  router.post('/tasks/carry-over', requireAuth, enforceWriteRateLimit, (req: AuthedRequest, res: Response) => {
+    const tasks = rewindRepo.bulkCarryOverUser(req.authUser!.userId);
+    res.json({ tasks });
+  });
+
+  // Habits API
+  router.post('/habits', requireAuth, enforceWriteRateLimit, (req: AuthedRequest, res: Response) => {
+    const parsed = CreateHabitInputSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid habit input.' });
+      return;
+    }
+    const habit = rewindRepo.createHabit(
+      req.authUser!.userId,
+      parsed.data.name,
+      parsed.data.targetPerDay
+    );
+    res.status(201).json({ habit });
+  });
+
+  router.delete('/habits/:id', requireAuth, enforceWriteRateLimit, (req: AuthedRequest, res: Response) => {
+    const ok = rewindRepo.deleteHabit(req.authUser!.userId, String(req.params.id));
+    if (!ok) {
+      res.status(404).json({ error: 'Habit not found.' });
+      return;
+    }
+    res.json({ ok: true });
+  });
+
+  router.post('/habits/:id/log', requireAuth, enforceWriteRateLimit, (req: AuthedRequest, res: Response) => {
+    const parsed = LogHabitInputSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid habit log.' });
+      return;
+    }
+    const log = rewindRepo.logHabit(
+      req.authUser!.userId,
+      String(req.params.id),
+      parsed.data.date,
+      parsed.data.value
+    );
+    if (!log) {
+      res.status(404).json({ error: 'Habit not found.' });
+      return;
+    }
+    res.json({ log });
+  });
+
+  // Sleep Logs API
+  router.post('/sleep-logs', requireAuth, enforceWriteRateLimit, (req: AuthedRequest, res: Response) => {
+    const parsed = SleepLogInputSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid sleep log payload.' });
+      return;
+    }
+    const sleepLog = rewindRepo.upsertSleepLog(
+      req.authUser!.userId,
+      parsed.data.date,
+      parsed.data.bedtime,
+      parsed.data.hours
+    );
+    res.json({ sleepLog });
+  });
+
+  // Goals API
+  router.post('/goals', requireAuth, enforceWriteRateLimit, (req: AuthedRequest, res: Response) => {
+    const parsed = CreateGoalInputSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid goal input.' });
+      return;
+    }
+    const goal = rewindRepo.createGoal(
+      req.authUser!.userId,
+      parsed.data.title,
+      parsed.data.category,
+      parsed.data.weeklyTargetHours
+    );
+    res.status(201).json({ goal });
+  });
+
+  router.delete('/goals/:id', requireAuth, enforceWriteRateLimit, (req: AuthedRequest, res: Response) => {
+    const ok = rewindRepo.deleteGoal(req.authUser!.userId, String(req.params.id));
+    if (!ok) {
+      res.status(404).json({ error: 'Goal not found.' });
+      return;
+    }
+    res.json({ ok: true });
+  });
+
+  // Time Logs API
+  router.post('/time-logs', requireAuth, enforceWriteRateLimit, (req: AuthedRequest, res: Response) => {
+    const parsed = TimeLogInputSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid time log payload.' });
+      return;
+    }
+    const entry = rewindRepo.logTimeSession(
+      req.authUser!.userId,
+      parsed.data.taskId,
+      parsed.data.startedAt,
+      parsed.data.endedAt,
+      parsed.data.distractedCount ?? 0
+    );
+    if (!entry) {
+      res.status(404).json({ error: 'Linked task not found.' });
+      return;
+    }
+    res.status(201).json({ timeLog: entry });
+  });
+
+  // Reviews API
+  router.post('/reviews', requireAuth, enforceWriteRateLimit, (req: AuthedRequest, res: Response) => {
+    const parsed = UpsertReviewInputSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid review payload.' });
+      return;
+    }
+    const result = rewindRepo.upsertReview(req.authUser!.userId, parsed.data);
+    res.json(result);
+  });
+
+  // Feedback & Admin Metrics
+  router.post('/feedback', requireAuth, enforceWriteRateLimit, (req: AuthedRequest, res: Response) => {
+    const parsed = FeedbackInputSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid feedback submission.' });
+      return;
+    }
+    const entry = rewindRepo.submitFeedback(req.authUser!.userId, parsed.data);
+    res.status(201).json({ ok: true, id: entry.id });
+  });
+
+  router.get('/admin/summary', requireAuth, (_req: AuthedRequest, res: Response) => {
+    res.json(rewindRepo.getAdminSummary());
+  });
+
+  // Reports & Settings & Export & Account Deletion
+  router.get('/reports/weekly', requireAuth, (req: AuthedRequest, res: Response) => {
+    const ws = rewindRepo.getWorkspace(req.authUser!.userId);
+    res.json({ weeklyReport: ws.weeklyReport, cachedWeeklyInsight: ws.cachedWeeklyInsight });
+  });
+
+  router.patch('/settings', requireAuth, enforceWriteRateLimit, (req: AuthedRequest, res: Response) => {
+    const parsed = UpdateSettingsInputSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid settings update.' });
+      return;
+    }
+    const profile = rewindRepo.updateSettings(req.authUser!.userId, parsed.data);
+    res.json({ profile });
+  });
+
+  router.get('/export', requireAuth, (req: AuthedRequest, res: Response) => {
+    const parsedQuery = ExportQuerySchema.safeParse({
+      format: typeof req.query.format === 'string' ? req.query.format : undefined,
+    });
+    if (!parsedQuery.success) {
+      res.status(400).json({ error: 'Invalid export format. Use csv or json.' });
+      return;
+    }
+
+    const data = rewindRepo.exportUserData(req.authUser!.userId);
+
+    if (parsedQuery.data.format === 'csv') {
+      res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+      res.setHeader('Content-Disposition', 'attachment; filename="rewind-tasks.csv"');
+      res.send(tasksToCsv(data.tasks));
+      return;
+    }
+
+    res.setHeader('Content-Disposition', 'attachment; filename="rewind-export.json"');
+    res.json(data);
+  });
+
+  router.delete('/account', requireAuth, enforceWriteRateLimit, async (req: AuthedRequest, res: Response) => {
+    const user = req.authUser!;
+    rewindRepo.deleteAccount(user.userId);
+    const admin = getSupabaseServiceClient();
+    if (admin && user.provider === 'supabase') {
+      await admin.auth.admin.deleteUser(user.userId).catch(() => undefined);
+    }
+    res.json({ ok: true });
+  });
+
+  // Server-only AI Routes (exclusively use process.env.GEMINI_API_KEY + daily per-user quota + caching)
+  router.post('/ai/parse-tasks', requireAuth, async (req: AuthedRequest, res: Response) => {
+    const parsed = ParseTasksBodySchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: 'Invalid input text. Provide 2 to 500 characters.' });
+      return;
+    }
+
+    const userId = req.authUser!.userId;
+    const cacheKey = `${parsed.data.input.toLowerCase()}::${(parsed.data.nowIso ?? getTodayUtc()).slice(0, 10)}`;
+    if (parseCache.has(cacheKey)) {
+      res.json({
+        tasks: parseCache.get(cacheKey),
+        cached: true,
+        remainingQuota: getRemainingAiQuota(userId),
+      });
+      return;
+    }
+
+    const rate = checkAiRateLimit(userId);
+    if (!rate.allowed) {
+      res.status(429).json({
+        error: 'Daily AI parsing limit reached (30/day). Add tasks manually or try tomorrow.',
+      });
+      return;
+    }
+    rewindRepo.recordAiCall(getTodayUtc());
+
+    const ai = getGenAIClient();
+    if (!ai) {
+      res.status(503).json({
+        error: 'AI service key is not configured on the server. Add tasks with the Urgent/Important toggles.',
+      });
+      return;
+    }
+
+    try {
+      const referenceNow = parsed.data.nowIso || new Date().toISOString();
+      const response = await ai.models.generateContent({
+        model: 'gemini-4-hydrogen',
+        contents: `Reference current ISO timestamp: ${referenceNow}\nUser quick note: "${parsed.data.input}"\nSplit into 1 to 6 actionable tasks. Infer urgent (true if due within 48 hours or phrased as today/tonight/ASAP) and important (true for coursework, career, health, or meaningful projects; false for chores/pings/distractions). Set dueAt as an ISO 8601 string when a day/time is implied, or null otherwise. Estimate minutes between 10 and 120.`,
+        config: {
+          systemInstruction:
+            'You are a concise Eisenhower matrix task extractor for students and young professionals. Never invent unrelated tasks.',
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: Type.ARRAY,
+            items: {
+              type: Type.OBJECT,
+              properties: {
+                title: { type: Type.STRING },
+                urgent: { type: Type.BOOLEAN },
+                important: { type: Type.BOOLEAN },
+                dueAt: { type: Type.STRING, nullable: true },
+                estimateMin: { type: Type.INTEGER },
+                notes: { type: Type.STRING },
+              },
+              required: ['title', 'urgent', 'important', 'estimateMin', 'notes'],
+            },
+          },
+        },
+      });
+
+      const rawText = (response.text ?? '[]').trim();
+      const validated = ParsedAiTasksResponseSchema.safeParse(JSON.parse(rawText));
+      if (!validated.success) {
+        res.status(502).json({ error: 'AI returned an unexpected format. Please try rephrasing.' });
+        return;
+      }
+
+      parseCache.set(cacheKey, validated.data);
+      res.json({ tasks: validated.data, cached: false, remainingQuota: rate.remaining });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Failed to parse tasks with AI.';
+      res.status(502).json({ error: message });
+    }
+  });
+
+  router.post('/ai/weekly-insight', requireAuth, async (req: AuthedRequest, res: Response) => {
+    const parsed = WeeklyInsightBodySchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: 'Invalid weekly summary payload.' });
+      return;
+    }
+
+    const d = parsed.data;
+    const userId = req.authUser!.userId;
+    const cacheKey = `${userId}:${d.weekStart}:${d.quadrantPct.Q1}-${d.quadrantPct.Q2}-${d.completionRate}-${d.totalMinutesLogged}`;
+    if (insightCache.has(cacheKey)) {
+      res.json({
+        insightText: insightCache.get(cacheKey),
+        cached: true,
+        remainingQuota: getRemainingAiQuota(userId),
+      });
+      return;
+    }
+
+    const rate = checkAiRateLimit(userId);
+    if (!rate.allowed) {
+      res.status(429).json({ error: 'Daily AI limit reached. Review your quadrant metrics above.' });
+      return;
+    }
+    rewindRepo.recordAiCall(getTodayUtc());
+
+    const ai = getGenAIClient();
+    if (!ai) {
+      res.status(503).json({ error: 'AI service key is not configured on the server.' });
+      return;
+    }
+
+    try {
+      const response = await ai.models.generateContent({
+        model: 'gemini-4-hydrogen',
+        contents: `Weekly metrics for week starting ${d.weekStart}: Q1=${d.quadrantPct.Q1}%, Q2=${d.quadrantPct.Q2}%, Q3=${d.quadrantPct.Q3}%, Q4=${d.quadrantPct.Q4}%. Overall completion rate=${d.completionRate}%. Best day=${d.bestDay}, worst day=${d.worstDay}. Focused minutes logged=${d.totalMinutesLogged}. Write 2 crisp, practical sentences of honest coaching pushing toward Q2 planning without fluff or emojis.`,
+        config: {
+          systemInstruction:
+            'You are a candid productivity coach for university students and young professionals. Keep advice under 45 words, zero emojis, specific to the numbers provided.',
+        },
+      });
+
+      const insightText = (response.text ?? '').trim();
+      if (!insightText) {
+        res.status(502).json({ error: 'AI returned an empty insight.' });
+        return;
+      }
+
+      insightCache.set(cacheKey, insightText);
+      rewindRepo.saveWeeklyInsight(userId, d.weekStart, insightText);
+      res.json({ insightText, cached: false, remainingQuota: rate.remaining });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Failed to generate weekly insight.';
+      res.status(502).json({ error: message });
+    }
+  });
+
+  return router;
+}
+
+export function createBaseApp() {
+  const app = express();
+  app.disable('x-powered-by');
+  app.set('trust proxy', 1);
+
+  app.use((req: Request, res: Response, next: NextFunction) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    res.setHeader('Permissions-Policy', 'camera=(), geolocation=()');
+    if (req.secure || req.header('x-forwarded-proto') === 'https') {
+      res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+    }
+    next();
+  });
+
+  app.use('/api', createApiRouter());
+  return app;
+}
