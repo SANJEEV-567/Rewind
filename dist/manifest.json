@@ -1,0 +1,31 @@
+{
+  "id": "/",
+  "name": "REWIND — Daily Planner & Matrix",
+  "short_name": "REWIND",
+  "description": "Stop firefighting. Start planning. Eisenhower matrix task manager, forgiving habit streaks, and 30-second night reviews.",
+  "start_url": "/today",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#F3F5FA",
+  "theme_color": "#3347D9",
+  "icons": [
+    {
+      "src": "/pwa-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/pwa-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/pwa-maskable-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
