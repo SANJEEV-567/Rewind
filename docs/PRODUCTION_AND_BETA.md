@@ -12,7 +12,7 @@ Configure these variables in Vercel / hosting secrets and local `.env` (never co
 | `GEMINI_API_KEY` | Server only | Gemini AI key for `/api/ai/parse-tasks` and `/api/ai/weekly-insight` |
 | `REWIND_SESSION_SECRET` | Server only | HMAC-SHA256 secret signing local/preview auth tokens (`>= 32` random bytes) |
 | `CRON_SECRET` | Server only | Bearer token authenticating `POST /api/cron/carryover` |
-| `RESEND_API_KEY` | Server only | Resend API key for transactional email OTP / weekly digest |
+| `RESEND_API_KEY` | Server only | Resend API key for transactional email weekly digest / confirmation |
 | `VAPID_PUBLIC_KEY` | Client + Server | Web Push public key |
 | `VAPID_PRIVATE_KEY` | Server only | Web Push private key |
 | `SENTRY_DSN` | Server / Build | Error tracking DSN (strip task/review payloads in `beforeSend`) |
@@ -31,7 +31,7 @@ Configure these variables in Vercel / hosting secrets and local `.env` (never co
    - `supabase/migrations/0002_rewind_rls_and_jobs.sql`
    - `supabase/migrations/0003_feedback_and_onboarding.sql`
 3. Verify RLS is active on every user table (`profiles`, `tasks`, `habits`, `habit_logs`, `time_logs`, `reviews`, `weekly_reports`, `push_subscriptions`, `ai_usage`, `user_feedback`) and test with two non-admin users that User A cannot read/mutate User B rows.
-4. Enable Google OAuth and Email OTP in **Authentication → Providers**, adding your production domain and `http://localhost:3000` to **Redirect URLs**.
+4. Enable Email + Password authentication in **Authentication → Providers**, adding your production domain and `http://localhost:3000` to **Redirect URLs**.
 5. Schedule nightly carry-over in Supabase `pg_cron` (or Vercel Cron hitting `POST /api/cron/carryover` with `Authorization: Bearer $CRON_SECRET`):
    ```sql
    select cron.schedule(
@@ -69,7 +69,7 @@ Configure these variables in Vercel / hosting secrets and local `.env` (never co
 ## 5. Manual Launch Verification Checklist
 
 - [ ] Desktop `1440px`, Laptop `1280px`, Tablet `820px`, Mobile `390px`: zero horizontal scroll, 44px+ buttons, dark/light contrast check.
-- [ ] Cold incognito sign-up (Email OTP & Google) -> 3-step onboarding -> Today shows Q1 (max 3), Q2 hero, Habits, Focus Timer.
+- [ ] Cold incognito sign-up (Email + Password) -> 3-step onboarding -> Today shows Q1 (max 3), Q2 hero, Habits, Focus Timer.
 - [ ] Quick Add (`N`) -> 2-toggle Q2 task -> Matrix drag/move -> Complete -> Undo toast works.
 - [ ] Natural-language parse (`"gym at 6, finish report tomorrow"`) -> confirm preview -> saved to backend.
 - [ ] Focus timer start/stop (`>= 1s`) -> persists to `time_logs` and updates `Today's focus total`.

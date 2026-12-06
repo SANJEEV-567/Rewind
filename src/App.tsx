@@ -19,7 +19,6 @@ import {
   getAuthToken,
   logHabitApi,
   logTimeSessionApi,
-  loginDemoSession,
   logoutSession,
   moveTaskQuadrantApi,
   setAuthToken,
@@ -142,10 +141,13 @@ function RewindApp() {
 
     async function initAuth() {
       if (supabase) {
-        const { data } = await supabase.auth.getSession();
+        const [{ data: sessionData }, { data: userData }] = await Promise.all([
+          supabase.auth.getSession(),
+          supabase.auth.getUser(),
+        ]);
         if (!active) return;
-        if (data.session?.access_token) {
-          setAuthToken(data.session.access_token);
+        if (sessionData.session?.access_token && userData.user) {
+          setAuthToken(sessionData.session.access_token);
           setIsAuthenticated(true);
         } else {
           setAuthToken(null);
@@ -155,18 +157,10 @@ function RewindApp() {
         return;
       }
 
-      // Preview/local server mode: establish signed session if none yet unless user explicitly signed out
-      if (!getAuthToken()) {
-        try {
-          await loginDemoSession();
-          if (active) setIsAuthenticated(true);
-        } catch {
-          if (active) setIsAuthenticated(false);
-        }
-      } else if (active) {
-        setIsAuthenticated(true);
+      if (active) {
+        setIsAuthenticated(Boolean(getAuthToken()));
+        setAuthReady(true);
       }
-      if (active) setAuthReady(true);
     }
 
     void initAuth();
@@ -678,16 +672,11 @@ function RewindApp() {
   if (route === '/') {
     return (
       <LandingPage
-        onNavigate={async (target) => {
+        onNavigate={(target) => {
           if (PROTECTED_ROUTES.includes(target) && !isAuthenticated) {
-            try {
-              await loginDemoSession();
-              setIsAuthenticated(true);
-            } catch {
-              setRedirectAfterLogin(target);
-              navigate('/login');
-              return;
-            }
+            setRedirectAfterLogin(target);
+            navigate('/login');
+            return;
           }
           navigate(target);
         }}
@@ -717,6 +706,14 @@ function RewindApp() {
 
   if (route === '/terms') {
     return <TermsPage onNavigate={navigate} />;
+  }
+
+  if (!authReady || (PROTECTED_ROUTES.includes(route) && !isAuthenticated)) {
+    return (
+      <div className="min-h-screen bg-[var(--bg-canvas)] flex items-center justify-center p-6">
+        <div className="h-6 w-36 rounded-lg bg-[var(--bg-subtle)] animate-pulse" />
+      </div>
+    );
   }
 
   const ws = workspaceQuery.data;

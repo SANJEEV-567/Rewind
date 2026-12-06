@@ -36,6 +36,7 @@ export interface FeedbackRecord {
 
 export interface UserWorkspaceRecord {
   profile: UserProfile;
+  passwordHash?: string;
   tasks: Task[];
   habits: Habit[];
   habitLogs: HabitLog[];
@@ -54,6 +55,7 @@ export interface UserWorkspaceRecord {
  */
 export class RewindRepository {
   private users = new Map<string, UserWorkspaceRecord>();
+  private userIdByEmail = new Map<string, string>();
   private feedbackList: FeedbackRecord[] = [];
   private aiCallsTodayByDate = new Map<string, number>();
 
@@ -126,6 +128,36 @@ export class RewindRepository {
     };
     this.users.set(userId, emptyRecord);
     return emptyRecord;
+  }
+
+  registerEmailPasswordUser(
+    email: string,
+    passwordHash: string,
+    name?: string
+  ): UserWorkspaceRecord | null {
+    const normalizedEmail = email.trim().toLowerCase();
+    if (this.userIdByEmail.has(normalizedEmail)) {
+      return null;
+    }
+    const userId = `user-${Buffer.from(normalizedEmail).toString('base64url').slice(0, 18)}`;
+    const inferredName =
+      name?.trim() ||
+      normalizedEmail
+        .split('@')[0]
+        .replace(/[._-]/g, ' ')
+        .replace(/^\w/, (c) => c.toUpperCase());
+
+    const record = this.ensureUser(userId, true, normalizedEmail, inferredName, false);
+    record.passwordHash = passwordHash;
+    this.userIdByEmail.set(normalizedEmail, userId);
+    return record;
+  }
+
+  findUserByEmail(email: string): UserWorkspaceRecord | null {
+    const normalizedEmail = email.trim().toLowerCase();
+    const userId = this.userIdByEmail.get(normalizedEmail);
+    if (!userId) return null;
+    return this.users.get(userId) ?? null;
   }
 
   seedWorkspaceForUser(
@@ -626,6 +658,10 @@ export class RewindRepository {
   }
 
   deleteAccount(userId: string): boolean {
+    const existing = this.users.get(userId);
+    if (existing?.profile.email) {
+      this.userIdByEmail.delete(existing.profile.email.toLowerCase());
+    }
     this.feedbackList = this.feedbackList.filter((f) => f.userId !== userId);
     return this.users.delete(userId);
   }

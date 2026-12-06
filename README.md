@@ -35,7 +35,7 @@ A responsive daily-life tracker and Eisenhower matrix task manager for students 
     │   └── PomodoroTimer.tsx          # Task-linked focus session logger
     └── pages/
         ├── LandingPage.tsx            # / (Hero + interactive matrix preview)
-        ├── LoginPage.tsx              # /login (Google & Email OTP flow)
+        ├── LoginPage.tsx              # /login (Email + Password sign-in and sign-up)
         ├── TodayPage.tsx              # /today (Capped Q1, Q2 prompt, Pomodoro, nudges, habits)
         ├── MatrixPage.tsx             # /matrix (2x2 drag-and-drop Eisenhower grid)
         ├── ReviewPage.tsx             # /review (30-second night review + history)
@@ -63,7 +63,7 @@ A responsive daily-life tracker and Eisenhower matrix task manager for students 
 
 1. **Supabase**:
    - Create a Supabase project and run `supabase/migrations/0001_init.sql` in the SQL Editor (followed by `supabase/seed.sql` for sample data).
-   - Enable Google and Email OTP providers under Authentication -> Providers.
+   - Enable Email + Password authentication under Authentication -> Providers.
    - Schedule `select public.run_midnight_carryover();` via `pg_cron` at `00:05` daily.
 2. **Vercel**:
    - Connect your GitHub repository to Vercel (`npm run build` / output `dist`).

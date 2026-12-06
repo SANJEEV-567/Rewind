@@ -101,19 +101,26 @@ async function apiFetch<T>(
   return (await res.text()) as unknown as T;
 }
 
-export async function loginDemoSession(): Promise<{ token: string; user: { userId: string; email: string; name: string } }> {
+export async function loginWithPasswordApi(
+  email: string,
+  password: string
+): Promise<{ token: string; user: { userId: string; email: string; name: string } }> {
   const data = await apiFetch<{ token: string; user: { userId: string; email: string; name: string } }>(
-    '/api/auth/demo',
-    { method: 'POST', body: JSON.stringify({}) }
+    '/api/auth/login',
+    { method: 'POST', body: JSON.stringify({ email, password }) }
   );
   setAuthToken(data.token);
   return data;
 }
 
-export async function loginEmailSession(email: string, name?: string) {
+export async function signupWithPasswordApi(
+  email: string,
+  password: string,
+  name?: string
+): Promise<{ token: string; user: { userId: string; email: string; name: string } }> {
   const data = await apiFetch<{ token: string; user: { userId: string; email: string; name: string } }>(
-    '/api/auth/session',
-    { method: 'POST', body: JSON.stringify({ email, name }) }
+    '/api/auth/signup',
+    { method: 'POST', body: JSON.stringify({ email, password, name }) }
   );
   setAuthToken(data.token);
   return data;

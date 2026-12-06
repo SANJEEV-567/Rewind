@@ -18,19 +18,27 @@ describe('REWIND API Multi-User Isolation, Validation & Cron Auth', () => {
     const addr = server.address() as AddressInfo;
     baseUrl = `http://127.0.0.1:${addr.port}`;
 
-    // Sign in User A and User B via OTP/email session
-    const resA = await fetch(`${baseUrl}/api/auth/session`, {
+    // Sign up User A and User B via email + password
+    const resA = await fetch(`${baseUrl}/api/auth/signup`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email: 'usera@university.edu', name: 'User A' }),
+      body: JSON.stringify({
+        email: 'usera@university.edu',
+        password: 'Password123!',
+        name: 'User A',
+      }),
     });
     const dataA = (await resA.json()) as { token: string };
     tokenA = dataA.token;
 
-    const resB = await fetch(`${baseUrl}/api/auth/session`, {
+    const resB = await fetch(`${baseUrl}/api/auth/signup`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email: 'userb@university.edu', name: 'User B' }),
+      body: JSON.stringify({
+        email: 'userb@university.edu',
+        password: 'Password456!',
+        name: 'User B',
+      }),
     });
     const dataB = (await resB.json()) as { token: string };
     tokenB = dataB.token;
@@ -75,6 +83,38 @@ describe('REWIND API Multi-User Isolation, Validation & Cron Auth', () => {
       delete process.env.GEMINI_API_KEY;
     }
     await new Promise<void>((resolve) => server.close(() => resolve()));
+  });
+
+  it('enforces email + password authentication (valid login, wrong password 401, duplicate signup 409, short password 400)', async () => {
+    const shortRes = await fetch(`${baseUrl}/api/auth/signup`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'short@university.edu', password: '123' }),
+    });
+    expect(shortRes.status).toBe(400);
+
+    const dupRes = await fetch(`${baseUrl}/api/auth/signup`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'userb@university.edu', password: 'Password456!' }),
+    });
+    expect(dupRes.status).toBe(409);
+
+    const wrongPwdRes = await fetch(`${baseUrl}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'userb@university.edu', password: 'WrongPassword!' }),
+    });
+    expect(wrongPwdRes.status).toBe(401);
+
+    const validLoginRes = await fetch(`${baseUrl}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'userb@university.edu', password: 'Password456!' }),
+    });
+    expect(validLoginRes.status).toBe(200);
+    const loginJson = (await validLoginRes.json()) as { token: string };
+    expect(loginJson.token).toBeTruthy();
   });
 
   it('rejects unauthenticated requests to protected routes with 401', async () => {

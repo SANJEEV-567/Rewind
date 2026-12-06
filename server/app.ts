@@ -4,13 +4,16 @@ import {
   authenticateBearerToken,
   AuthSessionUser,
   getSupabaseServiceClient,
+  hashPassword,
   signSessionToken,
   verifyCronSecret,
+  verifyPassword,
 } from './auth';
 import { rewindRepo } from './repository';
 import { tasksToCsv } from '../src/lib/rewindLogic';
 import {
-  AuthOtpSchema,
+  AuthPasswordLoginSchema,
+  AuthPasswordSignupSchema,
   CreateGoalInputSchema,
   CreateHabitInputSchema,
   CreateTaskInputSchema,
@@ -145,40 +148,58 @@ export function createApiRouter() {
     res.json({ ok: true, service: 'rewind-api' });
   });
 
-  // Auth routes
-  router.post('/auth/session', (req: Request, res: Response) => {
-    const body = AuthOtpSchema.safeParse(req.body);
+  // Auth routes (Email + Password only)
+  router.post('/auth/signup', (req: Request, res: Response) => {
+    const body = AuthPasswordSignupSchema.safeParse(req.body);
     if (!body.success) {
-      res.status(400).json({ error: 'Valid email is required.' });
+      res.status(400).json({ error: body.error.issues[0]?.message || 'Valid email and password (8+ chars) are required.' });
       return;
     }
 
     const email = body.data.email.toLowerCase();
-    const userId = `user-${Buffer.from(email).toString('base64url').slice(0, 18)}`;
-    const inferredName =
-      body.data.name ||
-      email
-        .split('@')[0]
-        .replace(/[._-]/g, ' ')
-        .replace(/^\w/, (c) => c.toUpperCase());
+    const record = rewindRepo.registerEmailPasswordUser(
+      email,
+      hashPassword(body.data.password),
+      body.data.name
+    );
+    if (!record) {
+      res.status(409).json({ error: 'An account with this email already exists. Please sign in.' });
+      return;
+    }
 
-    rewindRepo.seedWorkspaceForUser(userId, email, inferredName, false);
-    const token = signSessionToken({ userId, email, name: inferredName });
-    res.json({
+    const token = signSessionToken({
+      userId: record.profile.id,
+      email,
+      name: record.profile.name,
+    });
+    res.status(201).json({
       token,
-      user: { userId, email, name: inferredName },
+      user: { userId: record.profile.id, email, name: record.profile.name },
     });
   });
 
-  router.post('/auth/demo', (_req: Request, res: Response) => {
-    const userId = 'demo-student-01';
-    const email = 'aarav.mehta@campus.edu';
-    const name = 'Aarav Mehta';
-    rewindRepo.seedWorkspaceForUser(userId, email, name, true);
-    const token = signSessionToken({ userId, email, name });
+  router.post('/auth/login', (req: Request, res: Response) => {
+    const body = AuthPasswordLoginSchema.safeParse(req.body);
+    if (!body.success) {
+      res.status(400).json({ error: body.error.issues[0]?.message || 'Valid email and password are required.' });
+      return;
+    }
+
+    const email = body.data.email.toLowerCase();
+    const record = rewindRepo.findUserByEmail(email);
+    if (!record || !record.passwordHash || !verifyPassword(body.data.password, record.passwordHash)) {
+      res.status(401).json({ error: 'Invalid email or password.' });
+      return;
+    }
+
+    const token = signSessionToken({
+      userId: record.profile.id,
+      email,
+      name: record.profile.name,
+    });
     res.json({
       token,
-      user: { userId, email, name },
+      user: { userId: record.profile.id, email, name: record.profile.name },
     });
   });
 

@@ -163,8 +163,11 @@ export const WeeklyInsightBodySchema = z.object({
   totalMinutesLogged: z.number().min(0).max(10080),
 });
 
-export const AuthOtpSchema = z.object({
-  email: z.string().email(),
+export const AuthPasswordLoginSchema = z.object({
+  email: z.string().trim().email('Valid email is required'),
+  password: z.string().min(8, 'Password must be at least 8 characters').max(128),
+});
+
+export const AuthPasswordSignupSchema = AuthPasswordLoginSchema.extend({
   name: z.string().trim().min(1).max(100).optional(),
-  code: z.string().trim().min(4).max(8).optional(),
 });
