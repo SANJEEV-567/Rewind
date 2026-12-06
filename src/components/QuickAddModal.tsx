@@ -1,0 +1,606 @@
+import { useEffect, useRef, useState } from 'react';
+import {
+  AlertTriangle,
+  Check,
+  Mic,
+  MicOff,
+  Sparkles,
+  X,
+} from 'lucide-react';
+import { parseTasksAiApi } from '../lib/apiClient';
+import { useEscapeKey } from '../hooks/useEscapeKey';
+import { computeQuadrant, isDueWithin48Hours, QUADRANT_META } from '../lib/rewindLogic';
+import { ParsedTaskCandidate, Quadrant } from '../types/rewind';
+
+interface QuickAddModalProps {
+  isOpen: boolean;
+  initialQuadrant?: Quadrant;
+  onClose: () => void;
+  onCreateTasks: (
+    items: {
+      title: string;
+      notes: string;
+      urgent: boolean;
+      important: boolean;
+      dueAt: string | null;
+      estimateMin: number;
+    }[]
+  ) => void;
+}
+
+interface SpeechRecognitionAlternativeLike {
+  transcript: string;
+}
+
+interface SpeechRecognitionResultLike {
+  [index: number]: SpeechRecognitionAlternativeLike;
+}
+
+interface SpeechRecognitionEventLike {
+  results: ArrayLike<SpeechRecognitionResultLike>;
+}
+
+interface SpeechRecognitionInstanceLike {
+  lang: string;
+  interimResults: boolean;
+  maxAlternatives: number;
+  onresult: ((e: SpeechRecognitionEventLike) => void) | null;
+  onerror: (() => void) | null;
+  onend: (() => void) | null;
+  start: () => void;
+  stop: () => void;
+}
+
+export function QuickAddModal({
+  isOpen,
+  initialQuadrant = 'Q2',
+  onClose,
+  onCreateTasks,
+}: QuickAddModalProps) {
+  const [mode, setMode] = useState<'fast' | 'ai'>('fast');
+  const [title, setTitle] = useState('');
+  const [notes, setNotes] = useState('');
+  const [urgent, setUrgent] = useState(false);
+  const [important, setImportant] = useState(true);
+  const [dueLocal, setDueLocal] = useState('');
+  const [estimateMin, setEstimateMin] = useState(30);
+  const [errorMsg, setErrorMsg] = useState('');
+
+  // AI + Voice State
+  const [aiInput, setAiInput] = useState('');
+  const [aiLoading, setAiLoading] = useState(false);
+  const [aiError, setAiError] = useState('');
+  const [candidates, setCandidates] = useState<ParsedTaskCandidate[] | null>(null);
+  const [isListening, setIsListening] = useState(false);
+
+  const titleInputRef = useRef<HTMLInputElement | null>(null);
+  const recognitionRef = useRef<SpeechRecognitionInstanceLike | null>(null);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const meta = QUADRANT_META[initialQuadrant];
+    const savedDraft = sessionStorage.getItem('rewind_quickadd_draft');
+    if (savedDraft) {
+      try {
+        const parsed = JSON.parse(savedDraft) as { title?: string; notes?: string; aiInput?: string };
+        setTitle(parsed.title ?? '');
+        setNotes(parsed.notes ?? '');
+        setAiInput(parsed.aiInput ?? '');
+      } catch {
+        setTitle('');
+        setNotes('');
+        setAiInput('');
+      }
+    } else {
+      setTitle('');
+      setNotes('');
+      setAiInput('');
+    }
+    setMode('fast');
+    setUrgent(meta.urgent);
+    setImportant(meta.important);
+    setDueLocal('');
+    setEstimateMin(30);
+    setErrorMsg('');
+    setAiError('');
+    setCandidates(null);
+    window.setTimeout(() => titleInputRef.current?.focus(), 40);
+  }, [isOpen, initialQuadrant]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    if (title || notes || aiInput) {
+      sessionStorage.setItem('rewind_quickadd_draft', JSON.stringify({ title, notes, aiInput }));
+    } else {
+      sessionStorage.removeItem('rewind_quickadd_draft');
+    }
+  }, [isOpen, title, notes, aiInput]);
+
+  useEscapeKey(isOpen, onClose);
+
+  useEffect(() => {
+    return () => {
+      recognitionRef.current?.stop();
+    };
+  }, []);
+
+  if (!isOpen) return null;
+
+  const dueIso = dueLocal ? new Date(dueLocal).toISOString() : null;
+  const autoUrgentTriggered = !urgent && isDueWithin48Hours(dueIso);
+  const effectiveUrgent = urgent || autoUrgentTriggered;
+  const computedQuadrant = computeQuadrant(effectiveUrgent, important);
+  const qMeta = QUADRANT_META[computedQuadrant];
+
+  const handleFastSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = title.trim();
+    if (!trimmed) {
+      setErrorMsg('Enter a task title first.');
+      return;
+    }
+
+    onCreateTasks([
+      {
+        title: trimmed,
+        notes: notes.trim(),
+        urgent: effectiveUrgent,
+        important,
+        dueAt: dueIso,
+        estimateMin,
+      },
+    ]);
+    sessionStorage.removeItem('rewind_quickadd_draft');
+    onClose();
+  };
+
+  const handleVoiceToggle = () => {
+    const win = window as unknown as {
+      SpeechRecognition?: new () => SpeechRecognitionInstanceLike;
+      webkitSpeechRecognition?: new () => SpeechRecognitionInstanceLike;
+    };
+    const SpeechRec = win.SpeechRecognition || win.webkitSpeechRecognition;
+
+    if (!SpeechRec) {
+      setAiError('Voice input requires a browser supporting Web Speech API (Chrome or Edge).');
+      return;
+    }
+
+    if (isListening) {
+      recognitionRef.current?.stop();
+      setIsListening(false);
+      return;
+    }
+
+    const recognition = new SpeechRec();
+    recognition.lang = 'en-US';
+    recognition.interimResults = false;
+    recognition.maxAlternatives = 1;
+
+    recognition.onresult = (event) => {
+      const transcript = event.results[0]?.[0]?.transcript ?? '';
+      if (transcript) {
+        setAiInput((prev) => (prev ? `${prev}, ${transcript}` : transcript));
+      }
+    };
+    recognition.onerror = () => {
+      setIsListening(false);
+      setAiError('Could not capture voice audio. Type or try again.');
+    };
+    recognition.onend = () => {
+      setIsListening(false);
+    };
+
+    recognitionRef.current = recognition;
+    setAiError('');
+    setIsListening(true);
+    recognition.start();
+  };
+
+  const handleAiParse = async () => {
+    const trimmed = aiInput.trim();
+    if (trimmed.length < 2) {
+      setAiError('Describe at least one task to parse.');
+      return;
+    }
+    setAiLoading(true);
+    setAiError('');
+    try {
+      const data = await parseTasksAiApi(trimmed, new Date().toISOString());
+      setCandidates(data.tasks);
+    } catch (err) {
+      setAiError(
+        err instanceof Error ? err.message : 'Network error while reaching AI parser. Use Fast Entry offline.'
+      );
+    } finally {
+      setAiLoading(false);
+    }
+  };
+
+  const handleConfirmCandidates = () => {
+    if (!candidates || candidates.length === 0) return;
+    onCreateTasks(
+      candidates.map((c) => ({
+        title: c.title,
+        notes: c.notes ?? '',
+        urgent: c.urgent || isDueWithin48Hours(c.dueAt),
+        important: c.important,
+        dueAt: c.dueAt,
+        estimateMin: c.estimateMin || 25,
+      }))
+    );
+    sessionStorage.removeItem('rewind_quickadd_draft');
+    onClose();
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#101828]/50 backdrop-blur-xs p-0 sm:p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="quick-add-heading"
+    >
+      <div className="w-full sm:max-w-lg bg-[var(--bg-surface)] rounded-t-[20px] sm:rounded-[16px] border border-[var(--border-hairline)] shadow-2xl max-h-[92vh] overflow-y-auto">
+        <div className="p-5 sm:p-6 space-y-5">
+          {/* Header */}
+          <div className="flex items-center justify-between gap-3">
+            <div>
+              <h2 id="quick-add-heading" className="text-lg font-bold text-[var(--ink-primary)]">
+                Add Task
+              </h2>
+              <p className="text-xs text-[var(--ink-muted)] mt-0.5">
+                Title + two toggles. Auto-placed in under 5 seconds.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close modal"
+              className="min-w-[40px] min-h-[40px] rounded-xl flex items-center justify-center text-[var(--ink-muted)] hover:bg-[var(--bg-subtle)]"
+            >
+              <X size={18} />
+            </button>
+          </div>
+
+          {/* Mode Tabs */}
+          <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-[var(--bg-subtle)] border border-[var(--border-hairline)]">
+            <button
+              type="button"
+              onClick={() => setMode('fast')}
+              className={`py-2 px-3 rounded-lg text-xs font-semibold transition-all ${
+                mode === 'fast'
+                  ? 'bg-[var(--brand-primary)] text-white'
+                  : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
+              }`}
+            >
+              Fast Entry
+            </button>
+            <button
+              type="button"
+              onClick={() => setMode('ai')}
+              className={`py-2 px-3 rounded-lg text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-all ${
+                mode === 'ai'
+                  ? 'bg-[var(--brand-primary)] text-white'
+                  : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
+              }`}
+            >
+              <Sparkles size={13} />
+              AI &amp; Voice Parse
+            </button>
+          </div>
+
+          {mode === 'fast' ? (
+            <form onSubmit={handleFastSubmit} className="space-y-4">
+              <div>
+                <label htmlFor="quick-task-title" className="block text-sm font-semibold text-[var(--ink-primary)] mb-1.5">
+                  Task Title
+                </label>
+                <input
+                  ref={titleInputRef}
+                  id="quick-task-title"
+                  type="text"
+                  value={title}
+                  onChange={(e) => {
+                    setTitle(e.target.value);
+                    if (errorMsg) setErrorMsg('');
+                  }}
+                  placeholder="e.g., Outline System Design slides"
+                  className="w-full px-4 py-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-sm text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:outline-none focus:border-[var(--brand-primary)]"
+                />
+                {errorMsg && <p className="text-xs text-red-600 mt-1">{errorMsg}</p>}
+              </div>
+
+              {/* Two Instant Toggles: Urgent? & Important? */}
+              <div className="grid grid-cols-2 gap-3">
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={effectiveUrgent}
+                  onClick={() => setUrgent((prev) => !prev)}
+                  className={`p-3.5 rounded-xl border text-left transition-all min-h-[64px] ${
+                    effectiveUrgent
+                      ? 'bg-[var(--q1-bg)] border-[var(--q1-border)] text-[var(--q1-ink)]'
+                      : 'bg-[var(--bg-subtle)] border-[var(--border-hairline)] text-[var(--ink-secondary)]'
+                  }`}
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm font-bold">Urgent?</span>
+                    <span className="text-xs font-semibold">
+                      {effectiveUrgent ? 'Yes' : 'No'}
+                    </span>
+                  </div>
+                  <p className="text-[11px] mt-1 opacity-85">Due within 48h or crisis</p>
+                </button>
+
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={important}
+                  onClick={() => setImportant((prev) => !prev)}
+                  className={`p-3.5 rounded-xl border text-left transition-all min-h-[64px] ${
+                    important
+                      ? 'bg-[var(--q2-bg)] border-[var(--q2-border)] text-[var(--q2-ink)]'
+                      : 'bg-[var(--bg-subtle)] border-[var(--border-hairline)] text-[var(--ink-secondary)]'
+                  }`}
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm font-bold">Important?</span>
+                    <span className="text-xs font-semibold">{important ? 'Yes' : 'No'}</span>
+                  </div>
+                  <p className="text-[11px] mt-1 opacity-85">Long-term value &amp; goals</p>
+                </button>
+              </div>
+
+              {/* Live Quadrant Preview */}
+              <div className="rounded-xl p-3.5 bg-[var(--bg-subtle)] border border-[var(--border-hairline)] flex items-center justify-between gap-3">
+                <div>
+                  <p className="text-xs font-semibold text-[var(--ink-muted)]">Auto-placed in</p>
+                  <p className="text-sm font-bold text-[var(--ink-primary)] mt-0.5">
+                    {qMeta.code} · {qMeta.label} ({qMeta.action})
+                  </p>
+                </div>
+                {autoUrgentTriggered && (
+                  <span className="text-[11px] font-semibold text-[var(--q1-ink)] bg-[var(--q1-bg)] px-2.5 py-1 rounded-lg">
+                    Auto-urgent (&lt;48h)
+                  </span>
+                )}
+              </div>
+
+              {computedQuadrant === 'Q4' && (
+                <div className="rounded-xl bg-[var(--q3-bg)] border border-[var(--q3-border)] p-3 flex items-center gap-2.5 text-xs text-[var(--q3-ink)]">
+                  <AlertTriangle size={16} className="shrink-0" />
+                  <span>Neither urgent nor important. Sure you should not just skip this?</span>
+                </div>
+              )}
+
+              {/* Optional Due Time & Estimate */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label htmlFor="quick-due" className="block text-xs font-semibold text-[var(--ink-secondary)] mb-1">
+                    Due (optional — &lt;48h auto-urgent)
+                  </label>
+                  <input
+                    id="quick-due"
+                    type="datetime-local"
+                    value={dueLocal}
+                    onChange={(e) => setDueLocal(e.target.value)}
+                    className="w-full px-3 py-2.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-xs text-[var(--ink-primary)]"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="quick-est" className="block text-xs font-semibold text-[var(--ink-secondary)] mb-1">
+                    Estimate (minutes)
+                  </label>
+                  <select
+                    id="quick-est"
+                    value={estimateMin}
+                    onChange={(e) => setEstimateMin(Number(e.target.value))}
+                    className="w-full px-3 py-2.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-xs text-[var(--ink-primary)]"
+                  >
+                    <option value={15}>15 min</option>
+                    <option value={25}>25 min (1 Pomodoro)</option>
+                    <option value={45}>45 min</option>
+                    <option value={60}>60 min</option>
+                    <option value={90}>90 min</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label htmlFor="quick-notes" className="block text-xs font-semibold text-[var(--ink-secondary)] mb-1">
+                  Notes (optional)
+                </label>
+                <input
+                  id="quick-notes"
+                  type="text"
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                  placeholder="Context or deliverable link"
+                  className="w-full px-3 py-2.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-xs text-[var(--ink-primary)]"
+                />
+              </div>
+
+              <button
+                type="submit"
+                className="w-full py-3 rounded-xl bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-white text-sm font-semibold min-h-[46px] transition-colors"
+              >
+                Save to {qMeta.code} · {qMeta.label}
+              </button>
+            </form>
+          ) : (
+            <div className="space-y-4">
+              {!candidates ? (
+                <>
+                  <div>
+                    <label htmlFor="ai-nl-input" className="block text-sm font-semibold text-[var(--ink-primary)] mb-1.5">
+                      Speak or type your brain dump
+                    </label>
+                    <div className="relative">
+                      <textarea
+                        id="ai-nl-input"
+                        rows={3}
+                        value={aiInput}
+                        onChange={(e) => setAiInput(e.target.value)}
+                        placeholder='e.g., "gym at 6, finish DBMS report tomorrow, reply to club email"'
+                        className="w-full px-4 py-3 pr-12 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-sm text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:outline-none focus:border-[var(--brand-primary)]"
+                      />
+                      <button
+                        type="button"
+                        onClick={handleVoiceToggle}
+                        aria-label={isListening ? 'Stop voice dictation' : 'Start voice dictation'}
+                        className={`absolute right-2.5 top-2.5 w-9 h-9 rounded-lg flex items-center justify-center transition-colors ${
+                          isListening
+                            ? 'bg-red-600 text-white'
+                            : 'bg-[var(--bg-surface)] border border-[var(--border-hairline)] text-[var(--ink-secondary)] hover:text-[var(--brand-primary)]'
+                        }`}
+                      >
+                        {isListening ? <MicOff size={16} /> : <Mic size={16} />}
+                      </button>
+                    </div>
+                    {isListening && (
+                      <p className="text-xs text-[var(--brand-primary)] mt-1 font-medium">
+                        Listening via browser microphone...
+                      </p>
+                    )}
+                    {aiError && (
+                      <div className="mt-2 p-3 rounded-xl bg-[var(--q3-bg)] border border-[var(--q3-border)] flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--q3-ink)]">
+                        <span>{aiError}</span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setTitle(aiInput.trim());
+                            setMode('fast');
+                          }}
+                          className="font-bold underline"
+                        >
+                          Switch to Fast Entry
+                        </button>
+                      </div>
+                    )}
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={handleAiParse}
+                    disabled={aiLoading}
+                    className="w-full py-3 rounded-xl bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] disabled:opacity-60 text-white text-sm font-semibold min-h-[46px] transition-colors"
+                  >
+                    {aiLoading ? 'Parsing into quadrants...' : 'Parse Tasks (Preview Before Saving)'}
+                  </button>
+                </>
+              ) : (
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-sm font-bold text-[var(--ink-primary)]">
+                      Confirm Parsed Tasks ({candidates.length})
+                    </h3>
+                    <button
+                      type="button"
+                      onClick={() => setCandidates(null)}
+                      className="text-xs font-semibold text-[var(--brand-primary)] hover:underline"
+                    >
+                      Edit prompt
+                    </button>
+                  </div>
+
+                  <div className="space-y-2.5 max-h-64 overflow-y-auto pr-1">
+                    {candidates.map((item, idx) => {
+                      const q = computeQuadrant(item.urgent, item.important);
+                      return (
+                        <div
+                          key={`${item.title}-${idx}`}
+                          className="p-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] space-y-2"
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <input
+                              type="text"
+                              value={item.title}
+                              onChange={(e) =>
+                                setCandidates((prev) =>
+                                  prev
+                                    ? prev.map((c, i) =>
+                                        i === idx ? { ...c, title: e.target.value } : c
+                                      )
+                                    : null
+                                )
+                              }
+                              className="flex-1 text-sm font-semibold bg-transparent text-[var(--ink-primary)] focus:outline-none"
+                            />
+                            <span className="text-xs font-bold px-2 py-0.5 rounded bg-[var(--bg-surface)] border border-[var(--border-hairline)]">
+                              {q}
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-2 text-xs">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setCandidates((prev) =>
+                                  prev
+                                    ? prev.map((c, i) =>
+                                        i === idx ? { ...c, urgent: !c.urgent } : c
+                                      )
+                                    : null
+                                )
+                              }
+                              className={`px-2.5 py-1 rounded-lg border font-medium ${
+                                item.urgent
+                                  ? 'bg-[var(--q1-bg)] border-[var(--q1-border)] text-[var(--q1-ink)]'
+                                  : 'bg-[var(--bg-surface)] border-[var(--border-hairline)] text-[var(--ink-muted)]'
+                              }`}
+                            >
+                              Urgent: {item.urgent ? 'Yes' : 'No'}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setCandidates((prev) =>
+                                  prev
+                                    ? prev.map((c, i) =>
+                                        i === idx ? { ...c, important: !c.important } : c
+                                      )
+                                    : null
+                                )
+                              }
+                              className={`px-2.5 py-1 rounded-lg border font-medium ${
+                                item.important
+                                  ? 'bg-[var(--q2-bg)] border-[var(--q2-border)] text-[var(--q2-ink)]'
+                                  : 'bg-[var(--bg-surface)] border-[var(--border-hairline)] text-[var(--ink-muted)]'
+                              }`}
+                            >
+                              Important: {item.important ? 'Yes' : 'No'}
+                            </button>
+                            <span className="text-[var(--ink-muted)] ml-auto tabular-nums">
+                              {item.estimateMin}m
+                            </span>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  <div className="flex items-center gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => setCandidates(null)}
+                      className="px-4 py-3 rounded-xl border border-[var(--border-hairline)] text-xs font-semibold text-[var(--ink-secondary)] min-h-[44px]"
+                    >
+                      Back
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleConfirmCandidates}
+                      className="flex-1 py-3 rounded-xl bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-white text-sm font-semibold inline-flex items-center justify-center gap-1.5 min-h-[44px]"
+                    >
+                      <Check size={16} />
+                      Confirm &amp; Save Tasks
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
