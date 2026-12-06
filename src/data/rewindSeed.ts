@@ -1,5 +1,5 @@
-import { applyMidnightCarryOver, getWeekDateKeys, toDateKey } from '../lib/rewindLogic';
-import { Goal, RewindStoreState, SleepLog, Task } from '../types/rewind';
+import { applyMidnightCarryOver, getWeekDateKeys, toDateKey } from '../lib/rewindLogic.js';
+import { Goal, RewindStoreState, SleepLog, Task } from '../types/rewind.js';
 
 export function createInitialRewindState(now = new Date()): RewindStoreState {
   const userId = 'demo-student-01';

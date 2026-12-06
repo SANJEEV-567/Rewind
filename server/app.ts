@@ -8,9 +8,9 @@ import {
   signSessionToken,
   verifyCronSecret,
   verifyPassword,
-} from './auth';
-import { rewindRepo } from './repository';
-import { tasksToCsv } from '../src/lib/rewindLogic';
+} from './auth.js';
+import { rewindRepo } from './repository.js';
+import { tasksToCsv } from '../src/lib/rewindLogic.js';
 import {
   AuthPasswordLoginSchema,
   AuthPasswordSignupSchema,
@@ -30,7 +30,7 @@ import {
   UpdateTaskInputSchema,
   UpsertReviewInputSchema,
   WeeklyInsightBodySchema,
-} from '../src/lib/sharedSchemas';
+} from '../src/lib/sharedSchemas.js';
 
 export const DAILY_AI_LIMIT = 30;
 const WRITE_PER_MIN_LIMIT = 60;

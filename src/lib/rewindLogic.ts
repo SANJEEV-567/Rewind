@@ -7,7 +7,7 @@ import {
   SleepLog,
   Task,
   TimeLog,
-} from '../types/rewind';
+} from '../types/rewind.js';
 
 export const QUADRANT_META: Record<
   Quadrant,

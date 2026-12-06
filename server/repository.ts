@@ -1,4 +1,4 @@
-import { createInitialRewindState } from '../src/data/rewindSeed';
+import { createInitialRewindState } from '../src/data/rewindSeed.js';
 import {
   applyAutoUrgency,
   applyMidnightCarryOver,
@@ -9,7 +9,7 @@ import {
   getDateKeyInTimezone,
   QUADRANT_META,
   toDateKey,
-} from '../src/lib/rewindLogic';
+} from '../src/lib/rewindLogic.js';
 import {
   Goal,
   GoalCategory,
@@ -22,7 +22,7 @@ import {
   TaskCategory,
   TimeLog,
   UserProfile,
-} from '../src/types/rewind';
+} from '../src/types/rewind.js';
 
 export interface FeedbackRecord {
   id: string;
