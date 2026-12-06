@@ -1,0 +1,337 @@
+import { describe, expect, it } from 'vitest';
+import {
+  applyAutoUrgency,
+  applyMidnightCarryOver,
+  calculateDailyScore,
+  calculateForgivingStreak,
+  computeQuadrant,
+  toDateKey,
+} from './rewindLogic';
+import { Habit, HabitLog, Task } from '../types/rewind';
+
+describe('REWIND Core Logic', () => {
+  it('assigns Eisenhower quadrants accurately from urgent and important flags', () => {
+    expect(computeQuadrant(true, true)).toBe('Q1');
+    expect(computeQuadrant(false, true)).toBe('Q2');
+    expect(computeQuadrant(true, false)).toBe('Q3');
+    expect(computeQuadrant(false, false)).toBe('Q4');
+  });
+
+  it('auto-promotes tasks due within 48 hours to urgent', () => {
+    const now = new Date('2026-12-06T10:00:00.000Z');
+    const tasks: Task[] = [
+      {
+        id: 't1',
+        userId: 'u1',
+        title: 'Submit DBMS assignment',
+        notes: '',
+        urgent: false,
+        important: true,
+        quadrant: 'Q2',
+        dueAt: '2026-12-07T18:00:00.000Z', // 32h away
+        estimateMin: 45,
+        status: 'todo',
+        carriedCount: 0,
+        completedAt: null,
+        createdAt: now.toISOString(),
+      },
+      {
+        id: 't2',
+        userId: 'u1',
+        title: 'Draft summer internship resume',
+        notes: '',
+        urgent: false,
+        important: true,
+        quadrant: 'Q2',
+        dueAt: '2026-12-11T18:00:00.000Z', // 5+ days away
+        estimateMin: 60,
+        status: 'todo',
+        carriedCount: 0,
+        completedAt: null,
+        createdAt: now.toISOString(),
+      },
+    ];
+
+    const updated = applyAutoUrgency(tasks, now);
+    expect(updated[0].urgent).toBe(true);
+    expect(updated[0].quadrant).toBe('Q1');
+    expect(updated[0].autoUrgent).toBe(true);
+
+    expect(updated[1].urgent).toBe(false);
+    expect(updated[1].quadrant).toBe('Q2');
+  });
+
+  it('carries over overdue tasks at midnight without marking them failed', () => {
+    const now = new Date(2026, 11, 6, 8, 0, 0); // Dec 6, 2026
+    const yesterday = new Date(2026, 11, 5, 19, 0, 0);
+
+    const tasks: Task[] = [
+      {
+        id: 't-overdue',
+        userId: 'u1',
+        title: 'Revise OS Lab viva',
+        notes: '',
+        urgent: false,
+        important: true,
+        quadrant: 'Q2',
+        dueAt: yesterday.toISOString(),
+        estimateMin: 30,
+        status: 'todo',
+        carriedCount: 0,
+        completedAt: null,
+        createdAt: yesterday.toISOString(),
+      },
+    ];
+
+    const carried = applyMidnightCarryOver(tasks, now);
+    expect(carried[0].status).toBe('carried');
+    expect(carried[0].carriedCount).toBe(1);
+    expect(carried[0].urgent).toBe(true);
+    expect(carried[0].quadrant).toBe('Q1');
+  });
+
+  it('keeps forgiving habit streak intact across a single missed day and breaks on two consecutive misses', () => {
+    const habit: Habit = {
+      id: 'h1',
+      userId: 'u1',
+      name: 'Read 15 pages',
+      targetPerDay: 1,
+      createdAt: '2026-11-01T00:00:00.000Z',
+    };
+
+    const today = new Date(2026, 11, 6, 12, 0, 0);
+    const dayOffset = (offset: number) => {
+      const d = new Date(today);
+      d.setDate(d.getDate() - offset);
+      return toDateKey(d);
+    };
+
+    // Completed 1, 3, 4 days ago (missed 2 days ago — single miss forgiven!)
+    const logsForgiven: HabitLog[] = [
+      { id: '1', habitId: 'h1', userId: 'u1', date: dayOffset(1), value: 1 },
+      { id: '2', habitId: 'h1', userId: 'u1', date: dayOffset(3), value: 1 },
+      { id: '3', habitId: 'h1', userId: 'u1', date: dayOffset(4), value: 1 },
+    ];
+    expect(calculateForgivingStreak(habit, logsForgiven, today)).toBe(3);
+
+    // Missed 2 and 3 days ago (2 consecutive misses break streak)
+    const logsBroken: HabitLog[] = [
+      { id: '1', habitId: 'h1', userId: 'u1', date: dayOffset(1), value: 1 },
+      { id: '4', habitId: 'h1', userId: 'u1', date: dayOffset(4), value: 1 },
+    ];
+    expect(calculateForgivingStreak(habit, logsBroken, today)).toBe(1);
+  });
+
+  it('computes daily score bounded between 0 and 100', () => {
+    const todayKey = '2026-12-06';
+    const result = calculateDailyScore({
+      tasks: [
+        {
+          id: 't1',
+          userId: 'u1',
+          title: 'Plan semester',
+          notes: '',
+          urgent: false,
+          important: true,
+          quadrant: 'Q2',
+          dueAt: null,
+          estimateMin: 30,
+          status: 'done',
+          carriedCount: 0,
+          completedAt: `${todayKey}T10:00:00.000Z`,
+          createdAt: `${todayKey}T08:00:00.000Z`,
+        },
+      ],
+      habits: [{ id: 'h1', userId: 'u1', name: 'Water', targetPerDay: 1, createdAt: '' }],
+      habitLogs: [{ id: 'hl1', habitId: 'h1', userId: 'u1', date: todayKey, value: 1 }],
+      reviews: [
+        {
+          id: 'r1',
+          userId: 'u1',
+          date: todayKey,
+          mood: 5,
+          energy: 4,
+          wentWell: 'Focused',
+          didnt: '',
+          fix: '',
+          createdAt: '',
+        },
+      ],
+      dateKey: todayKey,
+    });
+
+    expect(result.score).toBe(100);
+    expect(result.reviewDone).toBe(true);
+    expect(result.habitsMet).toBe(1);
+  });
+
+  it('triggers smart nudges for Q1 crisis mode, missing Q2, Q3, and Q4 tasks', async () => {
+    const { getSmartNudges, computeWeeklyReport, calculateLoggedMinutes, tasksToCsv, toDateKey } =
+      await import('./rewindLogic');
+    const baseTask = (id: string, quadrant: 'Q1' | 'Q2' | 'Q3' | 'Q4', status: 'todo' | 'done' = 'todo'): Task => ({
+      id,
+      userId: 'u1',
+      title: `Task ${id}`,
+      notes: '',
+      urgent: quadrant === 'Q1' || quadrant === 'Q3',
+      important: quadrant === 'Q1' || quadrant === 'Q2',
+      quadrant,
+      dueAt: null,
+      estimateMin: 30,
+      status,
+      carriedCount: 0,
+      completedAt: status === 'done' ? '2026-12-06T12:00:00.000Z' : null,
+      createdAt: '2026-12-06T08:00:00.000Z',
+    });
+
+    const crisisTasks = [
+      baseTask('1', 'Q1'),
+      baseTask('2', 'Q1'),
+      baseTask('3', 'Q1'),
+      baseTask('4', 'Q1'),
+      baseTask('5', 'Q3'),
+      baseTask('6', 'Q4'),
+    ];
+
+    const nudges = getSmartNudges(crisisTasks);
+    expect(nudges.some((n) => n.id === 'q1-crisis')).toBe(true);
+    expect(nudges.some((n) => n.id === 'q2-empty')).toBe(true);
+    expect(nudges.some((n) => n.id === 'q3-batch')).toBe(true);
+    expect(nudges.some((n) => n.id === 'q4-delete')).toBe(true);
+
+    const report = computeWeeklyReport({
+      tasks: [baseTask('1', 'Q1', 'done'), baseTask('2', 'Q2', 'done'), baseTask('3', 'Q2', 'todo')],
+      habits: [],
+      habitLogs: [],
+      reviews: [],
+      timeLogs: [
+        {
+          id: 'tl-1',
+          taskId: '2',
+          userId: 'u1',
+          startedAt: '2026-12-06T10:00:00.000Z',
+          endedAt: '2026-12-06T10:45:00.000Z',
+        },
+      ],
+      now: new Date('2026-12-06T12:00:00.000Z'),
+    });
+
+    expect(report.completionRate).toBe(67);
+    expect(report.totalMinutesLogged).toBe(45);
+    expect(report.quadrantPct.Q2).toBe(67);
+
+    // Regression: calculateLoggedMinutes ignores invalid timestamps and filters by local date
+    const validKey = toDateKey(new Date('2026-12-06T10:00:00.000Z'));
+    expect(
+      calculateLoggedMinutes(
+        [
+          {
+            id: 'tl-valid',
+            taskId: '2',
+            userId: 'u1',
+            startedAt: '2026-12-06T10:00:00.000Z',
+            endedAt: '2026-12-06T10:30:00.000Z',
+          },
+          {
+            id: 'tl-bad',
+            taskId: '2',
+            userId: 'u1',
+            startedAt: 'not-a-date',
+            endedAt: '2026-12-06T10:30:00.000Z',
+          },
+        ],
+        validKey
+      )
+    ).toBe(30);
+
+    // Regression: computeWeeklyReport matches completedAt using local toDateKey
+    const localLateNight = new Date(2026, 11, 5, 23, 55, 0); // Dec 5 local
+    const weeklyWithLocalBoundary = computeWeeklyReport({
+      tasks: [
+        {
+          ...baseTask('local-1', 'Q2', 'done'),
+          completedAt: localLateNight.toISOString(),
+        },
+      ],
+      habits: [],
+      habitLogs: [],
+      reviews: [],
+      timeLogs: [],
+      now: new Date(2026, 11, 6, 12, 0, 0),
+    });
+    const satEntry = weeklyWithLocalBoundary.dailySeries.find((d) => d.day === 'Sat');
+    expect(satEntry?.q2).toBe(1);
+
+    // Regression: tasksToCsv neutralizes spreadsheet formula prefixes
+    const csv = tasksToCsv([
+      {
+        ...baseTask('csv-1', 'Q1'),
+        title: '=SUM(A1:A2)',
+      },
+    ]);
+    expect(csv).toContain(`"'=SUM(A1:A2)"`);
+  });
+
+  it('computes overload warnings, estimate accuracy, and real-data insights honestly', async () => {
+    const { computeOverloadSummary, computeEstimateAccuracy, computeRealInsights } =
+      await import('./rewindLogic');
+
+    const tasks: Task[] = [
+      {
+        id: 'a1',
+        userId: 'u1',
+        title: 'DBMS lab',
+        notes: '',
+        urgent: true,
+        important: true,
+        quadrant: 'Q1',
+        dueAt: null,
+        estimateMin: 60,
+        status: 'done',
+        carriedCount: 0,
+        completedAt: '2026-12-06T09:00:00.000Z',
+        createdAt: '2026-12-06T07:00:00.000Z',
+        category: 'assignment',
+      },
+      {
+        id: 'a2',
+        userId: 'u1',
+        title: 'Clean screenshots',
+        notes: '',
+        urgent: false,
+        important: false,
+        quadrant: 'Q4',
+        dueAt: null,
+        estimateMin: 360,
+        status: 'todo',
+        carriedCount: 0,
+        completedAt: null,
+        createdAt: '2026-12-06T07:00:00.000Z',
+      },
+    ];
+
+    const overload = computeOverloadSummary(tasks, 4);
+    expect(overload.isOverloaded).toBe(true);
+    expect(overload.suggestedMoves[0]?.id).toBe('a2');
+
+    const est = computeEstimateAccuracy(tasks, [
+      {
+        id: 'tl-1',
+        taskId: 'a1',
+        userId: 'u1',
+        startedAt: '2026-12-06T07:00:00.000Z',
+        endedAt: '2026-12-06T09:00:00.000Z', // 120m actual vs 60m estimate = 2.0x
+      },
+    ]);
+    expect(est?.averageRatio).toBe(2);
+
+    const lowData = computeRealInsights({
+      tasks,
+      sleepLogs: [],
+      timeLogs: [],
+      reviews: [],
+      goals: [],
+    });
+    expect(lowData.enoughData).toBe(false);
+  });
+});

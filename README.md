@@ -1,2 +1,76 @@
-# Rewind
-My Personal Project
+# REWIND — Stop firefighting. Start planning.
+
+A responsive daily-life tracker and Eisenhower matrix task manager for students and young professionals.
+
+## Architecture & Folder Structure
+
+```
+├── server.ts                          # Express + Vite server, security headers, rate-limited AI routes
+├── supabase/
+│   ├── migrations/0001_init.sql       # Postgres schema, indexes, RLS policies & midnight carry-over RPC
+│   └── seed.sql                       # Realistic student seed data
+├── public/
+│   ├── manifest.json                  # PWA Web App Manifest
+│   ├── sw.js                          # Offline-first service worker
+│   └── icon.svg / pwa-*.png           # App & iOS touch icons
+├── .github/workflows/ci.yml           # CI pipeline: typecheck, Vitest, production build
+└── src/
+    ├── index.css                      # CSS variables (light/dark tokens, Q1–Q4 tints)
+    ├── types/rewind.ts                # Zod schemas & domain types
+    ├── lib/
+    │   ├── rewindLogic.ts             # Quadrant placement, 48h auto-urgency, carry-over, forgiving streaks, score
+    │   ├── rewindLogic.test.ts        # Vitest unit test suite
+    │   ├── calendarExport.ts          # 1-click .ics calendar event export for Q2 blocks
+    │   └── supabaseSync.ts            # Optional PostgREST sync wrapper with RLS bearer support
+    ├── data/rewindSeed.ts             # Initial student workspace seed
+    ├── components/
+    │   ├── AppShell.tsx               # Responsive sidebar/bottom-tab layout & keyboard shortcuts (N, /, 1-4)
+    │   ├── QuickAddModal.tsx          # <5s Urgent/Important entry + Voice & AI parser with confirm step
+    │   ├── TaskCard.tsx               # Reusable task row with swipe-to-complete, timer trigger & move menu
+    │   ├── QuadrantCard.tsx           # Drag-and-drop Q1–Q4 quadrant container
+    │   ├── ScoreRing.tsx              # Accessible SVG daily score ring (0–100)
+    │   ├── HabitChip.tsx              # Forgiving-streak daily habit check-in chip
+    │   ├── ReviewForm.tsx             # 30-second nightly reflection form
+    │   ├── StatBar.tsx                # Accessible progress/quadrant distribution bar
+    │   └── PomodoroTimer.tsx          # Task-linked focus session logger
+    └── pages/
+        ├── LandingPage.tsx            # / (Hero + interactive matrix preview)
+        ├── LoginPage.tsx              # /login (Google & Email OTP flow)
+        ├── TodayPage.tsx              # /today (Capped Q1, Q2 prompt, Pomodoro, nudges, habits)
+        ├── MatrixPage.tsx             # /matrix (2x2 drag-and-drop Eisenhower grid)
+        ├── ReviewPage.tsx             # /review (30-second night review + history)
+        ├── WeekPage.tsx               # /week (Recharts weekly quadrant & mood analytics + AI insight)
+        ├── HabitsPage.tsx             # /habits (7-day interactive heatmap + forgiving streaks)
+        ├── SettingsPage.tsx           # /settings (Theme, CSV/PDF/JSON export, PWA, DPDP deletion)
+        └── PrivacyPage.tsx            # /privacy (DPDP Act aligned privacy policy)
+```
+
+## Setup Instructions
+
+1. Copy `.env.example` to `.env` and configure `GEMINI_API_KEY` (automatically injected in AI Studio Secrets).
+2. Install dependencies and start the server:
+   ```bash
+   npm install
+   npm run dev
+   ```
+3. Run typecheck and unit tests:
+   ```bash
+   npm run lint
+   npm test
+   ```
+
+## Vercel + Supabase Deployment
+
+1. **Supabase**:
+   - Create a Supabase project and run `supabase/migrations/0001_init.sql` in the SQL Editor (followed by `supabase/seed.sql` for sample data).
+   - Enable Google and Email OTP providers under Authentication -> Providers.
+   - Schedule `select public.run_midnight_carryover();` via `pg_cron` at `00:05` daily.
+2. **Vercel**:
+   - Connect your GitHub repository to Vercel (`npm run build` / output `dist`).
+   - Add `GEMINI_API_KEY`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `RESEND_API_KEY`, `NEXT_PUBLIC_POSTHOG_KEY`, and `SENTRY_DSN` in Vercel Environment Variables.
+
+## Next Steps (Phases 2–4)
+
+- **Phase 2 (Cloud Sync & Reminders)**: Connect `@supabase/supabase-js` Realtime listeners to sync `localStorage` offline mutations and trigger Web Push via VAPID + Resend email digests.
+- **Phase 3 (Extended AI Coaching)**: Add personalized time-block suggestions from historical `time_logs` completion ratios.
+- **Phase 4 (Growth)**: Add Google Calendar two-way Q2 time-blocking via OAuth, accountability partner check-ins, and Razorpay Pro subscriptions.

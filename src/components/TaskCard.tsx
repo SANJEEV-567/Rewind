@@ -1,0 +1,279 @@
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  ArrowRightLeft,
+  CalendarPlus,
+  Check,
+  Clock,
+  Play,
+  RotateCcw,
+  Star,
+  Trash2,
+} from 'lucide-react';
+import { downloadTaskIcs } from '../lib/calendarExport';
+import { QUADRANT_META } from '../lib/rewindLogic';
+import { Quadrant, Task } from '../types/rewind';
+
+interface TaskCardProps {
+  task: Task;
+  activeTimerTaskId?: string | null;
+  isTop3?: boolean;
+  onToggleTop3?: (taskId: string) => void;
+  onToggleDone: (taskId: string) => void;
+  onMoveQuadrant: (taskId: string, quadrant: Quadrant) => void;
+  onDelete: (taskId: string) => void;
+  onStartFocus?: (task: Task) => void;
+  draggable?: boolean;
+  onDragStart?: (e: React.DragEvent, taskId: string) => void;
+}
+
+const QUADRANT_BADGE_STYLE: Record<Quadrant, string> = {
+  Q1: 'bg-[var(--q1-bg)] text-[var(--q1-ink)] border-[var(--q1-border)]',
+  Q2: 'bg-[var(--q2-bg)] text-[var(--q2-ink)] border-[var(--q2-border)]',
+  Q3: 'bg-[var(--q3-bg)] text-[var(--q3-ink)] border-[var(--q3-border)]',
+  Q4: 'bg-[var(--q4-bg)] text-[var(--q4-ink)] border-[var(--q4-border)]',
+};
+
+export function TaskCard({
+  task,
+  activeTimerTaskId,
+  isTop3 = false,
+  onToggleTop3,
+  onToggleDone,
+  onMoveQuadrant,
+  onDelete,
+  onStartFocus,
+  draggable = false,
+  onDragStart,
+}: TaskCardProps) {
+  const [showMoveMenu, setShowMoveMenu] = useState(false);
+  const [touchStartX, setTouchStartX] = useState<number | null>(null);
+  const moveMenuRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!showMoveMenu) return;
+    const onMouseDown = (e: MouseEvent) => {
+      if (moveMenuRef.current && !moveMenuRef.current.contains(e.target as Node)) {
+        setShowMoveMenu(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setShowMoveMenu(false);
+    };
+    document.addEventListener('mousedown', onMouseDown);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onMouseDown);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [showMoveMenu]);
+
+  const isDone = task.status === 'done';
+  const isCarried = task.status === 'carried';
+  const isFocusing = activeTimerTaskId === task.id;
+
+  const formatDue = (iso: string | null) => {
+    if (!iso) return 'No due time';
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return 'Scheduled';
+    return d.toLocaleDateString('en-US', {
+      month: 'short',
+      day: 'numeric',
+      hour: 'numeric',
+      minute: '2-digit',
+    });
+  };
+
+  // Tablet/Mobile swipe-right to complete gesture
+  const handleTouchStart = (e: React.TouchEvent) => {
+    setTouchStartX(e.touches[0].clientX);
+  };
+
+  const handleTouchEnd = (e: React.TouchEvent) => {
+    if (touchStartX === null) return;
+    const deltaX = e.changedTouches[0].clientX - touchStartX;
+    if (deltaX > 72) {
+      onToggleDone(task.id);
+    }
+    setTouchStartX(null);
+  };
+
+  return (
+    <article
+      draggable={draggable}
+      onDragStart={(e) => onDragStart?.(e, task.id)}
+      onTouchStart={handleTouchStart}
+      onTouchEnd={handleTouchEnd}
+      className={`group relative rounded-[14px] border p-3.5 transition-all ${
+        isFocusing
+          ? 'border-[var(--brand-primary)] bg-[var(--brand-primary-soft)]/40'
+          : 'border-[var(--border-hairline)] bg-[var(--bg-surface)] hover:border-[var(--brand-primary)]/40'
+      }`}
+    >
+      <div className="flex items-start gap-3">
+        {/* Completion Checkbox (>= 44px touch target) */}
+        <button
+          type="button"
+          onClick={() => onToggleDone(task.id)}
+          aria-label={isDone ? `Mark "${task.title}" as to-do` : `Complete "${task.title}"`}
+          aria-pressed={isDone}
+          className="min-w-[44px] min-h-[44px] -m-2 flex items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-[var(--brand-primary)] shrink-0"
+        >
+          <span
+            className={`w-6 h-6 rounded-full flex items-center justify-center transition-colors ${
+              isDone
+                ? 'bg-[var(--brand-primary)] text-white'
+                : 'border-2 border-[var(--ink-muted)]/50 bg-transparent group-hover:border-[var(--brand-primary)]'
+            }`}
+          >
+            {isDone && <Check size={14} strokeWidth={3} />}
+          </span>
+        </button>
+
+        {/* Task Content */}
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <h3
+              className={`text-sm font-semibold leading-snug ${
+                isDone
+                  ? 'line-through text-[var(--ink-muted)]'
+                  : 'text-[var(--ink-primary)]'
+              }`}
+            >
+              {task.title}
+            </h3>
+          </div>
+
+          {task.notes && (
+            <p className="text-xs text-[var(--ink-secondary)] mt-1 line-clamp-2">{task.notes}</p>
+          )}
+
+          {/* Clean Metadata Row (No emoji, accessible labels) */}
+          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 mt-2 text-xs text-[var(--ink-muted)] tabular-nums">
+            <span
+              className={`inline-flex items-center px-2 py-0.5 rounded-md border text-[11px] font-semibold ${QUADRANT_BADGE_STYLE[task.quadrant]}`}
+            >
+              {task.quadrant} · {QUADRANT_META[task.quadrant].label}
+            </span>
+
+            <span className="inline-flex items-center gap-1">
+              <Clock size={12} />
+              {task.estimateMin}m
+            </span>
+
+            <span aria-hidden="true">·</span>
+            <span>{formatDue(task.dueAt)}</span>
+
+            {isCarried && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-medium bg-[var(--brand-primary-soft)] text-[var(--brand-primary)]">
+                  <RotateCcw size={11} />
+                  Fresh start{task.carriedCount > 1 ? ` (${task.carriedCount}x)` : ''}
+                </span>
+              </>
+            )}
+
+            {task.autoUrgent && !isDone && (
+              <>
+                <span aria-hidden="true">·</span>
+                <span className="font-medium text-[var(--q1-ink)]">Due &lt;48h</span>
+              </>
+            )}
+          </div>
+        </div>
+
+        {/* Action Buttons */}
+        <div className="flex items-center gap-0.5 shrink-0">
+          {onToggleTop3 && !isDone && (
+            <button
+              type="button"
+              onClick={() => onToggleTop3(task.id)}
+              aria-label={isTop3 ? `Remove "${task.title}" from Top 3` : `Pin "${task.title}" to Top 3`}
+              aria-pressed={isTop3}
+              title="Pin as Top 3 priority"
+              className={`min-w-[44px] min-h-[44px] rounded-xl flex items-center justify-center transition-colors focus-visible:outline-2 focus-visible:outline-[var(--brand-primary)] ${
+                isTop3
+                  ? 'text-[var(--q3-accent)] bg-[var(--q3-bg)]'
+                  : 'text-[var(--ink-muted)] hover:text-[var(--brand-primary)] hover:bg-[var(--bg-subtle)]'
+              }`}
+            >
+              <Star size={15} fill={isTop3 ? 'currentColor' : 'none'} />
+            </button>
+          )}
+
+          {task.quadrant === 'Q2' && !isDone && (
+            <button
+              type="button"
+              onClick={() => downloadTaskIcs(task)}
+              aria-label={`Schedule ${task.title} on calendar`}
+              title="Download .ics calendar invite"
+              className="min-w-[44px] min-h-[44px] rounded-xl flex items-center justify-center text-[var(--q2-ink)] hover:bg-[var(--q2-bg)] transition-colors focus-visible:outline-2 focus-visible:outline-[var(--brand-primary)]"
+            >
+              <CalendarPlus size={15} />
+            </button>
+          )}
+
+          {onStartFocus && !isDone && (
+            <button
+              type="button"
+              onClick={() => onStartFocus(task)}
+              aria-label={`Start focus timer for ${task.title}`}
+              className={`min-w-[44px] min-h-[44px] rounded-xl flex items-center justify-center transition-colors focus-visible:outline-2 focus-visible:outline-[var(--brand-primary)] ${
+                isFocusing
+                  ? 'bg-[var(--brand-primary)] text-white'
+                  : 'text-[var(--ink-muted)] hover:text-[var(--brand-primary)] hover:bg-[var(--bg-subtle)]'
+              }`}
+            >
+              <Play size={15} />
+            </button>
+          )}
+
+          <div ref={moveMenuRef} className="relative">
+            <button
+              type="button"
+              onClick={() => setShowMoveMenu((prev) => !prev)}
+              aria-label={`Move ${task.title} to another quadrant`}
+              className="min-w-[44px] min-h-[44px] rounded-xl flex items-center justify-center text-[var(--ink-muted)] hover:text-[var(--ink-primary)] hover:bg-[var(--bg-subtle)] transition-colors focus-visible:outline-2 focus-visible:outline-[var(--brand-primary)]"
+            >
+              <ArrowRightLeft size={15} />
+            </button>
+
+            {showMoveMenu && (
+              <div className="absolute right-0 top-11 z-20 w-44 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-hairline)] shadow-lg p-1.5 space-y-0.5">
+                {(['Q1', 'Q2', 'Q3', 'Q4'] as Quadrant[]).map((q) => (
+                  <button
+                    key={q}
+                    type="button"
+                    onClick={() => {
+                      onMoveQuadrant(task.id, q);
+                      setShowMoveMenu(false);
+                    }}
+                    className={`w-full text-left px-3 py-2.5 rounded-lg text-xs font-medium flex items-center justify-between transition-colors min-h-[40px] ${
+                      task.quadrant === q
+                        ? 'bg-[var(--brand-primary-soft)] text-[var(--brand-primary)] font-semibold'
+                        : 'text-[var(--ink-primary)] hover:bg-[var(--bg-subtle)]'
+                    }`}
+                  >
+                    <span>
+                      {q} · {QUADRANT_META[q].label}
+                    </span>
+                    {task.quadrant === q && <Check size={13} />}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <button
+            type="button"
+            onClick={() => onDelete(task.id)}
+            aria-label={`Delete ${task.title}`}
+            className="min-w-[44px] min-h-[44px] rounded-xl flex items-center justify-center text-[var(--ink-muted)] hover:text-red-600 hover:bg-[var(--q1-bg)] transition-colors focus-visible:outline-2 focus-visible:outline-[var(--brand-primary)]"
+          >
+            <Trash2 size={15} />
+          </button>
+        </div>
+      </div>
+    </article>
+  );
+}

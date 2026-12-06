@@ -1,0 +1,343 @@
+import {
+  Goal,
+  GoalCategory,
+  Habit,
+  HabitLog,
+  ParsedTaskCandidate,
+  Quadrant,
+  Review,
+  SleepLog,
+  Task,
+  TaskCategory,
+  TimeLog,
+  UserProfile,
+} from '../types/rewind';
+import {
+  enqueueOfflineMutation,
+  listOfflineMutations,
+  removeOfflineMutation,
+} from './offlineQueue';
+
+// Auth bearer token held strictly in JS memory (never localStorage)
+let inMemoryToken: string | null = null;
+let onSessionExpiredHandler: (() => void) | null = null;
+
+export function setAuthToken(token: string | null) {
+  inMemoryToken = token;
+}
+
+export function getAuthToken(): string | null {
+  return inMemoryToken;
+}
+
+export function setSessionExpiredHandler(handler: (() => void) | null) {
+  onSessionExpiredHandler = handler;
+}
+
+export interface WorkspacePayload {
+  profile: UserProfile;
+  tasks: Task[];
+  habits: (Habit & { streak?: number })[];
+  habitLogs: HabitLog[];
+  sleepLogs: SleepLog[];
+  goals: Goal[];
+  timeLogs: TimeLog[];
+  reviews: Review[];
+  dailyScore: {
+    score: number;
+    q2DoneOrPlanned: number;
+    habitsMet: number;
+    reviewDone: boolean;
+  };
+  cachedWeeklyInsight: {
+    weekStart: string;
+    insightText: string;
+  } | null;
+}
+
+async function apiFetch<T>(
+  path: string,
+  options: RequestInit = {},
+  queueIfOffline = false
+): Promise<T> {
+  if (typeof navigator !== 'undefined' && !navigator.onLine && queueIfOffline && options.method && options.method !== 'GET') {
+    await enqueueOfflineMutation({
+      method: options.method as 'POST' | 'PATCH' | 'DELETE',
+      path,
+      body: options.body ? (JSON.parse(String(options.body)) as Record<string, unknown>) : undefined,
+    });
+    throw new Error('OFFLINE_QUEUED');
+  }
+
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+    'X-Requested-With': 'rewind-spa',
+    ...(options.headers as Record<string, string> | undefined),
+  };
+
+  if (inMemoryToken) {
+    headers.Authorization = `Bearer ${inMemoryToken}`;
+  }
+
+  const res = await fetch(path, { ...options, headers });
+
+  if (res.status === 401 && !path.startsWith('/api/auth/')) {
+    onSessionExpiredHandler?.();
+    throw new Error('Session expired. Please sign in again.');
+  }
+
+  const contentType = res.headers.get('content-type') || '';
+  if (!res.ok) {
+    if (contentType.includes('application/json')) {
+      const errBody = (await res.json()) as { error?: string };
+      throw new Error(errBody.error || `Request failed (${res.status})`);
+    }
+    throw new Error(`Request failed (${res.status})`);
+  }
+
+  if (contentType.includes('application/json')) {
+    return (await res.json()) as T;
+  }
+  return (await res.text()) as unknown as T;
+}
+
+export async function loginDemoSession(): Promise<{ token: string; user: { userId: string; email: string; name: string } }> {
+  const data = await apiFetch<{ token: string; user: { userId: string; email: string; name: string } }>(
+    '/api/auth/demo',
+    { method: 'POST', body: JSON.stringify({}) }
+  );
+  setAuthToken(data.token);
+  return data;
+}
+
+export async function loginEmailSession(email: string, name?: string) {
+  const data = await apiFetch<{ token: string; user: { userId: string; email: string; name: string } }>(
+    '/api/auth/session',
+    { method: 'POST', body: JSON.stringify({ email, name }) }
+  );
+  setAuthToken(data.token);
+  return data;
+}
+
+export async function logoutSession(): Promise<void> {
+  await apiFetch('/api/auth/logout', { method: 'POST', body: JSON.stringify({}) }).catch(() => undefined);
+  setAuthToken(null);
+}
+
+export function fetchWorkspace(): Promise<WorkspacePayload> {
+  return apiFetch<WorkspacePayload>('/api/workspace');
+}
+
+export function createTaskApi(input: {
+  id?: string;
+  title: string;
+  notes: string;
+  urgent: boolean;
+  important: boolean;
+  dueAt: string | null;
+  estimateMin: number;
+  plannedStart?: string | null;
+  goalId?: string | null;
+  category?: TaskCategory;
+}): Promise<{ task: Task }> {
+  return apiFetch('/api/tasks', { method: 'POST', body: JSON.stringify(input) }, true);
+}
+
+export function updateTaskApi(
+  taskId: string,
+  updates: {
+    title?: string;
+    notes?: string;
+    urgent?: boolean;
+    important?: boolean;
+    estimateMin?: number;
+    status?: 'todo' | 'done' | 'carried' | 'deleted';
+    plannedStart?: string | null;
+    goalId?: string | null;
+    category?: TaskCategory;
+    updatedAt?: string;
+  }
+): Promise<{ task: Task }> {
+  return apiFetch(
+    `/api/tasks/${encodeURIComponent(taskId)}`,
+    {
+      method: 'PATCH',
+      body: JSON.stringify({ ...updates, updatedAt: new Date().toISOString() }),
+    },
+    true
+  );
+}
+
+export function moveTaskQuadrantApi(taskId: string, quadrant: Quadrant): Promise<{ task: Task }> {
+  return apiFetch(
+    `/api/tasks/${encodeURIComponent(taskId)}/move`,
+    {
+      method: 'POST',
+      body: JSON.stringify({ quadrant, updatedAt: new Date().toISOString() }),
+    },
+    true
+  );
+}
+
+export function deleteTaskApi(taskId: string): Promise<{ ok: boolean }> {
+  return apiFetch(`/api/tasks/${encodeURIComponent(taskId)}`, { method: 'DELETE' }, true);
+}
+
+export function bulkCarryOverApi(): Promise<{ tasks: Task[] }> {
+  return apiFetch('/api/tasks/carry-over', { method: 'POST', body: JSON.stringify({}) });
+}
+
+export function createHabitApi(name: string, targetPerDay: number): Promise<{ habit: Habit }> {
+  return apiFetch('/api/habits', {
+    method: 'POST',
+    body: JSON.stringify({ name, targetPerDay }),
+  });
+}
+
+export function deleteHabitApi(habitId: string): Promise<{ ok: boolean }> {
+  return apiFetch(`/api/habits/${encodeURIComponent(habitId)}`, { method: 'DELETE' });
+}
+
+export function logHabitApi(habitId: string, date: string, value: number): Promise<{ log: HabitLog }> {
+  return apiFetch(
+    `/api/habits/${encodeURIComponent(habitId)}/log`,
+    { method: 'POST', body: JSON.stringify({ date, value }) },
+    true
+  );
+}
+
+export function upsertSleepLogApi(
+  date: string,
+  bedtime: string,
+  hours: number
+): Promise<{ sleepLog: SleepLog }> {
+  return apiFetch(
+    '/api/sleep-logs',
+    { method: 'POST', body: JSON.stringify({ date, bedtime, hours }) },
+    true
+  );
+}
+
+export function createGoalApi(
+  title: string,
+  category: GoalCategory,
+  weeklyTargetHours: number
+): Promise<{ goal: Goal }> {
+  return apiFetch('/api/goals', {
+    method: 'POST',
+    body: JSON.stringify({ title, category, weeklyTargetHours }),
+  });
+}
+
+export function deleteGoalApi(goalId: string): Promise<{ ok: boolean }> {
+  return apiFetch(`/api/goals/${encodeURIComponent(goalId)}`, { method: 'DELETE' });
+}
+
+export function logTimeSessionApi(
+  taskId: string,
+  startedAt: string,
+  endedAt: string,
+  distractedCount = 0
+): Promise<{ timeLog: TimeLog }> {
+  return apiFetch(
+    '/api/time-logs',
+    { method: 'POST', body: JSON.stringify({ taskId, startedAt, endedAt, distractedCount }) },
+    true
+  );
+}
+
+export function upsertReviewApi(payload: {
+  date: string;
+  mood: number;
+  energy: number;
+  wentWell: string;
+  didnt: string;
+  fix: string;
+  q2WatchTaskId?: string | null;
+}): Promise<{ review: Review; tasks: Task[] }> {
+  return apiFetch('/api/reviews', { method: 'POST', body: JSON.stringify(payload) });
+}
+
+export function updateSettingsApi(updates: Partial<UserProfile>): Promise<{ profile: UserProfile }> {
+  return apiFetch('/api/settings', { method: 'PATCH', body: JSON.stringify(updates) });
+}
+
+export function resetSampleWorkspaceApi(): Promise<WorkspacePayload> {
+  return apiFetch('/api/workspace/reset-sample', { method: 'POST', body: JSON.stringify({}) });
+}
+
+export function clearSampleWorkspaceApi(): Promise<WorkspacePayload> {
+  return apiFetch('/api/workspace/clear-sample', { method: 'POST', body: JSON.stringify({}) });
+}
+
+export function submitFeedbackApi(payload: {
+  category: 'bug' | 'feedback' | 'feature';
+  message: string;
+  page: string;
+  viewport: string;
+}): Promise<{ ok: boolean; id: string }> {
+  return apiFetch('/api/feedback', { method: 'POST', body: JSON.stringify(payload) });
+}
+
+export function fetchAdminSummaryApi(): Promise<{
+  totalUsers: number;
+  activeToday: number;
+  aiCallsToday: number;
+  feedbackCount: number;
+}> {
+  return apiFetch('/api/admin/summary');
+}
+
+export async function exportUserDataApi(format: 'csv' | 'json'): Promise<string> {
+  const headers: Record<string, string> = {};
+  if (inMemoryToken) headers.Authorization = `Bearer ${inMemoryToken}`;
+  const res = await fetch(`/api/export?format=${format}`, { headers });
+  if (!res.ok) throw new Error('Export failed');
+  return res.text();
+}
+
+export function deleteAccountApi(): Promise<{ ok: boolean }> {
+  return apiFetch('/api/account', { method: 'DELETE' });
+}
+
+export function parseTasksAiApi(
+  input: string,
+  nowIso: string
+): Promise<{ tasks: ParsedTaskCandidate[]; cached?: boolean; remainingQuota?: number }> {
+  return apiFetch('/api/ai/parse-tasks', {
+    method: 'POST',
+    body: JSON.stringify({ input, nowIso }),
+  });
+}
+
+export function weeklyInsightAiApi(payload: {
+  weekStart: string;
+  quadrantPct: Record<Quadrant, number>;
+  completionRate: number;
+  bestDay: string;
+  worstDay: string;
+  totalMinutesLogged: number;
+}): Promise<{ insightText: string; cached?: boolean; remainingQuota?: number }> {
+  return apiFetch('/api/ai/weekly-insight', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export async function flushOfflineMutations(): Promise<number> {
+  const queue = await listOfflineMutations();
+  let synced = 0;
+  for (const item of queue) {
+    try {
+      await apiFetch(item.path, {
+        method: item.method,
+        body: item.body ? JSON.stringify(item.body) : undefined,
+      });
+      await removeOfflineMutation(item.id);
+      synced += 1;
+    } catch {
+      break;
+    }
+  }
+  return synced;
+}
