@@ -113,6 +113,35 @@ test.describe('REWIND Email + Password Authentication Flows', () => {
     }
     expect(consoleErrors).toEqual([]);
 
+    // Core flows: Add task -> Move quadrant -> Timer -> Complete -> Habits -> Review -> Week -> Settings
+    await page.goto('/today');
+    await expect(page).toHaveURL(/\/today$/);
+    const taskTitle = `E2E Thesis Block ${unique}`;
+    await page.getByRole('button', { name: 'Quick Add', exact: true }).click();
+    await page.getByLabel('Task Title').fill(taskTitle);
+    await page.getByRole('button', { name: /Save to Q/ }).click();
+    await expect(page.getByRole('heading', { name: taskTitle })).toBeVisible();
+
+    await page.getByRole('button', { name: `Move ${taskTitle} to another quadrant` }).click();
+    await page.getByRole('button', { name: /Q1 ·/ }).click();
+
+    await page.getByRole('button', { name: `Start focus timer for ${taskTitle}` }).click();
+    await page.getByRole('button', { name: 'Start focus timer', exact: true }).click();
+    await page.waitForTimeout(1100);
+    await page.getByRole('button', { name: 'Stop and log focus session' }).click();
+
+    await page.getByRole('button', { name: `Complete "${taskTitle}"` }).click();
+
+    await page.goto('/habits');
+    await expect(page.getByRole('heading', { name: /Habits/ })).toBeVisible();
+
+    await page.goto('/review');
+    await page.getByRole('button', { name: /Save Night Review|Update Night Review/ }).click();
+
+    await page.goto('/week');
+    await expect(page.getByText(/focus minutes logged/)).toBeVisible();
+
+    await page.goto('/settings');
     await page.getByLabel('Current Password', { exact: true }).first().fill(password);
     await page.getByLabel('New Password', { exact: true }).fill(nextPassword);
     await page.getByLabel('Confirm New Password', { exact: true }).fill(nextPassword);
