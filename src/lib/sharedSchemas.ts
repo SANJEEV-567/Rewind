@@ -1,16 +1,10 @@
 import { z } from 'zod';
-
-export const QuadrantSchema = z.enum(['Q1', 'Q2', 'Q3', 'Q4']);
-export const TaskStatusSchema = z.enum(['todo', 'done', 'carried', 'deleted']);
-export const TaskCategorySchema = z.enum([
-  'assignment',
-  'study',
-  'project',
-  'health',
-  'errand',
-  'other',
-]);
-export const GoalCategorySchema = z.enum(['skills', 'projects', 'fitness', 'hobbies']);
+import {
+  GoalCategorySchema,
+  QuadrantSchema,
+  TaskCategorySchema,
+  TaskStatusSchema,
+} from '../types/rewind.js';
 
 const IsoTimestampSchema = z
   .string()
