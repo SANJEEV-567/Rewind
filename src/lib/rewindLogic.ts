@@ -61,7 +61,7 @@ export function toDateKey(date: Date): string {
   return `${year}-${month}-${day}`;
 }
 
-export function getWeekStart(reference = new Date()): Date {
+function getWeekStart(reference = new Date()): Date {
   const d = new Date(reference);
   d.setHours(0, 0, 0, 0);
   const day = d.getDay();

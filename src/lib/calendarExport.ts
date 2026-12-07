@@ -8,7 +8,7 @@ function escapeIcsText(value: string): string {
   return value.replace(/\\/g, '\\\\').replace(/\n/g, '\\n').replace(/,/g, '\\,').replace(/;/g, '\\;');
 }
 
-export function buildTaskIcsContent(task: Task): string {
+function buildTaskIcsContent(task: Task): string {
   const start = task.dueAt ? new Date(task.dueAt) : new Date(Date.now() + 24 * 3600 * 1000);
   if (Number.isNaN(start.getTime())) {
     start.setTime(Date.now() + 24 * 3600 * 1000);

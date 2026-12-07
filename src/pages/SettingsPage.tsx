@@ -19,6 +19,7 @@ import {
 import {
   ChangeEmailSchema,
   ChangePasswordSchema,
+  DeleteAccountConfirmSchema,
   normalizeAuthError,
 } from '../lib/sharedSchemas';
 import { getSupabaseBrowserClient } from '../lib/supabaseClient';
@@ -272,11 +273,16 @@ export function SettingsPage({
 
   const handleConfirmDeleteAccount = async (e: React.FormEvent) => {
     e.preventDefault();
-    const trimmed = deleteConfirmationText.trim();
-    if (!trimmed) {
-      setDeleteError('Type your email address or current password to confirm.');
+    const parsed = DeleteAccountConfirmSchema.safeParse({
+      confirmation: deleteConfirmationText,
+    });
+    if (!parsed.success) {
+      setDeleteError(
+        parsed.error.issues[0]?.message || 'Type your email address or current password to confirm.'
+      );
       return;
     }
+    const trimmed = parsed.data.confirmation;
     setDeleteError('');
     setDeletingAccount(true);
     try {

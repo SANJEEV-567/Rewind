@@ -7,7 +7,7 @@ function getSessionSecret(): string {
   return process.env.SESSION_SECRET || process.env.CRON_SECRET || EPHEMERAL_SECRET;
 }
 
-export const SESSION_COOKIE_NAME = 'rewind_session';
+const SESSION_COOKIE_NAME = 'rewind_session';
 
 export interface AuthSessionUser {
   userId: string;
@@ -31,12 +31,12 @@ function isValidHttpUrl(value?: string): value is string {
   }
 }
 
-export function getSupabaseUrl(): string | undefined {
+function getSupabaseUrl(): string | undefined {
   const candidate = (process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.VITE_SUPABASE_URL)?.trim();
   return isValidHttpUrl(candidate) ? candidate : undefined;
 }
 
-export function getSupabaseAnonKey(): string | undefined {
+function getSupabaseAnonKey(): string | undefined {
   const key = (
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY
   )?.trim();
@@ -50,24 +50,6 @@ export function getSupabaseServiceClient(): SupabaseClient | null {
   if (!url || !serviceRoleKey || serviceRoleKey.startsWith('MY_')) return null;
   try {
     return createClient(url, serviceRoleKey, {
-      auth: { autoRefreshToken: false, persistSession: false },
-    });
-  } catch {
-    return null;
-  }
-}
-
-export function getSupabaseUserClient(accessToken: string): SupabaseClient | null {
-  const url = getSupabaseUrl();
-  const anonKey = getSupabaseAnonKey();
-  if (!url || !anonKey) return null;
-  try {
-    return createClient(url, anonKey, {
-      global: {
-        headers: {
-          Authorization: `Bearer ${accessToken}`,
-        },
-      },
       auth: { autoRefreshToken: false, persistSession: false },
     });
   } catch {
@@ -93,7 +75,7 @@ export function signSessionToken(payload: {
   return `${body}.${sig}`;
 }
 
-export function verifySignedSessionToken(token: string): AuthSessionUser | null {
+function verifySignedSessionToken(token: string): AuthSessionUser | null {
   const parts = token.split('.');
   if (parts.length !== 2) return null;
   const [body, sig] = parts;
@@ -129,7 +111,7 @@ export function verifySignedSessionToken(token: string): AuthSessionUser | null 
   }
 }
 
-export function parseCookieHeader(cookieHeader?: string): Record<string, string> {
+function parseCookieHeader(cookieHeader?: string): Record<string, string> {
   if (!cookieHeader) return {};
   const result: Record<string, string> = {};
   for (const part of cookieHeader.split(';')) {
@@ -222,10 +204,6 @@ export async function authenticateRequest(
   }
 
   return null;
-}
-
-export async function authenticateBearerToken(authHeader?: string): Promise<AuthSessionUser | null> {
-  return authenticateRequest(authHeader, undefined);
 }
 
 export async function verifyTurnstileToken(token?: string, remoteIp?: string): Promise<boolean> {
