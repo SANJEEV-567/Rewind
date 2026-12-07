@@ -20,8 +20,9 @@ A responsive daily-life tracker and Eisenhower matrix task manager for students 
     ├── lib/
     │   ├── rewindLogic.ts             # Quadrant placement, 48h auto-urgency, carry-over, forgiving streaks, score
     │   ├── rewindLogic.test.ts        # Vitest unit test suite
+    │   ├── sharedSchemas.ts           # Shared Zod schemas, password rules, and auth error normalizer
     │   ├── calendarExport.ts          # 1-click .ics calendar event export for Q2 blocks
-    │   └── supabaseSync.ts            # Optional PostgREST sync wrapper with RLS bearer support
+    │   └── supabaseClient.ts          # Browser Supabase Auth PKCE client helper
     ├── data/rewindSeed.ts             # Initial student workspace seed
     ├── components/
     │   ├── AppShell.tsx               # Responsive sidebar/bottom-tab layout & keyboard shortcuts (N, /, 1-4)
@@ -35,7 +36,7 @@ A responsive daily-life tracker and Eisenhower matrix task manager for students 
     │   └── PomodoroTimer.tsx          # Task-linked focus session logger
     └── pages/
         ├── LandingPage.tsx            # / (Hero + interactive matrix preview)
-        ├── LoginPage.tsx              # /login (Google & Email OTP flow)
+        ├── LoginPage.tsx              # /login, /signup, /forgot-password, /reset-password, /auth/callback
         ├── TodayPage.tsx              # /today (Capped Q1, Q2 prompt, Pomodoro, nudges, habits)
         ├── MatrixPage.tsx             # /matrix (2x2 drag-and-drop Eisenhower grid)
         ├── ReviewPage.tsx             # /review (30-second night review + history)
@@ -62,15 +63,16 @@ A responsive daily-life tracker and Eisenhower matrix task manager for students 
 ## Vercel + Supabase Deployment
 
 1. **Supabase**:
-   - Create a Supabase project and run `supabase/migrations/0001_init.sql` in the SQL Editor (followed by `supabase/seed.sql` for sample data).
-   - Enable Google and Email OTP providers under Authentication -> Providers.
+   - Apply the migrations in `supabase/migrations/` (`0001_init.sql` through `0004_revoke_rpc_on_definer_functions.sql`).
+   - Under **Authentication -> Providers**, enable **Email** (Confirm email ON for production) and disable Google/Phone/Anonymous providers.
+   - Under **Authentication -> URL Configuration**, set Site URL and Redirect URLs (`/auth/callback`, `/reset-password`).
    - Schedule `select public.run_midnight_carryover();` via `pg_cron` at `00:05` daily.
 2. **Vercel**:
    - Connect your GitHub repository to Vercel (`npm run build` / output `dist`).
-   - Add `GEMINI_API_KEY`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `RESEND_API_KEY`, `NEXT_PUBLIC_POSTHOG_KEY`, and `SENTRY_DSN` in Vercel Environment Variables.
+   - Add `GEMINI_API_KEY`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `SESSION_SECRET`, `RESEND_API_KEY`, and `CRON_SECRET` in Vercel Environment Variables.
 
 ## Next Steps (Phases 2–4)
 
 - **Phase 2 (Cloud Sync & Reminders)**: Connect `@supabase/supabase-js` Realtime listeners to sync `localStorage` offline mutations and trigger Web Push via VAPID + Resend email digests.
 - **Phase 3 (Extended AI Coaching)**: Add personalized time-block suggestions from historical `time_logs` completion ratios.
-- **Phase 4 (Growth)**: Add Google Calendar two-way Q2 time-blocking via OAuth, accountability partner check-ins, and Razorpay Pro subscriptions.
+- **Phase 4 (Growth)**: Add two-way `.ics`/CalDAV Q2 time-blocking, accountability partner check-ins, and Pro subscriptions.

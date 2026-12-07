@@ -2,7 +2,7 @@ import 'dotenv/config';
 import express, { Request, Response } from 'express';
 import path from 'path';
 import fs from 'fs';
-import { createBaseApp } from './server/app';
+import { createBaseApp } from './server/app.js';
 
 const PORT = Number(process.env.PORT || 3000);
 

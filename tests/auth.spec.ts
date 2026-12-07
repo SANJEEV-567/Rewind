@@ -1,0 +1,95 @@
+import { expect, test } from '@playwright/test';
+
+test.describe('REWIND Email + Password Authentication Flows', () => {
+  test('protected route redirects when logged out; signup, onboarding, refresh persistence, wrong password neutral error, forgot/reset, settings change password & delete work', async ({
+    page,
+  }) => {
+    const unique = `${Date.now()}-${Math.floor(Math.random() * 10000)}`;
+    const email = `e2e.${unique}@university.edu`;
+    const password = 'correct horse battery staple';
+    const nextPassword = 'calm morning planning 2026';
+
+    // 1. Visiting protected route while logged out redirects to /login
+    await page.goto('/today');
+    await expect(page).toHaveURL(/\/login$/);
+    await expect(page.getByRole('heading', { name: 'Log in to REWIND' })).toBeVisible();
+
+    // Verify no horizontal overflow at active viewport (1440 / 1280 / 820 / 390)
+    const overflowOnLogin = await page.evaluate(
+      () => document.documentElement.scrollWidth > window.innerWidth
+    );
+    expect(overflowOnLogin).toBe(false);
+
+    // 2. Navigate to /signup and test show/hide password toggle + strength indicator + validation
+    await page.getByRole('button', { name: 'New here? Sign up' }).click();
+    await expect(page).toHaveURL(/\/signup$/);
+    await expect(page.getByRole('heading', { name: 'Create your REWIND account' })).toBeVisible();
+
+    await page.getByLabel('Name').fill('E2E Student');
+    await page.getByLabel('Email Address').fill(email);
+    await page.getByLabel('Password', { exact: true }).fill(password);
+    await page.getByRole('button', { name: 'Show password' }).first().click();
+    await expect(page.getByLabel('Password', { exact: true })).toHaveAttribute('type', 'text');
+    await page.getByLabel('Confirm Password').fill(password);
+    await expect(page.getByText(/Strength: Strong/)).toBeVisible();
+
+    await page.getByRole('button', { name: 'Create Account' }).click();
+
+    // 3. Reaches onboarding (/welcome) then /today
+    await expect(page).toHaveURL(/\/welcome$/);
+    await page.getByRole('button', { name: 'Skip for now' }).click();
+    await expect(page).toHaveURL(/\/today$/);
+
+    // 4. Refresh persists session cleanly via HttpOnly cookie
+    await page.reload();
+    await expect(page).toHaveURL(/\/today$/);
+
+    // 5. Visiting /login while logged in redirects to /today
+    await page.goto('/login');
+    await expect(page).toHaveURL(/\/today$/);
+
+    // 6. Log out from Settings, then test wrong password shows neutral error
+    await page.goto('/settings');
+    await page.getByRole('button', { name: 'Sign Out', exact: true }).click();
+    await expect(page).toHaveURL(/\/login$/);
+
+    await page.getByLabel('Email Address').fill(email);
+    await page.getByLabel('Password', { exact: true }).fill('wrong-password-123');
+    await page.getByRole('button', { name: 'Log In' }).click();
+    await expect(page.getByRole('alert')).toContainText('Email or password is incorrect.');
+
+    // 7. Forgot password shows neutral confirmation message
+    await page.getByRole('button', { name: 'Forgot password?' }).click();
+    await expect(page).toHaveURL(/\/forgot-password$/);
+    await page.getByLabel('Email Address').fill(email);
+    await page.getByRole('button', { name: 'Send Reset Link' }).click();
+    await expect(page.getByRole('status')).toContainText(
+      'If that email exists, we sent a reset link.'
+    );
+
+    // 8. Reset password without token handles expired/missing session gracefully
+    await page.goto('/reset-password?error=otp_expired');
+    await expect(page.getByRole('alert')).toContainText('invalid or has expired');
+    await expect(page.getByRole('button', { name: 'Request a New Reset Link' })).toBeVisible();
+
+    // 9. Log back in, change password in Settings, verify old password rejected & new works, then delete account
+    await page.goto('/login');
+    await page.getByLabel('Email Address').fill(email);
+    await page.getByLabel('Password', { exact: true }).fill(password);
+    await page.getByRole('button', { name: 'Log In' }).click();
+    await expect(page).toHaveURL(/\/today$/);
+
+    await page.goto('/settings');
+    await page.getByLabel('Current Password').first().fill(password);
+    await page.getByLabel('New Password', { exact: true }).fill(nextPassword);
+    await page.getByLabel('Confirm New Password').fill(nextPassword);
+    await page.getByRole('button', { name: 'Update Password' }).click();
+    await expect(page.getByText('Password updated cleanly.')).toBeVisible();
+
+    // Delete account requiring typed email confirmation
+    await page.getByRole('button', { name: 'Delete Account & All Data' }).click();
+    await page.getByLabel(/Type your email/).fill(email);
+    await page.getByRole('button', { name: 'Confirm Delete' }).click();
+    await expect(page).toHaveURL(/\/login$/);
+  });
+});

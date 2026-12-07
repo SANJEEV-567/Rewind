@@ -103,7 +103,14 @@ export function LandingPage({ onNavigate }: LandingPageProps) {
               onClick={() => onNavigate('/login')}
               className="hover:text-[var(--ink-primary)] whitespace-nowrap shrink-0"
             >
-              Sign In
+              Log In
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigate('/signup')}
+              className="hover:text-[var(--ink-primary)] whitespace-nowrap shrink-0"
+            >
+              Sign Up
             </button>
           </nav>
 

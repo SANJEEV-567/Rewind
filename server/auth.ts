@@ -7,11 +7,14 @@ function getSessionSecret(): string {
   return process.env.SESSION_SECRET || process.env.CRON_SECRET || EPHEMERAL_SECRET;
 }
 
+export const SESSION_COOKIE_NAME = 'rewind_session';
+
 export interface AuthSessionUser {
   userId: string;
   email: string;
   name: string;
   provider: 'supabase' | 'session';
+  sessionVersion?: number;
 }
 
 function isValidHttpUrl(value?: string): value is string {
@@ -72,9 +75,17 @@ export function getSupabaseUserClient(accessToken: string): SupabaseClient | nul
   }
 }
 
-export function signSessionToken(payload: { userId: string; email: string; name: string }): string {
+export function signSessionToken(payload: {
+  userId: string;
+  email: string;
+  name: string;
+  sessionVersion?: number;
+}): string {
   const exp = Date.now() + 7 * 24 * 60 * 60 * 1000;
-  const body = Buffer.from(JSON.stringify({ ...payload, exp })).toString('base64url');
+  const v = payload.sessionVersion ?? 1;
+  const body = Buffer.from(
+    JSON.stringify({ userId: payload.userId, email: payload.email, name: payload.name, v, exp })
+  ).toString('base64url');
   const sig = crypto
     .createHmac('sha256', getSessionSecret())
     .update(body)
@@ -102,6 +113,7 @@ export function verifySignedSessionToken(token: string): AuthSessionUser | null 
       userId: string;
       email: string;
       name: string;
+      v?: number;
       exp: number;
     };
     if (!parsed.userId || Date.now() > parsed.exp) return null;
@@ -110,15 +122,71 @@ export function verifySignedSessionToken(token: string): AuthSessionUser | null 
       email: parsed.email,
       name: parsed.name,
       provider: 'session',
+      sessionVersion: parsed.v ?? 1,
     };
   } catch {
     return null;
   }
 }
 
-export async function authenticateBearerToken(authHeader?: string): Promise<AuthSessionUser | null> {
-  if (!authHeader || !authHeader.startsWith('Bearer ')) return null;
-  const token = authHeader.slice(7).trim();
+export function parseCookieHeader(cookieHeader?: string): Record<string, string> {
+  if (!cookieHeader) return {};
+  const result: Record<string, string> = {};
+  for (const part of cookieHeader.split(';')) {
+    const eqIdx = part.indexOf('=');
+    if (eqIdx === -1) continue;
+    const key = part.slice(0, eqIdx).trim();
+    const val = part.slice(eqIdx + 1).trim();
+    if (key) {
+      try {
+        result[key] = decodeURIComponent(val);
+      } catch {
+        result[key] = val;
+      }
+    }
+  }
+  return result;
+}
+
+export function buildSessionCookie(token: string, isSecure: boolean): string {
+  const parts = [
+    `${SESSION_COOKIE_NAME}=${encodeURIComponent(token)}`,
+    'HttpOnly',
+    'Path=/',
+    'SameSite=Lax',
+    `Max-Age=${7 * 24 * 60 * 60}`,
+  ];
+  if (isSecure) {
+    parts.push('Secure');
+  }
+  return parts.join('; ');
+}
+
+export function clearSessionCookie(isSecure: boolean): string {
+  const parts = [
+    `${SESSION_COOKIE_NAME}=`,
+    'HttpOnly',
+    'Path=/',
+    'SameSite=Lax',
+    'Max-Age=0',
+  ];
+  if (isSecure) {
+    parts.push('Secure');
+  }
+  return parts.join('; ');
+}
+
+export async function authenticateRequest(
+  authHeader?: string,
+  cookieHeader?: string
+): Promise<AuthSessionUser | null> {
+  let token = '';
+  if (authHeader && authHeader.startsWith('Bearer ')) {
+    token = authHeader.slice(7).trim();
+  } else {
+    const cookies = parseCookieHeader(cookieHeader);
+    token = cookies[SESSION_COOKIE_NAME]?.trim() || '';
+  }
   if (!token) return null;
 
   // 1. Try verifying HMAC session token first
@@ -154,6 +222,48 @@ export async function authenticateBearerToken(authHeader?: string): Promise<Auth
   }
 
   return null;
+}
+
+export async function authenticateBearerToken(authHeader?: string): Promise<AuthSessionUser | null> {
+  return authenticateRequest(authHeader, undefined);
+}
+
+export async function verifyTurnstileToken(token?: string, remoteIp?: string): Promise<boolean> {
+  const secret = process.env.TURNSTILE_SECRET_KEY?.trim();
+  if (!secret) return true;
+  if (!token) return false;
+  try {
+    const body = new URLSearchParams({
+      secret,
+      response: token,
+      ...(remoteIp ? { remoteip: remoteIp } : {}),
+    });
+    const res = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: body.toString(),
+    });
+    const json = (await res.json()) as { success?: boolean };
+    return Boolean(json.success);
+  } catch {
+    return false;
+  }
+}
+
+export function hashPassword(password: string): string {
+  const salt = crypto.randomBytes(16).toString('hex');
+  const derived = crypto.scryptSync(password, salt, 64).toString('hex');
+  return `${salt}:${derived}`;
+}
+
+export function verifyPassword(password: string, storedHash: string): boolean {
+  const parts = storedHash.split(':');
+  if (parts.length !== 2) return false;
+  const [salt, expectedHex] = parts;
+  if (!salt || !expectedHex) return false;
+  const derived = crypto.scryptSync(password, salt, 64);
+  const expected = Buffer.from(expectedHex, 'hex');
+  return derived.length === expected.length && crypto.timingSafeEqual(derived, expected);
 }
 
 export function verifyCronSecret(authHeader?: string): boolean {

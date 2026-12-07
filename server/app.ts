@@ -1,16 +1,26 @@
 import express, { NextFunction, Request, Response } from 'express';
 import { GoogleGenAI, Type } from '@google/genai';
 import {
-  authenticateBearerToken,
+  authenticateRequest,
   AuthSessionUser,
+  buildSessionCookie,
+  clearSessionCookie,
   getSupabaseServiceClient,
+  hashPassword,
   signSessionToken,
   verifyCronSecret,
-} from './auth';
-import { rewindRepo } from './repository';
-import { tasksToCsv } from '../src/lib/rewindLogic';
+  verifyPassword,
+  verifyTurnstileToken,
+} from './auth.js';
+import { rewindRepo } from './repository.js';
+import { tasksToCsv } from '../src/lib/rewindLogic.js';
 import {
-  AuthOtpSchema,
+  AuthForgotPasswordSchema,
+  AuthPasswordLoginSchema,
+  AuthPasswordSignupSchema,
+  AuthResendSchema,
+  ChangeEmailSchema,
+  ChangePasswordSchema,
   CreateGoalInputSchema,
   CreateHabitInputSchema,
   CreateTaskInputSchema,
@@ -27,15 +37,62 @@ import {
   UpdateTaskInputSchema,
   UpsertReviewInputSchema,
   WeeklyInsightBodySchema,
-} from '../src/lib/sharedSchemas';
+} from '../src/lib/sharedSchemas.js';
 
 export const DAILY_AI_LIMIT = 30;
 const WRITE_PER_MIN_LIMIT = 60;
 
 const aiRateLimitMap = new Map<string, { day: string; count: number }>();
 const writeRateLimitMap = new Map<string, { minuteBucket: number; count: number }>();
+const authIpLimitMap = new Map<string, { windowStart: number; count: number }>();
+const authEmailLimitMap = new Map<string, { windowStart: number; count: number }>();
 const parseCache = new Map<string, unknown[]>();
 const insightCache = new Map<string, string>();
+
+const AUTH_WINDOW_MS = 15 * 60 * 1000;
+const AUTH_IP_LIMIT = 60;
+const AUTH_EMAIL_LIMIT = 10;
+
+function isSecureRequest(req: Request): boolean {
+  return req.secure || req.header('x-forwarded-proto') === 'https';
+}
+
+function getClientIp(req: Request): string {
+  const forwarded = req.header('x-forwarded-for');
+  if (forwarded) return forwarded.split(',')[0].trim();
+  return req.ip || 'unknown';
+}
+
+function consumeAuthBucket(
+  store: Map<string, { windowStart: number; count: number }>,
+  key: string,
+  limit: number
+): boolean {
+  const now = Date.now();
+  const entry = store.get(key);
+  if (!entry || now - entry.windowStart > AUTH_WINDOW_MS) {
+    store.set(key, { windowStart: now, count: 1 });
+    return true;
+  }
+  if (entry.count >= limit) {
+    return false;
+  }
+  entry.count += 1;
+  return true;
+}
+
+function checkAuthAttemptRateLimit(req: Request, email?: string): boolean {
+  const ipOk = consumeAuthBucket(authIpLimitMap, getClientIp(req), AUTH_IP_LIMIT);
+  if (!ipOk) return false;
+  if (email) {
+    return consumeAuthBucket(authEmailLimitMap, email.trim().toLowerCase(), AUTH_EMAIL_LIMIT);
+  }
+  return true;
+}
+
+async function delayAuthResponse(ms = 120): Promise<void> {
+  await new Promise((resolve) => setTimeout(resolve, ms));
+}
 
 interface AuthedRequest extends Request {
   authUser?: AuthSessionUser;
@@ -96,9 +153,13 @@ function getGenAIClient(): GoogleGenAI | null {
 }
 
 async function requireAuth(req: AuthedRequest, res: Response, next: NextFunction) {
-  const user = await authenticateBearerToken(req.header('authorization'));
+  const user = await authenticateRequest(req.header('authorization'), req.header('cookie'));
   if (!user) {
     res.status(401).json({ error: 'Authentication required. Please sign in again.' });
+    return;
+  }
+  if (user.provider === 'session' && !rewindRepo.isSessionVersionValid(user.userId, user.sessionVersion)) {
+    res.status(401).json({ error: 'Your session expired. Sign in again to continue.' });
     return;
   }
   req.authUser = user;
@@ -145,44 +206,179 @@ export function createApiRouter() {
     res.json({ ok: true, service: 'rewind-api' });
   });
 
-  // Auth routes
-  router.post('/auth/session', (req: Request, res: Response) => {
-    const body = AuthOtpSchema.safeParse(req.body);
+  // Auth routes (Email + Password only)
+  router.post('/auth/signup', async (req: Request, res: Response) => {
+    const body = AuthPasswordSignupSchema.safeParse(req.body);
     if (!body.success) {
-      res.status(400).json({ error: 'Valid email is required.' });
+      res.status(400).json({ error: body.error.issues[0]?.message || 'Valid email and password (8+ chars) are required.' });
       return;
     }
 
     const email = body.data.email.toLowerCase();
-    const userId = `user-${Buffer.from(email).toString('base64url').slice(0, 18)}`;
-    const inferredName =
-      body.data.name ||
-      email
-        .split('@')[0]
-        .replace(/[._-]/g, ' ')
-        .replace(/^\w/, (c) => c.toUpperCase());
+    if (!checkAuthAttemptRateLimit(req, email)) {
+      await delayAuthResponse();
+      res.status(429).json({ error: 'Too many attempts. Please wait a minute before trying again.' });
+      return;
+    }
 
-    rewindRepo.seedWorkspaceForUser(userId, email, inferredName, false);
-    const token = signSessionToken({ userId, email, name: inferredName });
-    res.json({
+    const captchaValid = await verifyTurnstileToken(body.data.turnstileToken, getClientIp(req));
+    if (!captchaValid) {
+      res.status(400).json({ error: 'Security verification failed. Please retry.' });
+      return;
+    }
+
+    const record = rewindRepo.registerEmailPasswordUser(
+      email,
+      hashPassword(body.data.password),
+      body.data.name
+    );
+    if (!record) {
+      await delayAuthResponse();
+      res.status(409).json({
+        error:
+          'Could not complete signup with those details. If you already have an account, try signing in or resetting your password.',
+      });
+      return;
+    }
+
+    const token = signSessionToken({
+      userId: record.profile.id,
+      email,
+      name: record.profile.name,
+      sessionVersion: record.sessionVersion,
+    });
+    res.setHeader('Set-Cookie', buildSessionCookie(token, isSecureRequest(req)));
+    res.status(201).json({
       token,
-      user: { userId, email, name: inferredName },
+      user: { userId: record.profile.id, email, name: record.profile.name },
     });
   });
 
-  router.post('/auth/demo', (_req: Request, res: Response) => {
-    const userId = 'demo-student-01';
-    const email = 'aarav.mehta@campus.edu';
-    const name = 'Aarav Mehta';
-    rewindRepo.seedWorkspaceForUser(userId, email, name, true);
-    const token = signSessionToken({ userId, email, name });
+  router.post('/auth/login', async (req: Request, res: Response) => {
+    const body = AuthPasswordLoginSchema.safeParse(req.body);
+    if (!body.success) {
+      res.status(400).json({ error: body.error.issues[0]?.message || 'Valid email and password are required.' });
+      return;
+    }
+
+    const email = body.data.email.toLowerCase();
+    if (!checkAuthAttemptRateLimit(req, email)) {
+      await delayAuthResponse();
+      res.status(429).json({ error: 'Too many attempts. Please wait a minute before trying again.' });
+      return;
+    }
+
+    const record = rewindRepo.findUserByEmail(email);
+    if (!record || !record.passwordHash || !verifyPassword(body.data.password, record.passwordHash)) {
+      await delayAuthResponse();
+      res.status(401).json({ error: 'Email or password is incorrect.' });
+      return;
+    }
+
+    const token = signSessionToken({
+      userId: record.profile.id,
+      email,
+      name: record.profile.name,
+      sessionVersion: record.sessionVersion,
+    });
+    res.setHeader('Set-Cookie', buildSessionCookie(token, isSecureRequest(req)));
     res.json({
       token,
-      user: { userId, email, name },
+      user: { userId: record.profile.id, email, name: record.profile.name },
     });
   });
 
-  router.post('/auth/logout', (_req: Request, res: Response) => {
+  router.post('/auth/forgot-password', async (req: Request, res: Response) => {
+    const parsed = AuthForgotPasswordSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: 'Enter a valid email address.' });
+      return;
+    }
+    if (!checkAuthAttemptRateLimit(req, parsed.data.email)) {
+      await delayAuthResponse();
+      res.status(429).json({ error: 'Too many attempts. Please wait a minute before trying again.' });
+      return;
+    }
+    await delayAuthResponse(100);
+    res.json({ ok: true, message: 'If that email exists, we sent a reset link.' });
+  });
+
+  router.post('/auth/resend', async (req: Request, res: Response) => {
+    const parsed = AuthResendSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: 'Enter a valid email address.' });
+      return;
+    }
+    if (!checkAuthAttemptRateLimit(req, parsed.data.email)) {
+      await delayAuthResponse();
+      res.status(429).json({ error: 'Too many attempts. Please wait a minute before trying again.' });
+      return;
+    }
+    await delayAuthResponse(100);
+    res.json({
+      ok: true,
+      message: 'If that account is waiting for confirmation, a new email has been sent.',
+    });
+  });
+
+  router.post('/auth/change-password', requireAuth, async (req: AuthedRequest, res: Response) => {
+    const parsed = ChangePasswordSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid password input.' });
+      return;
+    }
+    const user = req.authUser!;
+    const record = rewindRepo.findUserById(user.userId);
+    if (!record || !record.passwordHash || !verifyPassword(parsed.data.currentPassword, record.passwordHash)) {
+      await delayAuthResponse();
+      res.status(401).json({ error: 'Current password is incorrect.' });
+      return;
+    }
+    const nextVersion = rewindRepo.updatePasswordHash(user.userId, hashPassword(parsed.data.newPassword));
+    const token = signSessionToken({
+      userId: user.userId,
+      email: record.profile.email || user.email,
+      name: record.profile.name || user.name,
+      sessionVersion: nextVersion,
+    });
+    res.setHeader('Set-Cookie', buildSessionCookie(token, isSecureRequest(req)));
+    res.json({ ok: true, token });
+  });
+
+  router.post('/auth/change-email', requireAuth, async (req: AuthedRequest, res: Response) => {
+    const parsed = ChangeEmailSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.issues[0]?.message || 'Enter a valid email address.' });
+      return;
+    }
+    const user = req.authUser!;
+    const record = rewindRepo.findUserById(user.userId);
+    if (record?.passwordHash) {
+      if (!parsed.data.currentPassword || !verifyPassword(parsed.data.currentPassword, record.passwordHash)) {
+        await delayAuthResponse();
+        res.status(401).json({ error: 'Current password is incorrect.' });
+        return;
+      }
+    }
+    const updated = rewindRepo.updateUserEmail(user.userId, parsed.data.newEmail);
+    if (!updated) {
+      res.status(409).json({ error: 'Could not update email with that address.' });
+      return;
+    }
+    res.json({ ok: true, email: parsed.data.newEmail });
+  });
+
+  router.post('/auth/logout', (req: Request, res: Response) => {
+    res.setHeader('Set-Cookie', clearSessionCookie(isSecureRequest(req)));
+    res.json({ ok: true });
+  });
+
+  router.post('/auth/logout-all', requireAuth, (req: AuthedRequest, res: Response) => {
+    const user = req.authUser!;
+    if (user.provider === 'session') {
+      rewindRepo.bumpSessionVersion(user.userId);
+    }
+    res.setHeader('Set-Cookie', clearSessionCookie(isSecureRequest(req)));
     res.json({ ok: true });
   });
 
@@ -478,11 +674,28 @@ export function createApiRouter() {
 
   router.delete('/account', requireAuth, enforceWriteRateLimit, async (req: AuthedRequest, res: Response) => {
     const user = req.authUser!;
+    const confirmation =
+      typeof req.body?.confirmation === 'string' ? req.body.confirmation.trim() : undefined;
+    if (confirmation !== undefined) {
+      const emailMatches =
+        Boolean(user.email) && confirmation.toLowerCase() === user.email.toLowerCase();
+      const record = rewindRepo.findUserById(user.userId);
+      const pwdMatches =
+        user.provider === 'session' && record?.passwordHash
+          ? verifyPassword(confirmation, record.passwordHash)
+          : false;
+      if (!emailMatches && !pwdMatches && user.provider === 'session') {
+        await delayAuthResponse();
+        res.status(400).json({ error: 'Confirmation did not match your email or password.' });
+        return;
+      }
+    }
     rewindRepo.deleteAccount(user.userId);
     const admin = getSupabaseServiceClient();
     if (admin && user.provider === 'supabase') {
       await admin.auth.admin.deleteUser(user.userId).catch(() => undefined);
     }
+    res.setHeader('Set-Cookie', clearSessionCookie(isSecureRequest(req)));
     res.json({ ok: true });
   });
 

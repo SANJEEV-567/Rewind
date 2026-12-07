@@ -1,13 +1,30 @@
+import fs from 'fs';
 import { defineConfig, devices } from '@playwright/test';
+
+const chromeExe = 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
+const localLaunchOptions =
+  !process.env.CI && fs.existsSync(chromeExe) ? { executablePath: chromeExe } : undefined;
+const port = process.env.PLAYWRIGHT_PORT || '3005';
+const baseURL = process.env.PLAYWRIGHT_BASE_URL || `http://127.0.0.1:${port}`;
 
 export default defineConfig({
   testDir: './tests',
   fullyParallel: true,
   retries: process.env.CI ? 2 : 0,
   use: {
-    baseURL: process.env.PLAYWRIGHT_BASE_URL || 'http://localhost:3000',
+    baseURL,
     trace: 'on-first-retry',
+    launchOptions: localLaunchOptions,
   },
+  webServer: process.env.PLAYWRIGHT_BASE_URL
+    ? undefined
+    : {
+        command: 'npx tsx server.ts',
+        env: { PORT: port, NODE_ENV: 'production' },
+        url: `${baseURL}/api/health`,
+        reuseExistingServer: !process.env.CI,
+        timeout: 30_000,
+      },
   projects: [
     {
       name: 'desktop-1440',

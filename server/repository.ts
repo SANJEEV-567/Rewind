@@ -1,4 +1,4 @@
-import { createInitialRewindState } from '../src/data/rewindSeed';
+import { createInitialRewindState } from '../src/data/rewindSeed.js';
 import {
   applyAutoUrgency,
   applyMidnightCarryOver,
@@ -9,7 +9,7 @@ import {
   getDateKeyInTimezone,
   QUADRANT_META,
   toDateKey,
-} from '../src/lib/rewindLogic';
+} from '../src/lib/rewindLogic.js';
 import {
   Goal,
   GoalCategory,
@@ -22,7 +22,7 @@ import {
   TaskCategory,
   TimeLog,
   UserProfile,
-} from '../src/types/rewind';
+} from '../src/types/rewind.js';
 
 export interface FeedbackRecord {
   id: string;
@@ -36,6 +36,8 @@ export interface FeedbackRecord {
 
 export interface UserWorkspaceRecord {
   profile: UserProfile;
+  passwordHash?: string;
+  sessionVersion: number;
   tasks: Task[];
   habits: Habit[];
   habitLogs: HabitLog[];
@@ -54,6 +56,7 @@ export interface UserWorkspaceRecord {
  */
 export class RewindRepository {
   private users = new Map<string, UserWorkspaceRecord>();
+  private userIdByEmail = new Map<string, string>();
   private feedbackList: FeedbackRecord[] = [];
   private aiCallsTodayByDate = new Map<string, number>();
 
@@ -80,6 +83,7 @@ export class RewindRepository {
           primaryGoal: 'study',
           reviewReminderTime: '21:30',
         },
+        sessionVersion: 1,
         tasks: seed.tasks.map((t) => ({ ...t, userId })),
         habits: seed.habits.map((h) => ({ ...h, userId })),
         habitLogs: seed.habitLogs.map((l) => ({ ...l, userId })),
@@ -113,6 +117,7 @@ export class RewindRepository {
         quietHoursEnd: '07:00',
         top3TaskIds: [],
       },
+      sessionVersion: 1,
       tasks: [],
       habits: [],
       habitLogs: [],
@@ -126,6 +131,74 @@ export class RewindRepository {
     };
     this.users.set(userId, emptyRecord);
     return emptyRecord;
+  }
+
+  registerEmailPasswordUser(
+    email: string,
+    passwordHash: string,
+    name?: string
+  ): UserWorkspaceRecord | null {
+    const normalizedEmail = email.trim().toLowerCase();
+    if (this.userIdByEmail.has(normalizedEmail)) {
+      return null;
+    }
+    const userId = `user-${Buffer.from(normalizedEmail).toString('base64url').slice(0, 18)}`;
+    const inferredName =
+      name?.trim() ||
+      normalizedEmail
+        .split('@')[0]
+        .replace(/[._-]/g, ' ')
+        .replace(/^\w/, (c) => c.toUpperCase());
+
+    const record = this.ensureUser(userId, true, normalizedEmail, inferredName, false);
+    record.passwordHash = passwordHash;
+    this.userIdByEmail.set(normalizedEmail, userId);
+    return record;
+  }
+
+  findUserByEmail(email: string): UserWorkspaceRecord | null {
+    const normalizedEmail = email.trim().toLowerCase();
+    const userId = this.userIdByEmail.get(normalizedEmail);
+    if (!userId) return null;
+    return this.users.get(userId) ?? null;
+  }
+
+  findUserById(userId: string): UserWorkspaceRecord | null {
+    return this.users.get(userId) ?? null;
+  }
+
+  isSessionVersionValid(userId: string, tokenVersion?: number): boolean {
+    const record = this.users.get(userId);
+    if (!record) return true;
+    return (record.sessionVersion ?? 1) === (tokenVersion ?? 1);
+  }
+
+  bumpSessionVersion(userId: string): number {
+    const record = this.ensureUser(userId);
+    record.sessionVersion = (record.sessionVersion ?? 1) + 1;
+    return record.sessionVersion;
+  }
+
+  updatePasswordHash(userId: string, newPasswordHash: string): number {
+    const record = this.ensureUser(userId);
+    record.passwordHash = newPasswordHash;
+    record.sessionVersion = (record.sessionVersion ?? 1) + 1;
+    return record.sessionVersion;
+  }
+
+  updateUserEmail(userId: string, newEmail: string): boolean {
+    const normalized = newEmail.trim().toLowerCase();
+    const existingOwner = this.userIdByEmail.get(normalized);
+    if (existingOwner && existingOwner !== userId) {
+      return false;
+    }
+    const record = this.ensureUser(userId);
+    if (record.profile.email) {
+      this.userIdByEmail.delete(record.profile.email.toLowerCase());
+    }
+    record.profile.email = normalized;
+    this.userIdByEmail.set(normalized, userId);
+    return true;
   }
 
   seedWorkspaceForUser(
@@ -626,6 +699,10 @@ export class RewindRepository {
   }
 
   deleteAccount(userId: string): boolean {
+    const existing = this.users.get(userId);
+    if (existing?.profile.email) {
+      this.userIdByEmail.delete(existing.profile.email.toLowerCase());
+    }
     this.feedbackList = this.feedbackList.filter((f) => f.userId !== userId);
     return this.users.delete(userId);
   }

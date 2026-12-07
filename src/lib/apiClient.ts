@@ -79,7 +79,7 @@ async function apiFetch<T>(
     headers.Authorization = `Bearer ${inMemoryToken}`;
   }
 
-  const res = await fetch(path, { ...options, headers });
+  const res = await fetch(path, { ...options, credentials: 'same-origin', headers });
 
   if (res.status === 401 && !path.startsWith('/api/auth/')) {
     onSessionExpiredHandler?.();
@@ -101,26 +101,92 @@ async function apiFetch<T>(
   return (await res.text()) as unknown as T;
 }
 
-export async function loginDemoSession(): Promise<{ token: string; user: { userId: string; email: string; name: string } }> {
+export async function loginWithPasswordApi(
+  email: string,
+  password: string
+): Promise<{ token: string; user: { userId: string; email: string; name: string } }> {
   const data = await apiFetch<{ token: string; user: { userId: string; email: string; name: string } }>(
-    '/api/auth/demo',
-    { method: 'POST', body: JSON.stringify({}) }
+    '/api/auth/login',
+    { method: 'POST', body: JSON.stringify({ email, password }) }
   );
   setAuthToken(data.token);
   return data;
 }
 
-export async function loginEmailSession(email: string, name?: string) {
+export async function signupWithPasswordApi(
+  email: string,
+  password: string,
+  name?: string,
+  confirmPassword?: string,
+  turnstileToken?: string
+): Promise<{ token: string; user: { userId: string; email: string; name: string } }> {
   const data = await apiFetch<{ token: string; user: { userId: string; email: string; name: string } }>(
-    '/api/auth/session',
-    { method: 'POST', body: JSON.stringify({ email, name }) }
+    '/api/auth/signup',
+    {
+      method: 'POST',
+      body: JSON.stringify({ email, password, name, confirmPassword, turnstileToken }),
+    }
   );
   setAuthToken(data.token);
   return data;
+}
+
+export async function fetchCurrentSessionApi(): Promise<{
+  user: { userId: string; email: string; name: string; provider: string };
+} | null> {
+  try {
+    return await apiFetch('/api/auth/me');
+  } catch {
+    return null;
+  }
+}
+
+export function forgotPasswordApi(email: string): Promise<{ ok: boolean; message: string }> {
+  return apiFetch('/api/auth/forgot-password', {
+    method: 'POST',
+    body: JSON.stringify({ email }),
+  });
+}
+
+export function resendConfirmationApi(email: string): Promise<{ ok: boolean; message: string }> {
+  return apiFetch('/api/auth/resend', {
+    method: 'POST',
+    body: JSON.stringify({ email }),
+  });
+}
+
+export async function changePasswordApi(
+  currentPassword: string,
+  newPassword: string,
+  confirmPassword: string
+): Promise<{ ok: boolean; token?: string }> {
+  const data = await apiFetch<{ ok: boolean; token?: string }>('/api/auth/change-password', {
+    method: 'POST',
+    body: JSON.stringify({ currentPassword, newPassword, confirmPassword }),
+  });
+  if (data.token) setAuthToken(data.token);
+  return data;
+}
+
+export function changeEmailApi(
+  newEmail: string,
+  currentPassword?: string
+): Promise<{ ok: boolean; email: string }> {
+  return apiFetch('/api/auth/change-email', {
+    method: 'POST',
+    body: JSON.stringify({ newEmail, currentPassword }),
+  });
 }
 
 export async function logoutSession(): Promise<void> {
   await apiFetch('/api/auth/logout', { method: 'POST', body: JSON.stringify({}) }).catch(() => undefined);
+  setAuthToken(null);
+}
+
+export async function logoutAllSessionsApi(): Promise<void> {
+  await apiFetch('/api/auth/logout-all', { method: 'POST', body: JSON.stringify({}) }).catch(
+    () => undefined
+  );
   setAuthToken(null);
 }
 
@@ -291,13 +357,19 @@ export function fetchAdminSummaryApi(): Promise<{
 export async function exportUserDataApi(format: 'csv' | 'json'): Promise<string> {
   const headers: Record<string, string> = {};
   if (inMemoryToken) headers.Authorization = `Bearer ${inMemoryToken}`;
-  const res = await fetch(`/api/export?format=${format}`, { headers });
+  const res = await fetch(`/api/export?format=${format}`, {
+    credentials: 'same-origin',
+    headers,
+  });
   if (!res.ok) throw new Error('Export failed');
   return res.text();
 }
 
-export function deleteAccountApi(): Promise<{ ok: boolean }> {
-  return apiFetch('/api/account', { method: 'DELETE' });
+export function deleteAccountApi(confirmation?: string): Promise<{ ok: boolean }> {
+  return apiFetch('/api/account', {
+    method: 'DELETE',
+    body: JSON.stringify({ confirmation }),
+  });
 }
 
 export function parseTasksAiApi(
