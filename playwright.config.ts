@@ -9,6 +9,7 @@ const baseURL = process.env.PLAYWRIGHT_BASE_URL || `http://127.0.0.1:${port}`;
 
 export default defineConfig({
   testDir: './tests',
+  reporter: [['list']],
   fullyParallel: true,
   retries: process.env.CI ? 2 : 0,
   use: {
@@ -19,10 +20,10 @@ export default defineConfig({
   webServer: process.env.PLAYWRIGHT_BASE_URL
     ? undefined
     : {
-        command: 'npx tsx server.ts',
+        command: 'node ./node_modules/tsx/dist/cli.mjs server.ts',
         env: { PORT: port, NODE_ENV: 'production' },
         url: `${baseURL}/api/health`,
-        reuseExistingServer: !process.env.CI,
+        reuseExistingServer: false,
         timeout: 30_000,
       },
   projects: [

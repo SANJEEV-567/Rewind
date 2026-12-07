@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import { createInitialRewindState } from '../src/data/rewindSeed.js';
 import {
   applyAutoUrgency,
@@ -142,7 +143,7 @@ export class RewindRepository {
     if (this.userIdByEmail.has(normalizedEmail)) {
       return null;
     }
-    const userId = `user-${Buffer.from(normalizedEmail).toString('base64url').slice(0, 18)}`;
+    const userId = `user-${crypto.createHash('sha256').update(normalizedEmail).digest('hex').slice(0, 24)}`;
     const inferredName =
       name?.trim() ||
       normalizedEmail

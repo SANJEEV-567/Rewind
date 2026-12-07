@@ -30,7 +30,7 @@ test.describe('REWIND Email + Password Authentication Flows', () => {
     await page.getByLabel('Password', { exact: true }).fill(password);
     await page.getByRole('button', { name: 'Show password' }).first().click();
     await expect(page.getByLabel('Password', { exact: true })).toHaveAttribute('type', 'text');
-    await page.getByLabel('Confirm Password').fill(password);
+    await page.getByLabel('Confirm Password', { exact: true }).fill(password);
     await expect(page.getByText(/Strength: Strong/)).toBeVisible();
 
     await page.getByRole('button', { name: 'Create Account' }).click();
@@ -72,17 +72,50 @@ test.describe('REWIND Email + Password Authentication Flows', () => {
     await expect(page.getByRole('alert')).toContainText('invalid or has expired');
     await expect(page.getByRole('button', { name: 'Request a New Reset Link' })).toBeVisible();
 
-    // 9. Log back in, change password in Settings, verify old password rejected & new works, then delete account
+    // 9. Log back in, change password in Settings, visit core routes with zero console errors, then delete account
     await page.goto('/login');
-    await page.getByLabel('Email Address').fill(email);
+    await page.getByLabel('Email Address', { exact: true }).fill(email);
     await page.getByLabel('Password', { exact: true }).fill(password);
     await page.getByRole('button', { name: 'Log In' }).click();
     await expect(page).toHaveURL(/\/today$/);
 
-    await page.goto('/settings');
-    await page.getByLabel('Current Password').first().fill(password);
+    const consoleErrors: string[] = [];
+    page.on('console', (msg) => {
+      const text = msg.text();
+      if (msg.type() === 'error' && !text.includes('fonts.googleapis.com')) {
+        consoleErrors.push(text);
+      }
+    });
+    page.on('pageerror', (err) => consoleErrors.push(err.message));
+
+    for (const appRoute of [
+      '/today',
+      '/matrix',
+      '/plan',
+      '/focus',
+      '/habits',
+      '/review',
+      '/week',
+      '/insights',
+      '/goals',
+      '/help',
+      '/changelog',
+      '/privacy',
+      '/terms',
+      '/settings',
+    ]) {
+      await page.goto(appRoute);
+      await page.waitForLoadState('networkidle');
+      const hasOverflow = await page.evaluate(
+        () => document.documentElement.scrollWidth > window.innerWidth
+      );
+      expect(hasOverflow, `Horizontal overflow on ${appRoute}`).toBe(false);
+    }
+    expect(consoleErrors).toEqual([]);
+
+    await page.getByLabel('Current Password', { exact: true }).first().fill(password);
     await page.getByLabel('New Password', { exact: true }).fill(nextPassword);
-    await page.getByLabel('Confirm New Password').fill(nextPassword);
+    await page.getByLabel('Confirm New Password', { exact: true }).fill(nextPassword);
     await page.getByRole('button', { name: 'Update Password' }).click();
     await expect(page.getByText('Password updated cleanly.')).toBeVisible();
 
