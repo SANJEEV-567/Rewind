@@ -22,6 +22,10 @@ export type GoalCategory = z.infer<typeof GoalCategorySchema>;
 export const RoutePathSchema = z.enum([
   '/',
   '/login',
+  '/signup',
+  '/forgot-password',
+  '/reset-password',
+  '/auth/callback',
   '/welcome',
   '/today',
   '/matrix',

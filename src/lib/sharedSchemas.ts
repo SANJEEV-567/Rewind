@@ -163,11 +163,196 @@ export const WeeklyInsightBodySchema = z.object({
   totalMinutesLogged: z.number().min(0).max(10080),
 });
 
+export const EmailSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .email('Enter a valid email address.')
+  .max(254, 'Email address is too long.');
+
+export const PasswordSchema = z
+  .string()
+  .min(8, 'Password must be at least 8 characters.')
+  .max(128, 'Password must be 128 characters or fewer.');
+
 export const AuthPasswordLoginSchema = z.object({
-  email: z.string().trim().email('Valid email is required'),
-  password: z.string().min(8, 'Password must be at least 8 characters').max(128),
+  email: EmailSchema,
+  password: PasswordSchema,
 });
 
 export const AuthPasswordSignupSchema = AuthPasswordLoginSchema.extend({
-  name: z.string().trim().min(1).max(100).optional(),
+  name: z.string().trim().min(1, 'Name is required.').max(100).optional(),
+  confirmPassword: z.string().optional(),
+  turnstileToken: z.string().max(4096).optional(),
+}).refine(
+  (data) => data.confirmPassword === undefined || data.password === data.confirmPassword,
+  {
+    message: 'Passwords do not match.',
+    path: ['confirmPassword'],
+  }
+);
+
+export const AuthSignupFormSchema = z
+  .object({
+    name: z.string().trim().min(1, 'Enter your name.').max(100),
+    email: EmailSchema,
+    password: PasswordSchema,
+    confirmPassword: z.string().min(1, 'Confirm your password.'),
+    turnstileToken: z.string().max(4096).optional(),
+  })
+  .refine((data) => data.password === data.confirmPassword, {
+    message: 'Passwords do not match.',
+    path: ['confirmPassword'],
+  });
+
+export const AuthForgotPasswordSchema = z.object({
+  email: EmailSchema,
 });
+
+export const AuthResendSchema = z.object({
+  email: EmailSchema,
+});
+
+export const AuthResetPasswordSchema = z
+  .object({
+    password: PasswordSchema,
+    confirmPassword: z.string().min(1, 'Confirm your new password.'),
+  })
+  .refine((data) => data.password === data.confirmPassword, {
+    message: 'Passwords do not match.',
+    path: ['confirmPassword'],
+  });
+
+export const ChangePasswordSchema = z
+  .object({
+    currentPassword: PasswordSchema,
+    newPassword: PasswordSchema,
+    confirmPassword: z.string().min(1, 'Confirm your new password.'),
+  })
+  .refine((data) => data.newPassword === data.confirmPassword, {
+    message: 'New passwords do not match.',
+    path: ['confirmPassword'],
+  })
+  .refine((data) => data.newPassword !== data.currentPassword, {
+    message: 'Choose a new password that differs from your current one.',
+    path: ['newPassword'],
+  });
+
+export const ChangeEmailSchema = z.object({
+  newEmail: EmailSchema,
+  currentPassword: PasswordSchema.optional(),
+});
+
+export const DeleteAccountConfirmSchema = z.object({
+  confirmation: z.string().trim().min(1, 'Type your email or current password to confirm.'),
+});
+
+export interface PasswordStrengthResult {
+  score: 0 | 1 | 2 | 3;
+  label: 'Too short' | 'Fair' | 'Good' | 'Strong';
+  hint: string;
+}
+
+export function evaluatePasswordStrength(password: string): PasswordStrengthResult {
+  if (password.length < 8) {
+    return {
+      score: 0,
+      label: 'Too short',
+      hint: `${8 - password.length} more character${8 - password.length === 1 ? '' : 's'} needed (12+ recommended).`,
+    };
+  }
+  const hasSpacesOrLength16 = password.length >= 16 || (password.length >= 12 && /\s/.test(password));
+  const variedChars =
+    (/[a-z]/.test(password) ? 1 : 0) +
+    (/[A-Z]/.test(password) ? 1 : 0) +
+    (/[0-9]/.test(password) ? 1 : 0) +
+    (/[^A-Za-z0-9]/.test(password) ? 1 : 0);
+
+  if (hasSpacesOrLength16 || (password.length >= 12 && variedChars >= 3)) {
+    return {
+      score: 3,
+      label: 'Strong',
+      hint: 'Great length. Long passphrases are easy to remember and hard to guess.',
+    };
+  }
+  if (password.length >= 12 || variedChars >= 2) {
+    return {
+      score: 2,
+      label: 'Good',
+      hint: 'Solid. Going 12+ characters makes it even stronger.',
+    };
+  }
+  return {
+    score: 1,
+    label: 'Fair',
+    hint: 'Meets minimum (8). Use 12+ characters or a memorable passphrase for stronger protection.',
+  };
+}
+
+export function normalizeAuthError(err: unknown): {
+  message: string;
+  unconfirmed?: boolean;
+  rateLimited?: boolean;
+  expiredSession?: boolean;
+} {
+  const raw = err instanceof Error ? err.message : typeof err === 'string' ? err : '';
+  const lower = raw.toLowerCase();
+
+  if (lower.includes('email not confirmed') || lower.includes('confirm your email')) {
+    return {
+      message: 'Please confirm your email address before signing in.',
+      unconfirmed: true,
+    };
+  }
+  if (
+    lower.includes('invalid login credentials') ||
+    lower.includes('invalid email or password') ||
+    lower.includes('email or password is incorrect') ||
+    lower.includes('invalid_credentials')
+  ) {
+    return { message: 'Email or password is incorrect.' };
+  }
+  if (
+    lower.includes('too many') ||
+    lower.includes('rate limit') ||
+    lower.includes('429') ||
+    lower.includes('over_email_send_rate_limit') ||
+    lower.includes('over_request_rate_limit')
+  ) {
+    return {
+      message: 'Too many attempts. Please wait a minute before trying again.',
+      rateLimited: true,
+    };
+  }
+  if (lower.includes('weak') || lower.includes('password should be at least')) {
+    return { message: 'Password must be at least 8 characters (12+ recommended).' };
+  }
+  if (
+    lower.includes('expired') ||
+    lower.includes('session missing') ||
+    lower.includes('auth session missing') ||
+    lower.includes('otp_expired')
+  ) {
+    return {
+      message: 'Your reset or session link has expired. Request a new one to continue.',
+      expiredSession: true,
+    };
+  }
+  if (
+    lower.includes('failed to fetch') ||
+    lower.includes('networkerror') ||
+    lower.includes('network request failed')
+  ) {
+    return { message: 'Network error. Check your internet connection and try again.' };
+  }
+  if (lower.includes('same password')) {
+    return { message: 'Choose a new password that differs from your current password.' };
+  }
+  if (lower.includes('user already registered') || lower.includes('already exists')) {
+    return {
+      message:
+        'Could not complete signup with those details. If you already have an account, try signing in or resetting your password.',
+    };
+  }
+  return { message: raw || 'Authentication failed. Please try again.' };
+}

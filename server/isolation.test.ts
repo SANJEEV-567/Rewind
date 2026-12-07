@@ -524,4 +524,75 @@ describe('REWIND API Multi-User Isolation, Validation & Cron Auth', () => {
     const listB = (await listBRes.json()) as { tasks: { id: string }[] };
     expect(listB.tasks.some((t) => t.id === userBTaskId)).toBe(true);
   });
+
+  it('supports HttpOnly session cookies, neutral forgot-password, change-password session revocation, and delete confirmation', async () => {
+    const testEmail = 'cookie-test@university.edu';
+    const signupRes = await fetch(`${baseUrl}/api/auth/signup`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        email: testEmail,
+        password: 'InitialPassword123',
+        confirmPassword: 'InitialPassword123',
+        name: 'Cookie User',
+      }),
+    });
+    expect(signupRes.status).toBe(201);
+    const setCookieHeader = signupRes.headers.get('set-cookie') || '';
+    expect(setCookieHeader).toContain('rewind_session=');
+    expect(setCookieHeader).toContain('HttpOnly');
+    const cookiePair = setCookieHeader.split(';')[0];
+
+    // /api/auth/me succeeds with HttpOnly cookie only
+    const meRes = await fetch(`${baseUrl}/api/auth/me`, {
+      headers: { Cookie: cookiePair },
+    });
+    expect(meRes.status).toBe(200);
+
+    // Forgot password always returns neutral 200 for known and unknown emails
+    for (const candidate of [testEmail, 'nonexistent@university.edu']) {
+      const fpRes = await fetch(`${baseUrl}/api/auth/forgot-password`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: candidate }),
+      });
+      expect(fpRes.status).toBe(200);
+      const fpJson = (await fpRes.json()) as { message: string };
+      expect(fpJson.message).toBe('If that email exists, we sent a reset link.');
+    }
+
+    // Change password invalidates prior session cookie & returns new token
+    const cpRes = await fetch(`${baseUrl}/api/auth/change-password`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Cookie: cookiePair },
+      body: JSON.stringify({
+        currentPassword: 'InitialPassword123',
+        newPassword: 'UpdatedLongPassphrase2026',
+        confirmPassword: 'UpdatedLongPassphrase2026',
+      }),
+    });
+    expect(cpRes.status).toBe(200);
+    const cpJson = (await cpRes.json()) as { token: string };
+
+    // Old session cookie is now revoked
+    const oldSessionRes = await fetch(`${baseUrl}/api/auth/me`, {
+      headers: { Cookie: cookiePair },
+    });
+    expect(oldSessionRes.status).toBe(401);
+
+    // Wrong confirmation on account delete returns 400; valid email confirmation deletes account
+    const badDelRes = await fetch(`${baseUrl}/api/account`, {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${cpJson.token}` },
+      body: JSON.stringify({ confirmation: 'wrong-confirmation' }),
+    });
+    expect(badDelRes.status).toBe(400);
+
+    const goodDelRes = await fetch(`${baseUrl}/api/account`, {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${cpJson.token}` },
+      body: JSON.stringify({ confirmation: testEmail }),
+    });
+    expect(goodDelRes.status).toBe(200);
+  });
 });

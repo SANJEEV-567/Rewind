@@ -3,7 +3,7 @@
 alter table public.profiles
   add column if not exists analytics_consent boolean not null default false,
   add column if not exists onboarding_completed boolean not null default false,
-  add column if not exists primary_goal text not null default 'study' check (primary_goal in ('study', 'fitness', 'work')),
+  add column if not exists primary_goal text not null default 'study' check (primary_goal in ('study', 'fitness', 'work', 'mix')),
   add column if not exists review_reminder_time text not null default '21:30';
 
 create table if not exists public.feedback (

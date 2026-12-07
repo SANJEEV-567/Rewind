@@ -3,15 +3,28 @@ import {
   Bell,
   Check,
   FileSpreadsheet,
+  KeyRound,
   LogOut,
+  Mail,
   Printer,
   Shield,
   Smartphone,
   Trash2,
 } from 'lucide-react';
-import { exportUserDataApi } from '../lib/apiClient';
+import {
+  changeEmailApi,
+  changePasswordApi,
+  exportUserDataApi,
+} from '../lib/apiClient';
+import {
+  ChangeEmailSchema,
+  ChangePasswordSchema,
+  normalizeAuthError,
+} from '../lib/sharedSchemas';
+import { getSupabaseBrowserClient } from '../lib/supabaseClient';
 import { tasksToCsv } from '../lib/rewindLogic';
 import { RewindStoreState, RoutePath } from '../types/rewind';
+import { PasswordField, PasswordStrengthHint } from './LoginPage';
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -32,8 +45,10 @@ const COMMON_TIMEZONES = [
 interface SettingsPageProps {
   state: RewindStoreState;
   onUpdateProfile: (updates: Partial<RewindStoreState['profile']>) => void;
-  onDeleteAllData: () => void;
+  onDeleteAllData: (confirmation: string) => Promise<void> | void;
   onLogout: () => void;
+  onLogoutAll: () => void;
+  onEmailUpdated?: (email: string) => void;
   onNavigate: (route: RoutePath) => void;
 }
 
@@ -42,6 +57,8 @@ export function SettingsPage({
   onUpdateProfile,
   onDeleteAllData,
   onLogout,
+  onLogoutAll,
+  onEmailUpdated,
   onNavigate,
 }: SettingsPageProps) {
   const [name, setName] = useState(state.profile.name);
@@ -51,8 +68,25 @@ export function SettingsPage({
   const [quietEnd, setQuietEnd] = useState(state.profile.quietHoursEnd || '07:00');
   const [saved, setSaved] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleteConfirmationText, setDeleteConfirmationText] = useState('');
+  const [deleteError, setDeleteError] = useState('');
+  const [deletingAccount, setDeletingAccount] = useState(false);
   const [pushStatus, setPushStatus] = useState('');
   const [deferredInstall, setDeferredInstall] = useState<BeforeInstallPromptEvent | null>(null);
+
+  // Account & Security states
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmNewPassword, setConfirmNewPassword] = useState('');
+  const [pwdSaving, setPwdSaving] = useState(false);
+  const [pwdMsg, setPwdMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+
+  const [newEmail, setNewEmail] = useState(state.profile.email || '');
+  const [emailPassword, setEmailPassword] = useState('');
+  const [emailSaving, setEmailSaving] = useState(false);
+  const [emailMsg, setEmailMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+
+  const supabase = getSupabaseBrowserClient();
 
   useEffect(() => {
     setName(state.profile.name);
@@ -130,6 +164,131 @@ export function SettingsPage({
   const tzOptions = COMMON_TIMEZONES.includes(timezone)
     ? COMMON_TIMEZONES
     : [timezone, ...COMMON_TIMEZONES];
+
+  const handleChangePassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const parsed = ChangePasswordSchema.safeParse({
+      currentPassword,
+      newPassword,
+      confirmPassword: confirmNewPassword,
+    });
+    if (!parsed.success) {
+      setPwdMsg({ type: 'err', text: parsed.error.issues[0]?.message || 'Check password fields.' });
+      return;
+    }
+    setPwdMsg(null);
+    setPwdSaving(true);
+    try {
+      if (supabase) {
+        const email = state.profile.email;
+        if (!email) {
+          setPwdMsg({ type: 'err', text: 'Signed-in email unavailable. Re-authenticate first.' });
+          return;
+        }
+        const { error: reauthError } = await supabase.auth.signInWithPassword({
+          email,
+          password: parsed.data.currentPassword,
+        });
+        if (reauthError) {
+          setPwdMsg({ type: 'err', text: 'Current password is incorrect.' });
+          return;
+        }
+        const { error } = await supabase.auth.updateUser({ password: parsed.data.newPassword });
+        if (error) {
+          setPwdMsg({ type: 'err', text: normalizeAuthError(error).message });
+          return;
+        }
+      } else {
+        await changePasswordApi(
+          parsed.data.currentPassword,
+          parsed.data.newPassword,
+          parsed.data.confirmPassword
+        );
+      }
+      setCurrentPassword('');
+      setNewPassword('');
+      setConfirmNewPassword('');
+      setPwdMsg({ type: 'ok', text: 'Password updated cleanly.' });
+    } catch (err) {
+      setPwdMsg({ type: 'err', text: normalizeAuthError(err).message });
+    } finally {
+      setPwdSaving(false);
+    }
+  };
+
+  const handleChangeEmail = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const parsed = ChangeEmailSchema.safeParse({
+      newEmail,
+      currentPassword: emailPassword || undefined,
+    });
+    if (!parsed.success) {
+      setEmailMsg({ type: 'err', text: parsed.error.issues[0]?.message || 'Enter a valid email.' });
+      return;
+    }
+    if (parsed.data.newEmail === state.profile.email?.toLowerCase()) {
+      setEmailMsg({ type: 'err', text: 'Enter a different email address than your current one.' });
+      return;
+    }
+    setEmailMsg(null);
+    setEmailSaving(true);
+    try {
+      if (supabase) {
+        if (state.profile.email && emailPassword) {
+          const { error: reauthError } = await supabase.auth.signInWithPassword({
+            email: state.profile.email,
+            password: emailPassword,
+          });
+          if (reauthError) {
+            setEmailMsg({ type: 'err', text: 'Current password is incorrect.' });
+            return;
+          }
+        }
+        const { error } = await supabase.auth.updateUser(
+          { email: parsed.data.newEmail },
+          { emailRedirectTo: `${window.location.origin}/auth/callback` }
+        );
+        if (error) {
+          setEmailMsg({ type: 'err', text: normalizeAuthError(error).message });
+          return;
+        }
+        setEmailPassword('');
+        setEmailMsg({
+          type: 'ok',
+          text: `Confirmation link sent to ${parsed.data.newEmail}. Click it to complete the change.`,
+        });
+      } else {
+        const res = await changeEmailApi(parsed.data.newEmail, emailPassword || undefined);
+        setEmailPassword('');
+        onEmailUpdated?.(res.email);
+        setEmailMsg({ type: 'ok', text: `Email updated to ${res.email}.` });
+      }
+    } catch (err) {
+      setEmailMsg({ type: 'err', text: normalizeAuthError(err).message });
+    } finally {
+      setEmailSaving(false);
+    }
+  };
+
+  const handleConfirmDeleteAccount = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const trimmed = deleteConfirmationText.trim();
+    if (!trimmed) {
+      setDeleteError('Type your email address or current password to confirm.');
+      return;
+    }
+    setDeleteError('');
+    setDeletingAccount(true);
+    try {
+      await onDeleteAllData(trimmed);
+      setConfirmDelete(false);
+      setDeleteConfirmationText('');
+    } catch (err) {
+      setDeleteError(err instanceof Error ? err.message : 'Could not delete account.');
+    } finally {
+      setDeletingAccount(false);
+    }
+  };
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
@@ -337,14 +496,137 @@ export function SettingsPage({
           </button>
         </div>
 
-        <button
-          type="button"
-          onClick={onLogout}
-          className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-[var(--border-hairline)] text-xs font-semibold text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] min-h-[44px]"
-        >
-          <LogOut size={14} />
-          Sign Out
-        </button>
+        <div className="space-y-5 pt-3 border-t border-[var(--border-hairline)]">
+          <div>
+            <h3 className="text-sm font-bold text-[var(--ink-primary)]">Account &amp; Security</h3>
+            <p className="text-xs text-[var(--ink-muted)] mt-0.5">
+              Signed in as{' '}
+              <span className="font-semibold text-[var(--ink-primary)]">
+                {state.profile.email || 'Active account'}
+              </span>
+            </p>
+          </div>
+
+          {/* Change Password */}
+          <form onSubmit={handleChangePassword} className="space-y-3 p-4 rounded-xl bg-[var(--bg-subtle)] border border-[var(--border-hairline)]">
+            <div className="flex items-center gap-2 text-xs font-bold text-[var(--ink-primary)]">
+              <KeyRound size={14} className="text-[var(--brand-primary)]" />
+              Change Password
+            </div>
+            <PasswordField
+              id="settings-current-password"
+              label="Current Password"
+              value={currentPassword}
+              onChange={setCurrentPassword}
+              autoComplete="current-password"
+              placeholder="Enter current password"
+            />
+            <div>
+              <PasswordField
+                id="settings-new-password"
+                label="New Password"
+                value={newPassword}
+                onChange={setNewPassword}
+                autoComplete="new-password"
+                placeholder="At least 8 characters"
+                describedBy="settings-password-strength"
+              />
+              <PasswordStrengthHint id="settings-password-strength" password={newPassword} />
+            </div>
+            <PasswordField
+              id="settings-confirm-password"
+              label="Confirm New Password"
+              value={confirmNewPassword}
+              onChange={setConfirmNewPassword}
+              autoComplete="new-password"
+              placeholder="Re-enter new password"
+            />
+            {pwdMsg && (
+              <p
+                role={pwdMsg.type === 'err' ? 'alert' : 'status'}
+                className={`text-xs font-medium ${
+                  pwdMsg.type === 'err' ? 'text-[var(--q1-ink)]' : 'text-[var(--success-ink)]'
+                }`}
+              >
+                {pwdMsg.text}
+              </p>
+            )}
+            <button
+              type="submit"
+              disabled={pwdSaving}
+              className="px-4 py-2.5 rounded-xl bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] disabled:opacity-60 text-white text-xs font-semibold min-h-[44px]"
+            >
+              {pwdSaving ? 'Updating...' : 'Update Password'}
+            </button>
+          </form>
+
+          {/* Change Email */}
+          <form onSubmit={handleChangeEmail} className="space-y-3 p-4 rounded-xl bg-[var(--bg-subtle)] border border-[var(--border-hairline)]">
+            <div className="flex items-center gap-2 text-xs font-bold text-[var(--ink-primary)]">
+              <Mail size={14} className="text-[var(--brand-primary)]" />
+              Change Email Address
+            </div>
+            <div>
+              <label htmlFor="settings-new-email" className="block text-xs font-semibold mb-1">
+                New Email Address
+              </label>
+              <input
+                id="settings-new-email"
+                type="email"
+                autoComplete="email"
+                required
+                value={newEmail}
+                onChange={(e) => setNewEmail(e.target.value)}
+                className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-sm min-h-[44px] focus:outline-none focus:border-[var(--brand-primary)]"
+              />
+            </div>
+            <PasswordField
+              id="settings-email-password"
+              label="Current Password"
+              value={emailPassword}
+              onChange={setEmailPassword}
+              autoComplete="current-password"
+              placeholder="Confirm with current password"
+            />
+            {emailMsg && (
+              <p
+                role={emailMsg.type === 'err' ? 'alert' : 'status'}
+                className={`text-xs font-medium ${
+                  emailMsg.type === 'err' ? 'text-[var(--q1-ink)]' : 'text-[var(--success-ink)]'
+                }`}
+              >
+                {emailMsg.text}
+              </p>
+            )}
+            <button
+              type="submit"
+              disabled={emailSaving}
+              className="px-4 py-2.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] hover:border-[var(--brand-primary)] disabled:opacity-60 text-xs font-semibold min-h-[44px]"
+            >
+              {emailSaving ? 'Saving...' : 'Update Email'}
+            </button>
+          </form>
+
+          {/* Sessions */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <button
+              type="button"
+              onClick={onLogout}
+              className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-[var(--border-hairline)] text-xs font-semibold text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] min-h-[44px]"
+            >
+              <LogOut size={14} />
+              Sign Out
+            </button>
+            <button
+              type="button"
+              onClick={onLogoutAll}
+              className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-[var(--border-hairline)] text-xs font-semibold text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] min-h-[44px]"
+            >
+              <LogOut size={14} />
+              Sign Out All Devices
+            </button>
+          </div>
+        </div>
 
         <div className="pt-3 border-t border-[var(--border-hairline)]">
           {!confirmDelete ? (
@@ -357,30 +639,53 @@ export function SettingsPage({
               Delete Account &amp; All Data
             </button>
           ) : (
-            <div className="p-4 rounded-xl bg-[var(--q1-bg)] border border-[var(--q1-border)] space-y-3">
+            <form
+              onSubmit={handleConfirmDeleteAccount}
+              className="p-4 rounded-xl bg-[var(--q1-bg)] border border-[var(--q1-border)] space-y-3"
+            >
               <p className="text-xs font-semibold text-[var(--q1-ink)]">
                 This permanently erases all tasks, habits, sleep logs, goals, reviews, and focus logs.
               </p>
+              <div>
+                <label htmlFor="delete-account-confirm" className="block text-xs font-semibold mb-1 text-[var(--q1-ink)]">
+                  Type your email ({state.profile.email || 'account email'}) or current password to confirm
+                </label>
+                <input
+                  id="delete-account-confirm"
+                  type="text"
+                  required
+                  value={deleteConfirmationText}
+                  onChange={(e) => setDeleteConfirmationText(e.target.value)}
+                  placeholder={state.profile.email || 'Enter email or password'}
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--q1-border)] bg-[var(--bg-surface)] text-sm min-h-[44px]"
+                />
+              </div>
+              {deleteError && (
+                <p role="alert" className="text-xs font-semibold text-red-700 dark:text-red-300">
+                  {deleteError}
+                </p>
+              )}
               <div className="flex gap-2">
                 <button
-                  type="button"
-                  onClick={() => {
-                    onDeleteAllData();
-                    setConfirmDelete(false);
-                  }}
-                  className="px-4 py-2 rounded-lg bg-red-600 text-white text-xs font-semibold"
+                  type="submit"
+                  disabled={deletingAccount || !deleteConfirmationText.trim()}
+                  className="px-4 py-2 rounded-lg bg-red-600 disabled:opacity-60 text-white text-xs font-semibold min-h-[44px]"
                 >
-                  Confirm Delete
+                  {deletingAccount ? 'Deleting...' : 'Confirm Delete'}
                 </button>
                 <button
                   type="button"
-                  onClick={() => setConfirmDelete(false)}
-                  className="px-4 py-2 rounded-lg bg-[var(--bg-surface)] text-xs font-semibold"
+                  onClick={() => {
+                    setConfirmDelete(false);
+                    setDeleteConfirmationText('');
+                    setDeleteError('');
+                  }}
+                  className="px-4 py-2 rounded-lg bg-[var(--bg-surface)] text-xs font-semibold min-h-[44px]"
                 >
                   Cancel
                 </button>
               </div>
-            </div>
+            </form>
           )}
         </div>
       </aside>

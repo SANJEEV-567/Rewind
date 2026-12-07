@@ -14,11 +14,13 @@ import {
   deleteGoalApi,
   deleteHabitApi,
   deleteTaskApi,
+  fetchCurrentSessionApi,
   fetchWorkspace,
   flushOfflineMutations,
   getAuthToken,
   logHabitApi,
   logTimeSessionApi,
+  logoutAllSessionsApi,
   logoutSession,
   moveTaskQuadrantApi,
   setAuthToken,
@@ -33,7 +35,13 @@ import { clearOfflineMutations, listOfflineMutations } from './lib/offlineQueue'
 import { computeQuadrant, QUADRANT_META, toDateKey } from './lib/rewindLogic';
 import { getSupabaseBrowserClient } from './lib/supabaseClient';
 import { LandingPage } from './pages/LandingPage';
-import { LoginPage } from './pages/LoginPage';
+import {
+  AuthCallbackPage,
+  ForgotPasswordPage,
+  LoginPage,
+  ResetPasswordPage,
+  SignupPage,
+} from './pages/LoginPage';
 import { NotFoundPage } from './pages/NotFoundPage';
 import { PrivacyPage } from './pages/PrivacyPage';
 import { TermsPage } from './pages/TermsPage';
@@ -158,18 +166,30 @@ function RewindApp() {
       }
 
       if (active) {
-        setIsAuthenticated(Boolean(getAuthToken()));
-        setAuthReady(true);
+        if (getAuthToken()) {
+          setIsAuthenticated(true);
+        } else {
+          const me = await fetchCurrentSessionApi();
+          if (active) {
+            setIsAuthenticated(Boolean(me?.user));
+          }
+        }
+        if (active) {
+          setAuthReady(true);
+        }
       }
     }
 
     void initAuth();
 
-    const sub = supabase?.auth.onAuthStateChange((_event, session) => {
+    const sub = supabase?.auth.onAuthStateChange((event, session) => {
       if (session?.access_token) {
         setAuthToken(session.access_token);
         setIsAuthenticated(true);
         void queryClient.invalidateQueries({ queryKey: ['workspace'] });
+        if (event === 'PASSWORD_RECOVERY') {
+          navigate('/reset-password');
+        }
       } else {
         setAuthToken(null);
         setIsAuthenticated(false);
@@ -190,14 +210,22 @@ function RewindApp() {
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
 
-  // Protect authenticated routes
+  // Protect authenticated routes & keep signed-in users off /login and /signup
   useEffect(() => {
     if (!authReady || !route) return;
     if (PROTECTED_ROUTES.includes(route) && !isAuthenticated) {
       setRedirectAfterLogin(route);
       navigate('/login');
+      return;
     }
-  }, [authReady, route, isAuthenticated]);
+    if ((route === '/login' || route === '/signup') && isAuthenticated) {
+      const target =
+        redirectAfterLogin && redirectAfterLogin !== '/login' && redirectAfterLogin !== '/signup'
+          ? redirectAfterLogin
+          : '/today';
+      navigate(target);
+    }
+  }, [authReady, route, isAuthenticated, redirectAfterLogin]);
 
   // TanStack Query: fetch full workspace state from backend
   const workspaceQuery = useQuery<WorkspacePayload>({
@@ -290,15 +318,6 @@ function RewindApp() {
         queryClient.setQueryData<WorkspacePayload>(['workspace'], previous);
       }
       setMutationBannerError(msg);
-    }
-  };
-
-  const runWorkspaceAction = async (action: () => Promise<void>) => {
-    setMutationBannerError('');
-    try {
-      await action();
-    } catch (err) {
-      setMutationBannerError(err instanceof Error ? err.message : 'Action failed. Please try again.');
     }
   };
 
@@ -652,17 +671,34 @@ function RewindApp() {
     );
   };
 
-  const handleLogout = async () => {
+  const handleLogout = async (allDevices = false) => {
     const supabase = getSupabaseBrowserClient();
     if (supabase) {
-      await supabase.auth.signOut();
+      await supabase.auth.signOut({ scope: allDevices ? 'global' : 'local' }).catch(() => undefined);
     }
-    await logoutSession();
+    if (allDevices) {
+      await logoutAllSessionsApi();
+    } else {
+      await logoutSession();
+    }
     await clearOfflineMutations();
     setPendingSyncCount(0);
     setIsAuthenticated(false);
     queryClient.clear();
     navigate('/login');
+  };
+
+  const handleAuthComplete = async () => {
+    setAuthNotice('');
+    setIsAuthenticated(true);
+    const supabase = getSupabaseBrowserClient();
+    if (supabase) {
+      const { data } = await supabase.auth.getSession();
+      if (data.session?.access_token) {
+        setAuthToken(data.session.access_token);
+      }
+    }
+    await queryClient.invalidateQueries({ queryKey: ['workspace'] });
   };
 
   if (route === null) {
@@ -690,14 +726,26 @@ function RewindApp() {
         currentEmail={workspaceQuery.data?.profile.email}
         notice={authNotice}
         redirectTo={redirectAfterLogin}
-        onAuthComplete={async () => {
-          setAuthNotice('');
-          setIsAuthenticated(true);
-          await queryClient.invalidateQueries({ queryKey: ['workspace'] });
-        }}
+        onAuthComplete={handleAuthComplete}
         onNavigate={navigate}
       />
     );
+  }
+
+  if (route === '/signup') {
+    return <SignupPage onAuthComplete={handleAuthComplete} onNavigate={navigate} />;
+  }
+
+  if (route === '/forgot-password') {
+    return <ForgotPasswordPage onNavigate={navigate} />;
+  }
+
+  if (route === '/reset-password') {
+    return <ResetPasswordPage onAuthComplete={handleAuthComplete} onNavigate={navigate} />;
+  }
+
+  if (route === '/auth/callback') {
+    return <AuthCallbackPage onAuthComplete={handleAuthComplete} onNavigate={navigate} />;
   }
 
   if (route === '/privacy') {
@@ -952,13 +1000,32 @@ function RewindApp() {
                     () => updateSettingsApi(updates)
                   );
                 }}
-                onDeleteAllData={() => {
-                  void runWorkspaceAction(async () => {
-                    await deleteAccountApi();
-                    await handleLogout();
-                  });
+                onDeleteAllData={async (confirmation) => {
+                  const supabase = getSupabaseBrowserClient();
+                  const userEmail = storeState.profile.email;
+                  if (supabase && userEmail) {
+                    const emailMatches =
+                      confirmation.trim().toLowerCase() === userEmail.toLowerCase();
+                    if (!emailMatches) {
+                      const { error } = await supabase.auth.signInWithPassword({
+                        email: userEmail,
+                        password: confirmation,
+                      });
+                      if (error) {
+                        throw new Error('Confirmation did not match your email or current password.');
+                      }
+                    }
+                  }
+                  await deleteAccountApi(confirmation);
+                  await handleLogout(false);
                 }}
-                onLogout={() => void handleLogout()}
+                onLogout={() => void handleLogout(false)}
+                onLogoutAll={() => void handleLogout(true)}
+                onEmailUpdated={(email) => {
+                  queryClient.setQueryData<WorkspacePayload>(['workspace'], (prev) =>
+                    prev ? { ...prev, profile: { ...prev.profile, email } } : prev
+                  );
+                }}
                 onNavigate={navigate}
               />
             )}

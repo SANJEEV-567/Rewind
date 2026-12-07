@@ -37,6 +37,7 @@ export interface FeedbackRecord {
 export interface UserWorkspaceRecord {
   profile: UserProfile;
   passwordHash?: string;
+  sessionVersion: number;
   tasks: Task[];
   habits: Habit[];
   habitLogs: HabitLog[];
@@ -82,6 +83,7 @@ export class RewindRepository {
           primaryGoal: 'study',
           reviewReminderTime: '21:30',
         },
+        sessionVersion: 1,
         tasks: seed.tasks.map((t) => ({ ...t, userId })),
         habits: seed.habits.map((h) => ({ ...h, userId })),
         habitLogs: seed.habitLogs.map((l) => ({ ...l, userId })),
@@ -115,6 +117,7 @@ export class RewindRepository {
         quietHoursEnd: '07:00',
         top3TaskIds: [],
       },
+      sessionVersion: 1,
       tasks: [],
       habits: [],
       habitLogs: [],
@@ -158,6 +161,44 @@ export class RewindRepository {
     const userId = this.userIdByEmail.get(normalizedEmail);
     if (!userId) return null;
     return this.users.get(userId) ?? null;
+  }
+
+  findUserById(userId: string): UserWorkspaceRecord | null {
+    return this.users.get(userId) ?? null;
+  }
+
+  isSessionVersionValid(userId: string, tokenVersion?: number): boolean {
+    const record = this.users.get(userId);
+    if (!record) return true;
+    return (record.sessionVersion ?? 1) === (tokenVersion ?? 1);
+  }
+
+  bumpSessionVersion(userId: string): number {
+    const record = this.ensureUser(userId);
+    record.sessionVersion = (record.sessionVersion ?? 1) + 1;
+    return record.sessionVersion;
+  }
+
+  updatePasswordHash(userId: string, newPasswordHash: string): number {
+    const record = this.ensureUser(userId);
+    record.passwordHash = newPasswordHash;
+    record.sessionVersion = (record.sessionVersion ?? 1) + 1;
+    return record.sessionVersion;
+  }
+
+  updateUserEmail(userId: string, newEmail: string): boolean {
+    const normalized = newEmail.trim().toLowerCase();
+    const existingOwner = this.userIdByEmail.get(normalized);
+    if (existingOwner && existingOwner !== userId) {
+      return false;
+    }
+    const record = this.ensureUser(userId);
+    if (record.profile.email) {
+      this.userIdByEmail.delete(record.profile.email.toLowerCase());
+    }
+    record.profile.email = normalized;
+    this.userIdByEmail.set(normalized, userId);
+    return true;
   }
 
   seedWorkspaceForUser(
