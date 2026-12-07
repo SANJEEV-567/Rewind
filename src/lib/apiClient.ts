@@ -249,10 +249,6 @@ export function deleteTaskApi(taskId: string): Promise<{ ok: boolean }> {
   return apiFetch(`/api/tasks/${encodeURIComponent(taskId)}`, { method: 'DELETE' }, true);
 }
 
-export function bulkCarryOverApi(): Promise<{ tasks: Task[] }> {
-  return apiFetch('/api/tasks/carry-over', { method: 'POST', body: JSON.stringify({}) });
-}
-
 export function createHabitApi(name: string, targetPerDay: number): Promise<{ habit: Habit }> {
   return apiFetch('/api/habits', {
     method: 'POST',
@@ -328,10 +324,6 @@ export function updateSettingsApi(updates: Partial<UserProfile>): Promise<{ prof
   return apiFetch('/api/settings', { method: 'PATCH', body: JSON.stringify(updates) });
 }
 
-export function resetSampleWorkspaceApi(): Promise<WorkspacePayload> {
-  return apiFetch('/api/workspace/reset-sample', { method: 'POST', body: JSON.stringify({}) });
-}
-
 export function clearSampleWorkspaceApi(): Promise<WorkspacePayload> {
   return apiFetch('/api/workspace/clear-sample', { method: 'POST', body: JSON.stringify({}) });
 }
@@ -343,15 +335,6 @@ export function submitFeedbackApi(payload: {
   viewport: string;
 }): Promise<{ ok: boolean; id: string }> {
   return apiFetch('/api/feedback', { method: 'POST', body: JSON.stringify(payload) });
-}
-
-export function fetchAdminSummaryApi(): Promise<{
-  totalUsers: number;
-  activeToday: number;
-  aiCallsToday: number;
-  feedbackCount: number;
-}> {
-  return apiFetch('/api/admin/summary');
 }
 
 export async function exportUserDataApi(format: 'csv' | 'json'): Promise<string> {

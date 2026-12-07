@@ -69,7 +69,7 @@ A responsive daily-life tracker and Eisenhower matrix task manager for students 
    - Schedule `select public.run_midnight_carryover();` via `pg_cron` at `00:05` daily.
 2. **Vercel**:
    - Connect your GitHub repository to Vercel (`npm run build` / output `dist`).
-   - Add `GEMINI_API_KEY`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `SESSION_SECRET`, `RESEND_API_KEY`, and `CRON_SECRET` in Vercel Environment Variables.
+   - Add `GEMINI_API_KEY`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `SESSION_SECRET`, and `CRON_SECRET` in Vercel Environment Variables.
 
 ## Next Steps (Phases 2–4)
 

@@ -1,6 +1,0 @@
-{
-  "name": "Twindays Habits",
-  "description": "An honest habit tracker to build daily routines, inspect weekly patterns, and stay consistent.",
-  "requestFramePermissions": [],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
-}

@@ -30,7 +30,7 @@ test.describe('REWIND Email + Password Authentication Flows', () => {
     await page.getByLabel('Password', { exact: true }).fill(password);
     await page.getByRole('button', { name: 'Show password' }).first().click();
     await expect(page.getByLabel('Password', { exact: true })).toHaveAttribute('type', 'text');
-    await page.getByLabel('Confirm Password').fill(password);
+    await page.getByLabel('Confirm Password', { exact: true }).fill(password);
     await expect(page.getByText(/Strength: Strong/)).toBeVisible();
 
     await page.getByRole('button', { name: 'Create Account' }).click();
@@ -72,17 +72,79 @@ test.describe('REWIND Email + Password Authentication Flows', () => {
     await expect(page.getByRole('alert')).toContainText('invalid or has expired');
     await expect(page.getByRole('button', { name: 'Request a New Reset Link' })).toBeVisible();
 
-    // 9. Log back in, change password in Settings, verify old password rejected & new works, then delete account
+    // 9. Log back in, change password in Settings, visit core routes with zero console errors, then delete account
     await page.goto('/login');
-    await page.getByLabel('Email Address').fill(email);
+    await page.getByLabel('Email Address', { exact: true }).fill(email);
     await page.getByLabel('Password', { exact: true }).fill(password);
     await page.getByRole('button', { name: 'Log In' }).click();
     await expect(page).toHaveURL(/\/today$/);
 
+    const consoleErrors: string[] = [];
+    page.on('console', (msg) => {
+      const text = msg.text();
+      if (msg.type() === 'error' && !text.includes('fonts.googleapis.com')) {
+        consoleErrors.push(text);
+      }
+    });
+    page.on('pageerror', (err) => consoleErrors.push(err.message));
+
+    for (const appRoute of [
+      '/today',
+      '/matrix',
+      '/plan',
+      '/focus',
+      '/habits',
+      '/review',
+      '/week',
+      '/insights',
+      '/goals',
+      '/help',
+      '/changelog',
+      '/privacy',
+      '/terms',
+      '/settings',
+    ]) {
+      await page.goto(appRoute);
+      await page.waitForLoadState('networkidle');
+      const hasOverflow = await page.evaluate(
+        () => document.documentElement.scrollWidth > window.innerWidth
+      );
+      expect(hasOverflow, `Horizontal overflow on ${appRoute}`).toBe(false);
+    }
+    expect(consoleErrors).toEqual([]);
+
+    // Core flows: Add task -> Move quadrant -> Timer -> Complete -> Habits -> Review -> Week -> Settings
+    await page.goto('/today');
+    await expect(page).toHaveURL(/\/today$/);
+    const taskTitle = `E2E Thesis Block ${unique}`;
+    await page.getByRole('button', { name: 'Quick Add', exact: true }).click();
+    await page.getByLabel('Task Title').fill(taskTitle);
+    await page.getByRole('button', { name: /Save to Q/ }).click();
+    await expect(page.getByRole('heading', { name: taskTitle })).toBeVisible();
+
+    await page.getByRole('button', { name: `Move ${taskTitle} to another quadrant` }).click();
+    await page.getByRole('button', { name: /Q1 ·/ }).click();
+
+    await page.getByRole('button', { name: `Start focus timer for ${taskTitle}` }).click();
+    await page.getByRole('button', { name: 'Start focus timer', exact: true }).click();
+    await page.waitForTimeout(1100);
+    await page.getByRole('button', { name: 'Stop and log focus session' }).click();
+
+    await page.getByRole('button', { name: `Complete "${taskTitle}"` }).click();
+
+    await page.goto('/habits');
+    await expect(page.getByRole('heading', { name: /Habits/ })).toBeVisible();
+
+    await page.goto('/review');
+    await page.getByRole('button', { name: /Save Night Review|Update Night Review/ }).click();
+
+    await page.goto('/week');
+    await expect(page.getByText(/focus minutes logged/)).toBeVisible();
+
     await page.goto('/settings');
-    await page.getByLabel('Current Password').first().fill(password);
+    await page.getByLabel('Current Password', { exact: true }).first().fill(password);
     await page.getByLabel('New Password', { exact: true }).fill(nextPassword);
-    await page.getByLabel('Confirm New Password').fill(nextPassword);
+    await page.getByLabel('Confirm New Password', { exact: true }).fill(nextPassword);
     await page.getByRole('button', { name: 'Update Password' }).click();
     await expect(page.getByText('Password updated cleanly.')).toBeVisible();
 
