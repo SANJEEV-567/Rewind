@@ -33,6 +33,7 @@ interface AppShellProps {
   theme: 'light' | 'dark';
   searchQuery: string;
   isOnline: boolean;
+  syncStatus?: 'offline' | 'syncing' | 'synced';
   pendingSyncCount: number;
   onNavigate: (route: RoutePath) => void;
   onSearchChange: (value: string) => void;
@@ -82,6 +83,7 @@ export function AppShell({
   theme,
   searchQuery,
   isOnline,
+  syncStatus = 'synced',
   pendingSyncCount,
   onNavigate,
   onSearchChange,
@@ -239,12 +241,29 @@ export function AppShell({
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
-            {!isOnline && (
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[var(--q3-bg)] text-[var(--q3-ink)] text-xs font-semibold">
+            {!isOnline ? (
+              <span
+                role="status"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[var(--q3-bg)] text-[var(--q3-ink)] text-xs font-semibold"
+              >
                 <Logo variant="mono" size="sm" decorative className="hidden xl:inline-flex" />
                 <WifiOff size={13} />
                 <span className="hidden sm:inline">Offline</span>
                 {pendingSyncCount > 0 ? ` (${pendingSyncCount})` : ''}
+              </span>
+            ) : syncStatus === 'syncing' ? (
+              <span
+                role="status"
+                className="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[var(--brand-primary-soft)] text-[var(--brand-primary)] text-xs font-semibold"
+              >
+                Syncing...
+              </span>
+            ) : (
+              <span
+                role="status"
+                className="hidden xl:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[var(--success-bg)] text-[var(--success-ink)] text-xs font-semibold"
+              >
+                Synced
               </span>
             )}
 

@@ -1,5 +1,6 @@
 export interface OfflineMutation {
   id: string;
+  userId: string;
   method: 'POST' | 'PATCH' | 'DELETE';
   path: string;
   body?: Record<string, unknown>;
@@ -8,7 +9,7 @@ export interface OfflineMutation {
 
 const DB_NAME = 'rewind-offline-db';
 const STORE_NAME = 'mutation_queue';
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 
 function openOfflineDb(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
@@ -28,14 +29,23 @@ function openOfflineDb(): Promise<IDBDatabase> {
   });
 }
 
-export async function enqueueOfflineMutation(mutation: Omit<OfflineMutation, 'id' | 'updatedAt'>): Promise<void> {
+export async function enqueueOfflineMutation(
+  mutation: Omit<OfflineMutation, 'id' | 'updatedAt' | 'userId'>,
+  userId?: string | null
+): Promise<void> {
+  if (!userId) return;
   try {
     const db = await openOfflineDb();
     const tx = db.transaction(STORE_NAME, 'readwrite');
     const store = tx.objectStore(STORE_NAME);
+    const id =
+      typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+        ? crypto.randomUUID()
+        : `mut-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
     const entry: OfflineMutation = {
       ...mutation,
-      id: `mut-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      id,
+      userId,
       updatedAt: new Date().toISOString(),
     };
     store.put(entry);
@@ -48,7 +58,8 @@ export async function enqueueOfflineMutation(mutation: Omit<OfflineMutation, 'id
   }
 }
 
-export async function listOfflineMutations(): Promise<OfflineMutation[]> {
+export async function listOfflineMutations(userId?: string | null): Promise<OfflineMutation[]> {
+  if (!userId) return [];
   try {
     const db = await openOfflineDb();
     const tx = db.transaction(STORE_NAME, 'readonly');
@@ -56,7 +67,9 @@ export async function listOfflineMutations(): Promise<OfflineMutation[]> {
     const req = store.getAll();
     return await new Promise<OfflineMutation[]>((resolve, reject) => {
       req.onsuccess = () => {
-        const items = (req.result as OfflineMutation[]) || [];
+        const items = ((req.result as OfflineMutation[]) || []).filter(
+          (item) => item.userId === userId
+        );
         items.sort((a, b) => a.updatedAt.localeCompare(b.updatedAt));
         resolve(items);
       };
@@ -81,15 +94,63 @@ export async function removeOfflineMutation(id: string): Promise<void> {
   }
 }
 
-export async function clearOfflineMutations(): Promise<void> {
+export async function clearOfflineMutations(userId?: string | null): Promise<void> {
   try {
     const db = await openOfflineDb();
+    if (!userId) {
+      const tx = db.transaction(STORE_NAME, 'readwrite');
+      tx.objectStore(STORE_NAME).clear();
+      await new Promise<void>((resolve, reject) => {
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error);
+      });
+      return;
+    }
+
+    const items = await listOfflineMutations(userId);
+    if (items.length === 0) return;
     const tx = db.transaction(STORE_NAME, 'readwrite');
-    tx.objectStore(STORE_NAME).clear();
+    const store = tx.objectStore(STORE_NAME);
+    for (const item of items) {
+      store.delete(item.id);
+    }
     await new Promise<void>((resolve, reject) => {
       tx.oncomplete = () => resolve();
       tx.onerror = () => reject(tx.error);
     });
+  } catch {
+    // Ignore
+  }
+}
+
+export interface LegacyLocalBundle {
+  pomodoroSettings?: Record<string, unknown>;
+  activeTimerSession?: Record<string, unknown>;
+}
+
+const LEGACY_KEYS = ['rewind:timer-session:v1', 'rewind:timer-settings:v1'];
+
+export function readLegacyLocalBundle(): LegacyLocalBundle | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const rawSettings = window.localStorage.getItem('rewind:timer-settings:v1');
+    const rawSession = window.localStorage.getItem('rewind:timer-session:v1');
+    if (!rawSettings && !rawSession) return null;
+    return {
+      pomodoroSettings: rawSettings ? (JSON.parse(rawSettings) as Record<string, unknown>) : undefined,
+      activeTimerSession: rawSession ? (JSON.parse(rawSession) as Record<string, unknown>) : undefined,
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function clearLegacyLocalBundle(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    for (const key of LEGACY_KEYS) {
+      window.localStorage.removeItem(key);
+    }
   } catch {
     // Ignore
   }

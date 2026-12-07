@@ -18,12 +18,17 @@ import {
   removeOfflineMutation,
 } from './offlineQueue';
 
-// Auth bearer token held strictly in JS memory (never localStorage)
+// Auth bearer token & active user id held strictly in JS memory (never localStorage)
 let inMemoryToken: string | null = null;
+let activeUserId: string | null = null;
 let onSessionExpiredHandler: (() => void) | null = null;
 
 export function setAuthToken(token: string | null) {
   inMemoryToken = token;
+}
+
+export function setActiveUserId(userId: string | null) {
+  activeUserId = userId;
 }
 
 export function getAuthToken(): string | null {
@@ -61,11 +66,14 @@ async function apiFetch<T>(
   queueIfOffline = false
 ): Promise<T> {
   if (typeof navigator !== 'undefined' && !navigator.onLine && queueIfOffline && options.method && options.method !== 'GET') {
-    await enqueueOfflineMutation({
-      method: options.method as 'POST' | 'PATCH' | 'DELETE',
-      path,
-      body: options.body ? (JSON.parse(String(options.body)) as Record<string, unknown>) : undefined,
-    });
+    await enqueueOfflineMutation(
+      {
+        method: options.method as 'POST' | 'PATCH' | 'DELETE',
+        path,
+        body: options.body ? (JSON.parse(String(options.body)) as Record<string, unknown>) : undefined,
+      },
+      activeUserId
+    );
     throw new Error('OFFLINE_QUEUED');
   }
 
@@ -249,10 +257,14 @@ export function deleteTaskApi(taskId: string): Promise<{ ok: boolean }> {
   return apiFetch(`/api/tasks/${encodeURIComponent(taskId)}`, { method: 'DELETE' }, true);
 }
 
-export function createHabitApi(name: string, targetPerDay: number): Promise<{ habit: Habit }> {
+export function createHabitApi(
+  name: string,
+  targetPerDay: number,
+  id?: string
+): Promise<{ habit: Habit }> {
   return apiFetch('/api/habits', {
     method: 'POST',
-    body: JSON.stringify({ name, targetPerDay }),
+    body: JSON.stringify({ id, name, targetPerDay }),
   });
 }
 
@@ -283,11 +295,12 @@ export function upsertSleepLogApi(
 export function createGoalApi(
   title: string,
   category: GoalCategory,
-  weeklyTargetHours: number
+  weeklyTargetHours: number,
+  id?: string
 ): Promise<{ goal: Goal }> {
   return apiFetch('/api/goals', {
     method: 'POST',
-    body: JSON.stringify({ title, category, weeklyTargetHours }),
+    body: JSON.stringify({ id, title, category, weeklyTargetHours }),
   });
 }
 
@@ -324,8 +337,24 @@ export function updateSettingsApi(updates: Partial<UserProfile>): Promise<{ prof
   return apiFetch('/api/settings', { method: 'PATCH', body: JSON.stringify(updates) });
 }
 
-export function clearSampleWorkspaceApi(): Promise<WorkspacePayload> {
-  return apiFetch('/api/workspace/clear-sample', { method: 'POST', body: JSON.stringify({}) });
+export function importLocalWorkspaceApi(payload: {
+  tasks?: {
+    id?: string;
+    title: string;
+    notes?: string;
+    urgent: boolean;
+    important: boolean;
+    dueAt?: string | null;
+    estimateMin?: number;
+  }[];
+  habits?: { id?: string; name: string; targetPerDay?: number }[];
+  pomodoroSettings?: Record<string, unknown>;
+  activeTimerSession?: Record<string, unknown>;
+}): Promise<WorkspacePayload> {
+  return apiFetch('/api/workspace/import-local', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
 }
 
 export function submitFeedbackApi(payload: {
@@ -379,8 +408,8 @@ export function weeklyInsightAiApi(payload: {
   });
 }
 
-export async function flushOfflineMutations(): Promise<number> {
-  const queue = await listOfflineMutations();
+export async function flushOfflineMutations(userId?: string | null): Promise<number> {
+  const queue = await listOfflineMutations(userId ?? activeUserId);
   let synced = 0;
   for (const item of queue) {
     try {

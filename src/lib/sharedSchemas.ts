@@ -4,6 +4,7 @@ import {
   QuadrantSchema,
   TaskCategorySchema,
   TaskStatusSchema,
+  TimerSessionSnapshotSchema,
 } from '../types/rewind.js';
 
 const IsoTimestampSchema = z
@@ -57,22 +58,26 @@ export const ExportQuerySchema = z.object({
 });
 
 export const CreateHabitInputSchema = z.object({
+  id: z.string().max(120).optional(),
   name: z.string().trim().min(1, 'Habit name is required').max(140),
   targetPerDay: z.number().int().min(1).max(20).default(1),
 });
 
 export const LogHabitInputSchema = z.object({
+  id: z.string().max(120).optional(),
   date: DateKeySchema,
   value: z.number().int().min(0).max(50),
 });
 
 export const SleepLogInputSchema = z.object({
+  id: z.string().max(120).optional(),
   date: DateKeySchema,
   bedtime: TimeHhMmSchema,
   hours: z.number().min(0).max(24),
 });
 
 export const CreateGoalInputSchema = z.object({
+  id: z.string().max(120).optional(),
   title: z.string().trim().min(1, 'Goal title is required').max(140),
   category: GoalCategorySchema,
   weeklyTargetHours: z.number().min(0.5).max(40).default(3),
@@ -80,6 +85,7 @@ export const CreateGoalInputSchema = z.object({
 
 export const TimeLogInputSchema = z
   .object({
+    id: z.string().max(120).optional(),
     taskId: z.string().min(1).max(120),
     startedAt: IsoTimestampSchema,
     endedAt: IsoTimestampSchema,
@@ -90,6 +96,7 @@ export const TimeLogInputSchema = z
   });
 
 export const UpsertReviewInputSchema = z.object({
+  id: z.string().max(120).optional(),
   date: DateKeySchema,
   mood: z.number().int().min(1).max(5),
   energy: z.number().int().min(1).max(5).default(3),
@@ -131,12 +138,20 @@ export const UpdateSettingsInputSchema = z.object({
   pomodoroAutoStartNext: PomodoroSettingsSchema.shape.pomodoroAutoStartNext.optional(),
   pomodoroSoundEnabled: PomodoroSettingsSchema.shape.pomodoroSoundEnabled.optional(),
   pomodoroSoundVolume: PomodoroSettingsSchema.shape.pomodoroSoundVolume.optional(),
+  activeTimerSession: TimerSessionSnapshotSchema.nullable().optional(),
   pushSubscription: z
     .object({
       endpoint: z.string().url(),
       keys: z.record(z.string(), z.string()),
     })
     .optional(),
+});
+
+export const ImportLocalWorkspaceSchema = z.object({
+  tasks: z.array(CreateTaskInputSchema).max(100).optional().default([]),
+  habits: z.array(CreateHabitInputSchema).max(50).optional().default([]),
+  pomodoroSettings: PomodoroSettingsSchema.partial().optional(),
+  activeTimerSession: TimerSessionSnapshotSchema.nullable().optional(),
 });
 
 export const FeedbackInputSchema = z.object({

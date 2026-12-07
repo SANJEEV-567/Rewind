@@ -254,13 +254,13 @@ export function suggestFocusMinutesFromLogs(timeLogs: TimeLog[]): {
   };
 }
 
-const SESSION_STORAGE_KEY = 'rewind:timer-session:v1';
-const SETTINGS_STORAGE_KEY = 'rewind:timer-settings:v1';
+const sessionStorageKey = (userId: string) => `rewind:timer-session:v2:${userId}`;
+const settingsStorageKey = (userId: string) => `rewind:timer-settings:v2:${userId}`;
 
-export function loadPersistedTimerSession(): PersistedTimerSession | null {
-  if (typeof window === 'undefined') return null;
+export function loadPersistedTimerSession(userId?: string | null): PersistedTimerSession | null {
+  if (typeof window === 'undefined' || !userId) return null;
   try {
-    const raw = window.localStorage.getItem(SESSION_STORAGE_KEY);
+    const raw = window.localStorage.getItem(sessionStorageKey(userId));
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<PersistedTimerSession>;
     if (
@@ -295,23 +295,26 @@ export function loadPersistedTimerSession(): PersistedTimerSession | null {
   }
 }
 
-export function savePersistedTimerSession(session: PersistedTimerSession | null): void {
-  if (typeof window === 'undefined') return;
+export function savePersistedTimerSession(
+  session: PersistedTimerSession | null,
+  userId?: string | null
+): void {
+  if (typeof window === 'undefined' || !userId) return;
   try {
     if (!session || session.status === 'idle') {
-      window.localStorage.removeItem(SESSION_STORAGE_KEY);
+      window.localStorage.removeItem(sessionStorageKey(userId));
     } else {
-      window.localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(session));
+      window.localStorage.setItem(sessionStorageKey(userId), JSON.stringify(session));
     }
   } catch {
     // Ignore storage quota restrictions
   }
 }
 
-export function loadCachedPomodoroSettings(): Partial<PomodoroSettings> | null {
-  if (typeof window === 'undefined') return null;
+export function loadCachedPomodoroSettings(userId?: string | null): Partial<PomodoroSettings> | null {
+  if (typeof window === 'undefined' || !userId) return null;
   try {
-    const raw = window.localStorage.getItem(SETTINGS_STORAGE_KEY);
+    const raw = window.localStorage.getItem(settingsStorageKey(userId));
     if (!raw) return null;
     return JSON.parse(raw) as Partial<PomodoroSettings>;
   } catch {
@@ -319,11 +322,37 @@ export function loadCachedPomodoroSettings(): Partial<PomodoroSettings> | null {
   }
 }
 
-export function saveCachedPomodoroSettings(settings: PomodoroSettings): void {
-  if (typeof window === 'undefined') return;
+export function saveCachedPomodoroSettings(
+  settings: PomodoroSettings,
+  userId?: string | null
+): void {
+  if (typeof window === 'undefined' || !userId) return;
   try {
-    window.localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(settings));
+    window.localStorage.setItem(settingsStorageKey(userId), JSON.stringify(settings));
   } catch {
     // Ignore storage quota restrictions
+  }
+}
+
+export function clearUserTimerStorage(userId?: string | null): void {
+  if (typeof window === 'undefined') return;
+  try {
+    if (userId) {
+      window.localStorage.removeItem(sessionStorageKey(userId));
+      window.localStorage.removeItem(settingsStorageKey(userId));
+    } else {
+      const toRemove: string[] = [];
+      for (let i = 0; i < window.localStorage.length; i += 1) {
+        const key = window.localStorage.key(i);
+        if (key && key.startsWith('rewind:timer-')) {
+          toRemove.push(key);
+        }
+      }
+      for (const key of toRemove) {
+        window.localStorage.removeItem(key);
+      }
+    }
+  } catch {
+    // Ignore
   }
 }
