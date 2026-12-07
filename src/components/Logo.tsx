@@ -1,0 +1,111 @@
+import { RoutePath } from '../types/rewind';
+
+export interface LogoProps {
+  variant?: 'mark' | 'lockup' | 'mono';
+  size?: 'sm' | 'md' | 'lg';
+  decorative?: boolean;
+  isAuthenticated?: boolean;
+  onNavigate?: (route: RoutePath) => void;
+  className?: string;
+}
+
+const MARK_SIZES: Record<'sm' | 'md' | 'lg', number> = {
+  sm: 20, // >= 16px minimum rule
+  md: 26,
+  lg: 32,
+};
+
+const TEXT_CLASSES: Record<'sm' | 'md' | 'lg', string> = {
+  sm: 'text-[15px]',
+  md: 'text-[18px]',
+  lg: 'text-[22px]',
+};
+
+export function Logo({
+  variant = 'lockup',
+  size = 'md',
+  decorative = false,
+  isAuthenticated = false,
+  onNavigate,
+  className = '',
+}: LogoProps) {
+  const iconPx = MARK_SIZES[size];
+  const strokeColor = variant === 'mono' ? 'currentColor' : 'var(--brand-primary)';
+
+  const svgMark = (
+    <svg
+      width={iconPx}
+      height={iconPx}
+      viewBox="0 0 32 32"
+      fill="none"
+      aria-hidden="true"
+      className="shrink-0"
+    >
+      <path
+        d="M8.6 23.4A10.5 10.5 0 1 0 8.6 8.6"
+        stroke={strokeColor}
+        strokeWidth="3.2"
+        strokeLinecap="round"
+      />
+      <path
+        d="M7.8 4.9L7.6 9.6L12.3 9.2"
+        stroke={strokeColor}
+        strokeWidth="3.0"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M12.2 16.4L15.1 19.3L20.8 12.6"
+        stroke={strokeColor}
+        strokeWidth="3.0"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+
+  const content =
+    variant === 'mark' ? (
+      <span className={`inline-flex items-center justify-center min-w-[16px] min-h-[16px] ${className}`}>
+        {svgMark}
+      </span>
+    ) : (
+      <span
+        className={`inline-flex items-center gap-2 min-w-[96px] select-none ${className}`}
+      >
+        {svgMark}
+        <span
+          className={`font-bold tracking-[-0.03em] leading-none ${TEXT_CLASSES[size]} ${
+            variant === 'mono' ? 'text-current' : 'text-[var(--ink-primary)]'
+          }`}
+        >
+          Rewind
+        </span>
+      </span>
+    );
+
+  if (decorative || !onNavigate) {
+    return (
+      <span
+        aria-hidden={decorative ? 'true' : undefined}
+        aria-label={decorative ? undefined : 'Rewind'}
+        className="inline-flex items-center"
+      >
+        {content}
+      </span>
+    );
+  }
+
+  const targetRoute: RoutePath = isAuthenticated ? '/today' : '/';
+
+  return (
+    <button
+      type="button"
+      onClick={() => onNavigate(targetRoute)}
+      aria-label="Rewind"
+      className="inline-flex items-center rounded-lg p-1 -m-1 focus-visible:outline-2 focus-visible:outline-[var(--brand-primary)] transition-opacity hover:opacity-90 shrink-0"
+    >
+      {content}
+    </button>
+  );
+}

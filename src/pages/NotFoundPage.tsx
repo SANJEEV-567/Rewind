@@ -1,4 +1,5 @@
-import { ArrowLeft, Compass } from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
+import { Logo } from '../components/Logo';
 import { RoutePath } from '../types/rewind';
 
 interface NotFoundPageProps {
@@ -9,8 +10,8 @@ export function NotFoundPage({ onNavigate }: NotFoundPageProps) {
   return (
     <div className="min-h-screen bg-[var(--bg-canvas)] text-[var(--ink-primary)] flex items-center justify-center p-4">
       <div className="max-w-md w-full bg-[var(--bg-surface)] rounded-[16px] border border-[var(--border-hairline)] p-6 sm:p-8 text-center space-y-4">
-        <div className="w-12 h-12 mx-auto rounded-xl bg-[var(--brand-primary-soft)] text-[var(--brand-primary)] flex items-center justify-center">
-          <Compass size={22} />
+        <div className="flex justify-center">
+          <Logo variant="lockup" size="md" onNavigate={onNavigate} />
         </div>
         <h1 className="text-2xl font-bold">Page not found (404)</h1>
         <p className="text-sm text-[var(--ink-secondary)]">

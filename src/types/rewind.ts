@@ -142,6 +142,14 @@ export const UserProfileSchema = z.object({
   quietHoursStart: z.string().default('22:30'),
   quietHoursEnd: z.string().default('07:00'),
   top3TaskIds: z.array(z.string()).default([]),
+  pomodoroFocusMin: z.number().int().min(5).max(120).default(25),
+  pomodoroShortBreakMin: z.number().int().min(1).max(30).default(5),
+  pomodoroLongBreakMin: z.number().int().min(5).max(60).default(15),
+  pomodoroSessionsBeforeLong: z.number().int().min(2).max(8).default(4),
+  pomodoroAutoStartBreaks: z.boolean().default(false),
+  pomodoroAutoStartNext: z.boolean().default(false),
+  pomodoroSoundEnabled: z.boolean().default(true),
+  pomodoroSoundVolume: z.number().int().min(0).max(100).default(70),
 });
 export type UserProfile = z.infer<typeof UserProfileSchema>;
 

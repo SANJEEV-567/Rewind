@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ArrowRight, Check, Moon, Plus, Trash2 } from 'lucide-react';
 import { HabitChip } from '../components/HabitChip';
+import { Logo } from '../components/Logo';
 import {
   calculateForgivingStreak,
   getWeekDateKeys,
@@ -79,6 +80,9 @@ export function HabitsPage({
 
         {state.habits.length === 0 ? (
           <div className="py-10 px-4 text-center space-y-3 border border-dashed border-[var(--border-hairline)] rounded-xl">
+            <div className="flex justify-center">
+              <Logo variant="mark" size="md" decorative />
+            </div>
             <p className="text-sm font-bold text-[var(--ink-primary)]">
               No daily habits tracked yet
             </p>

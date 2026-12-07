@@ -10,9 +10,11 @@ import {
   Target,
   Timer,
 } from 'lucide-react';
+import { Logo } from '../components/Logo';
 import { RoutePath } from '../types/rewind';
 
 interface LandingPageProps {
+  isAuthenticated?: boolean;
   onNavigate: (route: RoutePath) => void;
 }
 
@@ -64,7 +66,7 @@ const FAQS = [
   },
 ];
 
-export function LandingPage({ onNavigate }: LandingPageProps) {
+export function LandingPage({ isAuthenticated = false, onNavigate }: LandingPageProps) {
   const [previewUrgent, setPreviewUrgent] = useState(false);
   const [previewImportant, setPreviewImportant] = useState(true);
   const activePreviewCode =
@@ -81,9 +83,7 @@ export function LandingPage({ onNavigate }: LandingPageProps) {
       {/* Top Bar */}
       <header className="sticky top-0 z-30 bg-[var(--bg-surface)]/90 backdrop-blur-md border-b border-[var(--border-hairline)]">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-6">
-          <span className="text-lg font-extrabold tracking-tight text-[var(--ink-primary)] whitespace-nowrap shrink-0">
-            REWIND
-          </span>
+          <Logo variant="lockup" size="md" isAuthenticated={isAuthenticated} onNavigate={onNavigate} />
 
           <nav className="hidden md:flex items-center gap-6 text-sm font-medium text-[var(--ink-secondary)]">
             <a href="#pains" className="hover:text-[var(--ink-primary)] whitespace-nowrap shrink-0">
@@ -411,7 +411,10 @@ export function LandingPage({ onNavigate }: LandingPageProps) {
 
       <footer className="border-t border-[var(--border-hairline)] py-8 px-4 sm:px-6">
         <div className="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-4 text-xs text-[var(--ink-muted)]">
-          <span>REWIND · Stop firefighting. Start planning. Only you can see your data.</span>
+          <div className="flex flex-wrap items-center gap-3">
+            <Logo variant="mono" size="sm" decorative />
+            <span>Stop firefighting. Start planning. Only you can see your data.</span>
+          </div>
           <div className="flex flex-wrap items-center gap-5">
             <button type="button" onClick={() => onNavigate('/privacy')} className="hover:underline">
               Privacy

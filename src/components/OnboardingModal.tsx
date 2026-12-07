@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { BookOpen, Briefcase, Check, Dumbbell, Layers, MoonStar, Sparkles } from 'lucide-react';
 import { computeQuadrant } from '../lib/rewindLogic';
+import { Logo } from './Logo';
 
 type GoalOption = 'study' | 'fitness' | 'work' | 'mix';
 
@@ -96,6 +97,9 @@ export function OnboardingModal({
       <div className="w-full sm:max-w-xl bg-[var(--bg-surface)] rounded-t-[20px] sm:rounded-[16px] border border-[var(--border-hairline)] shadow-2xl max-h-[92vh] overflow-y-auto p-5 sm:p-7 space-y-6">
         <div className="flex items-center justify-between gap-3">
           <div>
+            <div className="mb-2">
+              <Logo variant="lockup" size="sm" decorative />
+            </div>
             <span className="text-xs font-bold text-[var(--brand-primary)] tabular-nums">
               Step {step} of 3 · Quick Setup
             </span>

@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import { RoutePath } from '../types/rewind';
 import { GlobalQuickAddBar } from './GlobalQuickAddBar';
+import { Logo } from './Logo';
 
 interface AppShellProps {
   route: RoutePath;
@@ -115,13 +116,12 @@ export function AppShell({
         }`}
       >
         <div className="h-16 px-4 flex items-center justify-between border-b border-[var(--border-hairline)]">
-          <button
-            type="button"
-            onClick={() => onNavigate('/')}
-            className="text-base font-extrabold tracking-tight text-[var(--ink-primary)] whitespace-nowrap overflow-hidden focus-visible:outline-2 focus-visible:outline-[var(--brand-primary)] rounded-lg"
-          >
-            {sidebarCollapsed ? 'RW' : 'REWIND'}
-          </button>
+          <Logo
+            variant={sidebarCollapsed ? 'mark' : 'lockup'}
+            size="md"
+            isAuthenticated
+            onNavigate={onNavigate}
+          />
           <button
             type="button"
             onClick={() => setSidebarCollapsed((prev) => !prev)}
@@ -194,13 +194,12 @@ export function AppShell({
         {/* Top Bar */}
         <header className="sticky top-0 z-30 h-16 bg-[var(--bg-surface)]/90 backdrop-blur-md border-b border-[var(--border-hairline)] px-3 sm:px-6 flex items-center justify-between gap-2 sm:gap-4">
           <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
-            <button
-              type="button"
-              onClick={() => onNavigate('/')}
-              className="lg:hidden text-sm sm:text-base font-extrabold tracking-tight text-[var(--ink-primary)] whitespace-nowrap shrink-0"
-            >
-              REWIND
-            </button>
+            <div className="hidden sm:inline-flex lg:hidden shrink-0">
+              <Logo variant="lockup" size="sm" isAuthenticated onNavigate={onNavigate} />
+            </div>
+            <div className="inline-flex sm:hidden shrink-0">
+              <Logo variant="mark" size="sm" isAuthenticated onNavigate={onNavigate} />
+            </div>
 
             <div className="relative max-w-sm w-full min-w-0">
               <Search
@@ -221,7 +220,8 @@ export function AppShell({
 
           <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
             {!isOnline && (
-              <span className="inline-flex items-center gap-1 px-2 py-1.5 rounded-lg bg-[var(--q3-bg)] text-[var(--q3-ink)] text-xs font-semibold">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[var(--q3-bg)] text-[var(--q3-ink)] text-xs font-semibold">
+                <Logo variant="mono" size="sm" decorative className="hidden xl:inline-flex" />
                 <WifiOff size={13} />
                 <span className="hidden sm:inline">Offline</span>
                 {pendingSyncCount > 0 ? ` (${pendingSyncCount})` : ''}

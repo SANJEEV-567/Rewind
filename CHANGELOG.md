@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.2.0 — 2026-12-07
+
+### Added
+- **Rewind Brand Identity**: Hand-written vector logomark (counter-clockwise circular rewind arrow + clock-hand check), light/dark/mono lockup SVGs in `/public/brand/`, unified `<Logo />` component across sidebar, top bar, landing, auth, onboarding, loading, empty states, 404/500, and offline indicator, plus generated `favicon.ico`, `apple-touch-icon.png`, `pwa-192x192.png`, `pwa-512x512.png`, `pwa-maskable-512x512.png`, `og-image.png` (`1200x630`), and `brand/email-lockup.png`.
+- **Adjustable Timestamp-Accurate Pomodoro Timer**:
+  - `-`/`+` steppers (hold-to-repeat) and tap-to-type inputs for Focus (`5–120m`, step `5`), Short Break (`1–30m`, step `1`), Long Break (`5–60m`, step `1`), and Sessions Before Long Break (`2–8`, default `4`).
+  - Quick presets (`Classic 25/5`, `Deep work 50/10`, `Short sprint 15/3`, automatic `Custom`).
+  - Timestamp countdown (`endAtMs - Date.now()`), persisted active session across reloads/sleep, mid-session `-5m` / `+5m` adjustments (clamped `>= 1m` left), Skip Break, Finish & Log real elapsed minutes, live tab title (`"24:10 Rewind"`), SVG progress ring, optional auto-start breaks/focus, sound chime + volume, contextual Browser Notification alerts, and real-data duration suggestions.
+  - Per-user Pomodoro settings saved cleanly in `public.profiles` (`0005_pomodoro_settings.sql`) with shared Zod validation.
+
 ## v0.1.0 — 2026-12-07
 
 ### Added

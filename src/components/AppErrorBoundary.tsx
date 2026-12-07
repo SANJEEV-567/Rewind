@@ -1,5 +1,6 @@
 import React from 'react';
-import { AlertTriangle, RotateCcw } from 'lucide-react';
+import { RotateCcw } from 'lucide-react';
+import { Logo } from './Logo';
 
 interface State {
   hasError: boolean;
@@ -24,12 +25,12 @@ export class AppErrorBoundary extends React.Component<{ children: React.ReactNod
       return (
         <div className="min-h-screen bg-[var(--bg-canvas)] text-[var(--ink-primary)] flex items-center justify-center p-4">
           <div className="max-w-md w-full bg-[var(--bg-surface)] rounded-[16px] border border-[var(--border-hairline)] p-6 sm:p-8 text-center space-y-4">
-            <div className="w-12 h-12 mx-auto rounded-xl bg-[var(--q1-bg)] text-[var(--q1-ink)] flex items-center justify-center">
-              <AlertTriangle size={22} />
+            <div className="flex justify-center">
+              <Logo variant="mark" size="lg" decorative />
             </div>
             <h1 className="text-xl font-bold">Something went wrong (500)</h1>
             <p className="text-sm text-[var(--ink-secondary)]">
-              REWIND encountered an unexpected display error. Your synced tasks and habits are safe.
+              Rewind encountered an unexpected display error. Your synced tasks and habits are safe.
             </p>
             <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
               <button

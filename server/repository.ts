@@ -83,6 +83,14 @@ export class RewindRepository {
           onboardingCompleted,
           primaryGoal: 'study',
           reviewReminderTime: '21:30',
+          pomodoroFocusMin: 25,
+          pomodoroShortBreakMin: 5,
+          pomodoroLongBreakMin: 15,
+          pomodoroSessionsBeforeLong: 4,
+          pomodoroAutoStartBreaks: false,
+          pomodoroAutoStartNext: false,
+          pomodoroSoundEnabled: true,
+          pomodoroSoundVolume: 70,
         },
         sessionVersion: 1,
         tasks: seed.tasks.map((t) => ({ ...t, userId })),
@@ -117,6 +125,14 @@ export class RewindRepository {
         quietHoursStart: '22:30',
         quietHoursEnd: '07:00',
         top3TaskIds: [],
+        pomodoroFocusMin: 25,
+        pomodoroShortBreakMin: 5,
+        pomodoroLongBreakMin: 15,
+        pomodoroSessionsBeforeLong: 4,
+        pomodoroAutoStartBreaks: false,
+        pomodoroAutoStartNext: false,
+        pomodoroSoundEnabled: true,
+        pomodoroSoundVolume: 70,
       },
       sessionVersion: 1,
       tasks: [],
@@ -595,6 +611,14 @@ export class RewindRepository {
       quietHoursStart?: string;
       quietHoursEnd?: string;
       top3TaskIds?: string[];
+      pomodoroFocusMin?: number;
+      pomodoroShortBreakMin?: number;
+      pomodoroLongBreakMin?: number;
+      pomodoroSessionsBeforeLong?: number;
+      pomodoroAutoStartBreaks?: boolean;
+      pomodoroAutoStartNext?: boolean;
+      pomodoroSoundEnabled?: boolean;
+      pomodoroSoundVolume?: number;
       pushSubscription?: { endpoint: string; keys: Record<string, string> };
     }
   ): UserProfile {
@@ -622,6 +646,30 @@ export class RewindRepository {
     }
     if (updates.top3TaskIds !== undefined) {
       record.profile.top3TaskIds = updates.top3TaskIds;
+    }
+    if (updates.pomodoroFocusMin !== undefined) {
+      record.profile.pomodoroFocusMin = updates.pomodoroFocusMin;
+    }
+    if (updates.pomodoroShortBreakMin !== undefined) {
+      record.profile.pomodoroShortBreakMin = updates.pomodoroShortBreakMin;
+    }
+    if (updates.pomodoroLongBreakMin !== undefined) {
+      record.profile.pomodoroLongBreakMin = updates.pomodoroLongBreakMin;
+    }
+    if (updates.pomodoroSessionsBeforeLong !== undefined) {
+      record.profile.pomodoroSessionsBeforeLong = updates.pomodoroSessionsBeforeLong;
+    }
+    if (updates.pomodoroAutoStartBreaks !== undefined) {
+      record.profile.pomodoroAutoStartBreaks = updates.pomodoroAutoStartBreaks;
+    }
+    if (updates.pomodoroAutoStartNext !== undefined) {
+      record.profile.pomodoroAutoStartNext = updates.pomodoroAutoStartNext;
+    }
+    if (updates.pomodoroSoundEnabled !== undefined) {
+      record.profile.pomodoroSoundEnabled = updates.pomodoroSoundEnabled;
+    }
+    if (updates.pomodoroSoundVolume !== undefined) {
+      record.profile.pomodoroSoundVolume = updates.pomodoroSoundVolume;
     }
     if (updates.pushSubscription) {
       record.pushSubscriptions = [

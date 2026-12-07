@@ -595,4 +595,40 @@ describe('REWIND API Multi-User Isolation, Validation & Cron Auth', () => {
     });
     expect(goodDelRes.status).toBe(200);
   });
+
+  it('validates and persists per-user Pomodoro timer settings within Zod bounds', async () => {
+    const invalidRes = await fetch(`${baseUrl}/api/settings`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tokenB}` },
+      body: JSON.stringify({ pomodoroFocusMin: 2 }),
+    });
+    expect(invalidRes.status).toBe(400);
+
+    const validRes = await fetch(`${baseUrl}/api/settings`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tokenB}` },
+      body: JSON.stringify({
+        pomodoroFocusMin: 50,
+        pomodoroShortBreakMin: 10,
+        pomodoroLongBreakMin: 20,
+        pomodoroSessionsBeforeLong: 3,
+        pomodoroAutoStartBreaks: true,
+      }),
+    });
+    expect(validRes.status).toBe(200);
+    const json = (await validRes.json()) as {
+      profile: {
+        pomodoroFocusMin: number;
+        pomodoroShortBreakMin: number;
+        pomodoroLongBreakMin: number;
+        pomodoroSessionsBeforeLong: number;
+        pomodoroAutoStartBreaks: boolean;
+      };
+    };
+    expect(json.profile.pomodoroFocusMin).toBe(50);
+    expect(json.profile.pomodoroShortBreakMin).toBe(10);
+    expect(json.profile.pomodoroLongBreakMin).toBe(20);
+    expect(json.profile.pomodoroSessionsBeforeLong).toBe(3);
+    expect(json.profile.pomodoroAutoStartBreaks).toBe(true);
+  });
 });

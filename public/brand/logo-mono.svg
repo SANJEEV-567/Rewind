@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 148 36" fill="none">
+  <g transform="translate(2 2)">
+    <path
+      d="M8.6 23.4A10.5 10.5 0 1 0 8.6 8.6"
+      stroke="currentColor"
+      stroke-width="3.2"
+      stroke-linecap="round"
+    />
+    <path
+      d="M7.8 4.9L7.6 9.6L12.3 9.2"
+      stroke="currentColor"
+      stroke-width="3.0"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+    />
+    <path
+      d="M12.2 16.4L15.1 19.3L20.8 12.6"
+      stroke="currentColor"
+      stroke-width="3.0"
+      stroke-linecap="round"
+      stroke-linejoin="round"
+    />
+  </g>
+  <text
+    x="42"
+    y="24.5"
+    fill="currentColor"
+    font-family="Inter, 'Space Grotesk', system-ui, -apple-system, sans-serif"
+    font-size="20"
+    font-weight="700"
+    letter-spacing="-0.03em"
+  >Rewind</text>
+</svg>
