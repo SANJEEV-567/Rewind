@@ -154,7 +154,7 @@ function DurationStepper({
               commitDraft();
             }
           }}
-          className="w-full min-h-[44px] px-2 text-center rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-sm font-mono-tabular font-semibold text-[var(--ink-primary)] focus:outline-none focus:border-[var(--brand-primary)]"
+          className="w-full min-h-[44px] px-2 text-center rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-base font-mono-tabular font-semibold text-[var(--ink-primary)] focus:outline-none focus:border-[var(--brand-primary)]"
         />
 
         <button
@@ -341,7 +341,7 @@ export function PomodoroTimer({
               key={p.id}
               type="button"
               onClick={() => resetSession(p.id)}
-              className={`min-h-[40px] px-2 rounded-lg text-xs font-semibold transition-colors ${
+              className={`min-h-[44px] px-2 rounded-lg text-xs font-semibold transition-colors ${
                 session.phase === p.id
                   ? 'bg-[var(--brand-primary)] text-white'
                   : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
@@ -366,7 +366,7 @@ export function PomodoroTimer({
               const found = activeTasks.find((t) => t.id === e.target.value) ?? null;
               onSelectTask(found);
             }}
-            className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-sm text-[var(--ink-primary)]"
+            className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-base text-[var(--ink-primary)]"
           >
             {activeTasks.length === 0 && <option value="">No active tasks</option>}
             {activeTasks.map((t) => (
@@ -388,7 +388,7 @@ export function PomodoroTimer({
       >
         <div
           className={`flex items-center ${
-            variant === 'full' ? 'flex-col gap-3' : 'justify-between gap-3'
+            variant === 'full' ? 'flex-col gap-3' : 'flex-wrap justify-between gap-3'
           }`}
         >
           <div className="flex items-center gap-3 min-w-0">
@@ -416,7 +416,7 @@ export function PomodoroTimer({
                 />
               </svg>
               {variant === 'full' && (
-                <span className="absolute text-3xl sm:text-4xl font-bold font-mono-tabular text-[var(--ink-primary)]">
+                <span className="absolute text-[clamp(2rem,7vw,2.75rem)] font-bold font-mono-tabular text-[var(--ink-primary)]">
                   {formattedTime}
                 </span>
               )}
@@ -424,10 +424,10 @@ export function PomodoroTimer({
 
             {variant === 'compact' && (
               <div className="min-w-0">
-                <p className="text-3xl font-bold font-mono-tabular text-[var(--ink-primary)]">
+                <p className="text-[clamp(1.75rem,6vw,2.25rem)] font-bold font-mono-tabular text-[var(--ink-primary)] leading-none">
                   {formattedTime}
                 </p>
-                <p className="text-xs text-[var(--ink-secondary)] truncate mt-0.5">
+                <p className="text-xs text-[var(--ink-secondary)] truncate mt-1">
                   {linkedTask ? `Linked: ${linkedTask.title}` : 'Select Play on any task to link'}
                 </p>
               </div>
@@ -568,7 +568,7 @@ export function PomodoroTimer({
           <button
             type="button"
             onClick={() => updatePomodoroSettings({ pomodoroFocusMin: focusSuggestion.suggestedMin })}
-            className="font-bold underline min-h-[36px] px-1"
+            className="font-bold underline min-h-[44px] px-1"
           >
             Use {focusSuggestion.suggestedMin}m
           </button>
@@ -590,7 +590,7 @@ export function PomodoroTimer({
                     key={preset.id}
                     type="button"
                     onClick={() => applyPreset(preset.id)}
-                    className={`min-h-[40px] px-3 py-1.5 rounded-xl border text-xs font-semibold transition-colors ${
+                    className={`min-h-[44px] px-3 py-1.5 rounded-xl border text-xs font-semibold transition-colors ${
                       activePreset === preset.id
                         ? 'border-[var(--brand-primary)] bg-[var(--brand-primary-soft)] text-[var(--brand-primary)]'
                         : 'border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
@@ -601,7 +601,7 @@ export function PomodoroTimer({
                 )
               )}
               <span
-                className={`min-h-[40px] px-3 py-1.5 rounded-xl border text-xs font-semibold inline-flex items-center ${
+                className={`min-h-[44px] px-3 py-1.5 rounded-xl border text-xs font-semibold inline-flex items-center ${
                   activePreset === ('custom' as TimerPresetId)
                     ? 'border-[var(--brand-primary)] bg-[var(--brand-primary-soft)] text-[var(--brand-primary)]'
                     : 'border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--ink-muted)]'
@@ -668,7 +668,7 @@ export function PomodoroTimer({
               <button
                 type="button"
                 onClick={applySettingsToActive}
-                className="font-semibold text-[var(--brand-primary)] hover:underline min-h-[36px] px-1"
+                className="font-semibold text-[var(--brand-primary)] hover:underline min-h-[44px] px-1"
               >
                 Apply to current session
               </button>
@@ -753,7 +753,7 @@ export function PomodoroTimer({
             <button
               type="button"
               onClick={onClearTask}
-              className="text-[var(--brand-primary)] font-medium hover:underline shrink-0 min-h-[36px] px-1"
+              className="text-[var(--brand-primary)] font-medium hover:underline shrink-0 min-h-[44px] px-1"
             >
               Unlink
             </button>

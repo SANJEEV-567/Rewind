@@ -95,7 +95,7 @@ export function ReviewForm({ dateKey, existingReview, q2Tasks, onSubmit }: Revie
           <span className="block text-sm font-semibold text-[var(--ink-primary)] mb-2">
             Mood (1–5)
           </span>
-          <div className="grid grid-cols-5 gap-2">
+          <div className="grid grid-cols-5 gap-1.5 sm:gap-2">
             {MOOD_OPTIONS.map((opt) => {
               const Icon = opt.icon;
               const active = mood === opt.value;
@@ -105,15 +105,16 @@ export function ReviewForm({ dateKey, existingReview, q2Tasks, onSubmit }: Revie
                   type="button"
                   onClick={() => setMood(opt.value)}
                   aria-pressed={active}
-                  className={`min-h-[52px] rounded-xl border flex flex-col items-center justify-center gap-1 transition-all focus-visible:outline-2 focus-visible:outline-[var(--brand-primary)] ${
+                  className={`min-h-[52px] px-1 rounded-xl border flex flex-col items-center justify-center gap-1 transition-all focus-visible:outline-2 focus-visible:outline-[var(--brand-primary)] ${
                     active
                       ? 'border-[var(--brand-primary)] bg-[var(--brand-primary-soft)] text-[var(--brand-primary)] font-bold'
                       : 'border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
                   }`}
                 >
                   <Icon size={16} />
-                  <span className="text-xs tabular-nums">
-                    {opt.value} · {opt.label}
+                  <span className="text-[11px] sm:text-xs tabular-nums text-center leading-tight">
+                    <span className="font-bold">{opt.value}</span>
+                    <span className="hidden sm:inline"> · {opt.label}</span>
                   </span>
                 </button>
               );
@@ -159,7 +160,7 @@ export function ReviewForm({ dateKey, existingReview, q2Tasks, onSubmit }: Revie
           value={wentWell}
           onChange={(e) => setWentWell(e.target.value)}
           placeholder="e.g., Finished DBMS assignment before dinner"
-          className="w-full px-4 py-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-sm text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:outline-none focus:border-[var(--brand-primary)]"
+          className="w-full min-h-[44px] px-4 py-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-base text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:outline-none focus:border-[var(--brand-primary)]"
         />
       </div>
 
@@ -173,7 +174,7 @@ export function ReviewForm({ dateKey, existingReview, q2Tasks, onSubmit }: Revie
           value={didnt}
           onChange={(e) => setDidnt(e.target.value)}
           placeholder="e.g., Let Q3 club pings derail my afternoon focus block"
-          className="w-full px-4 py-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-sm text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:outline-none focus:border-[var(--brand-primary)]"
+          className="w-full min-h-[44px] px-4 py-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-base text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:outline-none focus:border-[var(--brand-primary)]"
         />
       </div>
 
@@ -187,7 +188,7 @@ export function ReviewForm({ dateKey, existingReview, q2Tasks, onSubmit }: Revie
           value={fix}
           onChange={(e) => setFix(e.target.value)}
           placeholder="e.g., Do 45m on my Q2 internship resume before checking email"
-          className="w-full px-4 py-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-sm text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:outline-none focus:border-[var(--brand-primary)]"
+          className="w-full min-h-[44px] px-4 py-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-base text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:outline-none focus:border-[var(--brand-primary)]"
         />
       </div>
 
@@ -200,7 +201,7 @@ export function ReviewForm({ dateKey, existingReview, q2Tasks, onSubmit }: Revie
           id="review-q2-watch"
           value={q2WatchTaskId}
           onChange={(e) => setQ2WatchTaskId(e.target.value)}
-          className="w-full px-4 py-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-sm text-[var(--ink-primary)]"
+          className="w-full min-h-[44px] px-4 py-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-base text-[var(--ink-primary)]"
         >
           <option value="">None at risk right now</option>
           {q2Tasks.map((t) => (

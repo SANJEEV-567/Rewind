@@ -103,87 +103,89 @@ export function TaskCard({
       onDragStart={(e) => onDragStart?.(e, task.id)}
       onTouchStart={handleTouchStart}
       onTouchEnd={handleTouchEnd}
-      className={`group relative rounded-[14px] border p-3.5 transition-all ${
+      className={`@container group relative rounded-[14px] border p-3.5 transition-all ${
         isFocusing
           ? 'border-[var(--brand-primary)] bg-[var(--brand-primary-soft)]/40'
           : 'border-[var(--border-hairline)] bg-[var(--bg-surface)] hover:border-[var(--brand-primary)]/40'
       }`}
     >
-      <div className="flex items-start gap-3">
-        {/* Completion Checkbox (>= 44px touch target) */}
-        <button
-          type="button"
-          onClick={() => onToggleDone(task.id)}
-          aria-label={isDone ? `Mark "${task.title}" as to-do` : `Complete "${task.title}"`}
-          aria-pressed={isDone}
-          className="min-w-[44px] min-h-[44px] -m-2 flex items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-[var(--brand-primary)] shrink-0"
-        >
-          <span
-            className={`w-6 h-6 rounded-full flex items-center justify-center transition-colors ${
-              isDone
-                ? 'bg-[var(--brand-primary)] text-white'
-                : 'border-2 border-[var(--ink-muted)]/50 bg-transparent group-hover:border-[var(--brand-primary)]'
-            }`}
+      <div className="flex flex-col @[420px]:flex-row @[420px]:items-start gap-2.5 @[420px]:gap-3">
+        <div className="flex items-start gap-3 min-w-0 flex-1">
+          {/* Completion Checkbox (>= 44px touch target) */}
+          <button
+            type="button"
+            onClick={() => onToggleDone(task.id)}
+            aria-label={isDone ? `Mark "${task.title}" as to-do` : `Complete "${task.title}"`}
+            aria-pressed={isDone}
+            className="min-w-[44px] min-h-[44px] -m-2 flex items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-[var(--brand-primary)] shrink-0"
           >
-            {isDone && <Check size={14} strokeWidth={3} />}
-          </span>
-        </button>
-
-        {/* Task Content */}
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <h3
-              className={`text-sm font-semibold leading-snug ${
+            <span
+              className={`w-6 h-6 rounded-full flex items-center justify-center transition-colors ${
                 isDone
-                  ? 'line-through text-[var(--ink-muted)]'
-                  : 'text-[var(--ink-primary)]'
+                  ? 'bg-[var(--brand-primary)] text-white'
+                  : 'border-2 border-[var(--ink-muted)]/50 bg-transparent group-hover:border-[var(--brand-primary)]'
               }`}
             >
-              {task.title}
-            </h3>
-          </div>
-
-          {task.notes && (
-            <p className="text-xs text-[var(--ink-secondary)] mt-1 line-clamp-2">{task.notes}</p>
-          )}
-
-          {/* Clean Metadata Row (No emoji, accessible labels) */}
-          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 mt-2 text-xs text-[var(--ink-muted)] tabular-nums">
-            <span
-              className={`inline-flex items-center px-2 py-0.5 rounded-md border text-[11px] font-semibold ${QUADRANT_BADGE_STYLE[task.quadrant]}`}
-            >
-              {task.quadrant} · {QUADRANT_META[task.quadrant].label}
+              {isDone && <Check size={14} strokeWidth={3} />}
             </span>
+          </button>
 
-            <span className="inline-flex items-center gap-1">
-              <Clock size={12} />
-              {task.estimateMin}m
-            </span>
+          {/* Task Content */}
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <h3
+                className={`text-sm font-semibold leading-snug line-clamp-2 break-words ${
+                  isDone
+                    ? 'line-through text-[var(--ink-muted)]'
+                    : 'text-[var(--ink-primary)]'
+                }`}
+              >
+                {task.title}
+              </h3>
+            </div>
 
-            <span aria-hidden="true">·</span>
-            <span>{formatDue(task.dueAt)}</span>
-
-            {isCarried && (
-              <>
-                <span aria-hidden="true">·</span>
-                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-medium bg-[var(--brand-primary-soft)] text-[var(--brand-primary)]">
-                  <RotateCcw size={11} />
-                  Fresh start{task.carriedCount > 1 ? ` (${task.carriedCount}x)` : ''}
-                </span>
-              </>
+            {task.notes && (
+              <p className="text-xs text-[var(--ink-secondary)] mt-1 line-clamp-2 break-words">{task.notes}</p>
             )}
 
-            {task.autoUrgent && !isDone && (
-              <>
-                <span aria-hidden="true">·</span>
-                <span className="font-medium text-[var(--q1-ink)]">Due &lt;48h</span>
-              </>
-            )}
+            {/* Clean Metadata Row (No emoji, accessible labels) */}
+            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 mt-2 text-xs text-[var(--ink-muted)] tabular-nums">
+              <span
+                className={`inline-flex items-center px-2 py-0.5 rounded-md border text-[11px] font-semibold ${QUADRANT_BADGE_STYLE[task.quadrant]}`}
+              >
+                {task.quadrant} · {QUADRANT_META[task.quadrant].label}
+              </span>
+
+              <span className="inline-flex items-center gap-1">
+                <Clock size={12} />
+                {task.estimateMin}m
+              </span>
+
+              <span aria-hidden="true">·</span>
+              <span>{formatDue(task.dueAt)}</span>
+
+              {isCarried && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-medium bg-[var(--brand-primary-soft)] text-[var(--brand-primary)]">
+                    <RotateCcw size={11} />
+                    Fresh start{task.carriedCount > 1 ? ` (${task.carriedCount}x)` : ''}
+                  </span>
+                </>
+              )}
+
+              {task.autoUrgent && !isDone && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span className="font-medium text-[var(--q1-ink)]">Due &lt;48h</span>
+                </>
+              )}
+            </div>
           </div>
         </div>
 
         {/* Action Buttons */}
-        <div className="flex items-center gap-0.5 shrink-0">
+        <div className="flex flex-wrap items-center justify-end gap-1 shrink-0 pt-0.5 @[420px]:pt-0">
           {onToggleTop3 && !isDone && (
             <button
               type="button"
@@ -248,7 +250,7 @@ export function TaskCard({
                       onMoveQuadrant(task.id, q);
                       setShowMoveMenu(false);
                     }}
-                    className={`w-full text-left px-3 py-2.5 rounded-lg text-xs font-medium flex items-center justify-between transition-colors min-h-[40px] ${
+                    className={`w-full text-left px-3 py-2.5 rounded-lg text-xs font-medium flex items-center justify-between transition-colors min-h-[44px] ${
                       task.quadrant === q
                         ? 'bg-[var(--brand-primary-soft)] text-[var(--brand-primary)] font-semibold'
                         : 'text-[var(--ink-primary)] hover:bg-[var(--bg-subtle)]'

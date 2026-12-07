@@ -78,7 +78,7 @@ export function GoalsPage({
                       type="button"
                       onClick={() => onDeleteGoal(goal.id)}
                       aria-label={`Delete goal ${goal.title}`}
-                      className="min-w-[40px] min-h-[40px] rounded-lg flex items-center justify-center text-[var(--ink-muted)] hover:text-red-600"
+                      className="min-w-[44px] min-h-[44px] rounded-lg flex items-center justify-center text-[var(--ink-muted)] hover:text-red-600 shrink-0"
                     >
                       <Trash2 size={15} />
                     </button>
@@ -97,7 +97,7 @@ export function GoalsPage({
                     <button
                       type="button"
                       onClick={() => onCreateLinkedQ2Task(goal.id, `Q2 block: ${goal.title}`)}
-                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[var(--brand-primary-soft)] text-[var(--brand-primary)] text-xs font-semibold min-h-[36px]"
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[var(--brand-primary-soft)] text-[var(--brand-primary)] text-xs font-semibold min-h-[44px]"
                     >
                       <Plus size={13} />
                       Add 30m Q2 Task
@@ -126,11 +126,11 @@ export function GoalsPage({
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="e.g., Ship portfolio API or Run 10km/week"
-              className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-sm text-[var(--ink-primary)] focus:outline-none focus:border-[var(--brand-primary)]"
+              className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-base text-[var(--ink-primary)] focus:outline-none focus:border-[var(--brand-primary)]"
             />
           </div>
 
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
               <label htmlFor="goal-cat" className="block text-xs font-semibold text-[var(--ink-secondary)] mb-1">
                 Category
@@ -139,7 +139,7 @@ export function GoalsPage({
                 id="goal-cat"
                 value={category}
                 onChange={(e) => setCategory(e.target.value as GoalCategory)}
-                className="w-full px-3 py-2.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-xs"
+                className="w-full min-h-[44px] px-3 py-2.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-base"
               >
                 <option value="skills">Skills</option>
                 <option value="projects">Projects</option>
@@ -159,7 +159,7 @@ export function GoalsPage({
                 max="40"
                 value={weeklyTargetHours}
                 onChange={(e) => setWeeklyTargetHours(Number(e.target.value))}
-                className="w-full px-3 py-2.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-sm tabular-nums"
+                className="w-full min-h-[44px] px-3 py-2.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-base tabular-nums"
               />
             </div>
           </div>

@@ -153,33 +153,33 @@ export function GlobalQuickAddBar({
         }}
         className="flex flex-wrap sm:flex-nowrap items-center gap-2"
       >
-        <div className="relative flex-1 min-w-[200px]">
+        <div className="relative flex-1 basis-full sm:basis-auto min-w-0">
           <input
             type="text"
             value={input}
             onChange={(e) => setInput(e.target.value)}
             aria-label="Global quick-add bar"
             placeholder='Type naturally: "gym at 6, call mom, finish report" (or press N)'
-            className="w-full pl-3.5 pr-10 py-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-sm text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:outline-none focus:border-[var(--brand-primary)] min-h-[42px]"
+            className="w-full pl-3.5 pr-12 py-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-base text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:outline-none focus:border-[var(--brand-primary)] min-h-[44px]"
           />
           <button
             type="button"
             onClick={handleVoice}
             aria-label={listening ? 'Stop voice capture' : 'Voice quick add'}
-            className={`absolute right-1.5 top-1/2 -translate-y-1/2 w-8 h-8 rounded-lg flex items-center justify-center ${
+            className={`absolute right-0.5 top-1/2 -translate-y-1/2 w-11 h-11 rounded-lg flex items-center justify-center ${
               listening
                 ? 'bg-red-600 text-white'
                 : 'text-[var(--ink-muted)] hover:text-[var(--brand-primary)]'
             }`}
           >
-            {listening ? <MicOff size={15} /> : <Mic size={15} />}
+            {listening ? <MicOff size={16} /> : <Mic size={16} />}
           </button>
         </div>
 
-        <div className="flex items-center gap-1.5 shrink-0">
+        <div className="flex w-full sm:w-auto items-center gap-2 shrink-0">
           <button
             type="submit"
-            className="inline-flex items-center gap-1 px-3.5 py-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] hover:border-[var(--brand-primary)] text-xs font-semibold text-[var(--ink-primary)] min-h-[42px]"
+            className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1 px-3.5 py-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] hover:border-[var(--brand-primary)] text-xs font-semibold text-[var(--ink-primary)] min-h-[44px]"
           >
             <Plus size={14} />
             Add
@@ -188,7 +188,7 @@ export function GlobalQuickAddBar({
             type="button"
             disabled={loading}
             onClick={() => void handleFastSplitOrAdd(true)}
-            className="inline-flex items-center gap-1 px-3.5 py-2 rounded-xl bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] disabled:opacity-60 text-white text-xs font-semibold min-h-[42px]"
+            className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1 px-3.5 py-2 rounded-xl bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] disabled:opacity-60 text-white text-xs font-semibold min-h-[44px]"
           >
             <Sparkles size={13} />
             {loading ? 'Splitting...' : 'AI Split'}
@@ -208,7 +208,7 @@ export function GlobalQuickAddBar({
               type="button"
               onClick={() => setCandidates(null)}
               aria-label="Cancel quick add preview"
-              className="text-xs text-[var(--ink-muted)] hover:text-[var(--ink-primary)] inline-flex items-center gap-1"
+              className="min-h-[44px] px-2 text-xs text-[var(--ink-muted)] hover:text-[var(--ink-primary)] inline-flex items-center gap-1"
             >
               <X size={13} />
               Cancel
@@ -222,10 +222,10 @@ export function GlobalQuickAddBar({
                   key={`${item.title}-${idx}`}
                   className="flex flex-wrap items-center justify-between gap-2 bg-[var(--bg-surface)] border border-[var(--border-hairline)] rounded-lg px-3 py-2"
                 >
-                  <span className="text-xs font-semibold text-[var(--ink-primary)] flex-1 min-w-[140px]">
+                  <span className="text-xs font-semibold text-[var(--ink-primary)] flex-1 min-w-0 break-words">
                     {item.title}
                   </span>
-                  <div className="flex items-center gap-1.5 text-[11px]">
+                  <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
                     <button
                       type="button"
                       onClick={() =>
@@ -235,7 +235,7 @@ export function GlobalQuickAddBar({
                             : null
                         )
                       }
-                      className={`px-2 py-1 rounded border font-semibold ${
+                      className={`min-h-[44px] px-2.5 py-1 rounded border font-semibold ${
                         item.urgent
                           ? 'bg-[var(--q1-bg)] border-[var(--q1-border)] text-[var(--q1-ink)]'
                           : 'bg-[var(--bg-subtle)] border-[var(--border-hairline)] text-[var(--ink-muted)]'
@@ -254,7 +254,7 @@ export function GlobalQuickAddBar({
                             : null
                         )
                       }
-                      className={`px-2 py-1 rounded border font-semibold ${
+                      className={`min-h-[44px] px-2.5 py-1 rounded border font-semibold ${
                         item.important
                           ? 'bg-[var(--q2-bg)] border-[var(--q2-border)] text-[var(--q2-ink)]'
                           : 'bg-[var(--bg-subtle)] border-[var(--border-hairline)] text-[var(--ink-muted)]'
@@ -274,7 +274,7 @@ export function GlobalQuickAddBar({
             <button
               type="button"
               onClick={handleConfirm}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-white text-xs font-semibold min-h-[38px]"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-white text-xs font-semibold min-h-[44px]"
             >
               <Check size={14} />
               Confirm &amp; Save

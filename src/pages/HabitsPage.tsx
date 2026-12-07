@@ -118,7 +118,7 @@ export function HabitsPage({
                 {state.habits.map((habit) => (
                   <div
                     key={habit.id}
-                    className="grid grid-cols-[140px_repeat(7,minmax(0,1fr))_36px] gap-2 items-center"
+                    className="grid grid-cols-[120px_repeat(7,minmax(0,1fr))_44px] gap-2 items-center"
                   >
                     <span className="text-xs sm:text-sm font-medium text-[var(--ink-primary)] truncate pr-2">
                       {habit.name}
@@ -146,7 +146,7 @@ export function HabitsPage({
                       type="button"
                       onClick={() => onDeleteHabit(habit.id)}
                       aria-label={`Delete habit ${habit.name}`}
-                      className="min-w-[44px] min-h-[44px] -ml-1 rounded-lg flex items-center justify-center text-[var(--ink-muted)] hover:text-red-600 hover:bg-[var(--q1-bg)]"
+                      className="min-w-[44px] min-h-[44px] rounded-lg flex items-center justify-center text-[var(--ink-muted)] hover:text-red-600 hover:bg-[var(--q1-bg)]"
                     >
                       <Trash2 size={14} />
                     </button>
@@ -231,7 +231,7 @@ export function HabitsPage({
                 type="time"
                 value={bedtime}
                 onChange={(e) => setBedtime(e.target.value)}
-                className="w-full px-3 py-2.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-sm font-mono-tabular"
+                className="w-full min-h-[44px] px-3 py-2.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-base font-mono-tabular"
               />
             </div>
             <div>
@@ -246,14 +246,14 @@ export function HabitsPage({
                 max="16"
                 value={sleepHours}
                 onChange={(e) => setSleepHours(Number(e.target.value))}
-                className="w-full px-3 py-2.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-sm tabular-nums"
+                className="w-full min-h-[44px] px-3 py-2.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-base tabular-nums"
               />
             </div>
           </div>
           <div className="flex items-center gap-3">
             <button
               type="submit"
-              className="px-4 py-2.5 rounded-xl bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-white text-xs font-semibold min-h-[40px]"
+              className="px-4 py-2.5 rounded-xl bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-white text-xs font-semibold min-h-[44px]"
             >
               Save Sleep Log
             </button>
@@ -281,7 +281,7 @@ export function HabitsPage({
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="e.g., Read 15 pages"
-              className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-sm text-[var(--ink-primary)] focus:outline-none focus:border-[var(--brand-primary)]"
+              className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-base text-[var(--ink-primary)] focus:outline-none focus:border-[var(--brand-primary)]"
             />
           </div>
 
@@ -296,7 +296,7 @@ export function HabitsPage({
               max={10}
               value={target}
               onChange={(e) => setTarget(Math.max(1, Math.min(10, Number(e.target.value))))}
-              className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-sm tabular-nums text-[var(--ink-primary)]"
+              className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-base tabular-nums text-[var(--ink-primary)]"
             />
           </div>
 

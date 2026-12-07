@@ -317,7 +317,7 @@ export function SettingsPage({
               type="text"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              className="w-full px-4 py-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-sm focus:outline-none focus:border-[var(--brand-primary)]"
+              className="w-full min-h-[44px] px-4 py-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-base focus:outline-none focus:border-[var(--brand-primary)]"
             />
           </div>
 
@@ -330,7 +330,7 @@ export function SettingsPage({
                     key={t}
                     type="button"
                     onClick={() => onUpdateProfile({ theme: t })}
-                    className={`py-2.5 rounded-xl border text-xs font-semibold capitalize min-h-[42px] ${
+                    className={`py-2.5 rounded-xl border text-xs font-semibold capitalize min-h-[44px] ${
                       state.profile.theme === t
                         ? 'border-[var(--brand-primary)] bg-[var(--brand-primary-soft)] text-[var(--brand-primary)]'
                         : 'border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-[var(--ink-secondary)]'
@@ -350,7 +350,7 @@ export function SettingsPage({
                 id="settings-timezone"
                 value={timezone}
                 onChange={(e) => setTimezone(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-xs text-[var(--ink-primary)] min-h-[42px]"
+                className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-base text-[var(--ink-primary)] min-h-[44px]"
               >
                 {tzOptions.map((tz) => (
                   <option key={tz} value={tz}>
@@ -371,7 +371,7 @@ export function SettingsPage({
                 type="time"
                 value={reminderTime}
                 onChange={(e) => setReminderTime(e.target.value)}
-                className="w-full px-3 py-2.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-sm font-mono-tabular"
+                className="w-full min-h-[44px] px-3 py-2.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-base font-mono-tabular"
               />
             </div>
             <div>
@@ -383,7 +383,7 @@ export function SettingsPage({
                 type="time"
                 value={quietStart}
                 onChange={(e) => setQuietStart(e.target.value)}
-                className="w-full px-3 py-2.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-sm font-mono-tabular"
+                className="w-full min-h-[44px] px-3 py-2.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-base font-mono-tabular"
               />
             </div>
             <div>
@@ -395,7 +395,7 @@ export function SettingsPage({
                 type="time"
                 value={quietEnd}
                 onChange={(e) => setQuietEnd(e.target.value)}
-                className="w-full px-3 py-2.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-sm font-mono-tabular"
+                className="w-full min-h-[44px] px-3 py-2.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-base font-mono-tabular"
               />
             </div>
           </div>
@@ -475,7 +475,7 @@ export function SettingsPage({
             <button
               type="button"
               onClick={handleInstallPwa}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[var(--brand-primary-soft)] text-[var(--brand-primary)] text-xs font-semibold min-h-[40px]"
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[var(--brand-primary-soft)] text-[var(--brand-primary)] text-xs font-semibold min-h-[44px]"
             >
               Install Now
             </button>
@@ -583,7 +583,7 @@ export function SettingsPage({
                 required
                 value={newEmail}
                 onChange={(e) => setNewEmail(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-sm min-h-[44px] focus:outline-none focus:border-[var(--brand-primary)]"
+                className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-base min-h-[44px] focus:outline-none focus:border-[var(--brand-primary)]"
               />
             </div>
             <PasswordField
@@ -663,7 +663,7 @@ export function SettingsPage({
                   value={deleteConfirmationText}
                   onChange={(e) => setDeleteConfirmationText(e.target.value)}
                   placeholder={state.profile.email || 'Enter email or password'}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--q1-border)] bg-[var(--bg-surface)] text-sm min-h-[44px]"
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--q1-border)] bg-[var(--bg-surface)] text-base min-h-[44px]"
                 />
               </div>
               {deleteError && (

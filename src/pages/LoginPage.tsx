@@ -37,7 +37,7 @@ interface AuthShellProps {
 
 function AuthShell({ title, subtitle, onNavigate, children }: AuthShellProps) {
   return (
-    <div className="min-h-screen bg-[var(--bg-canvas)] text-[var(--ink-primary)] flex items-center justify-center p-4 sm:p-6">
+    <div className="min-h-dvh bg-[var(--bg-canvas)] text-[var(--ink-primary)] flex items-center justify-center p-4 sm:p-6">
       <div className="w-full max-w-4xl grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
         {/* Desktop value statement */}
         <aside className="hidden lg:flex lg:col-span-5 flex-col justify-between bg-[var(--bg-surface)] rounded-[16px] border border-[var(--border-hairline)] p-7 space-y-6">
@@ -140,14 +140,14 @@ export function PasswordField({
           onChange={(e) => onChange(e.target.value)}
           placeholder={placeholder}
           aria-describedby={describedBy}
-          className="w-full pl-10 pr-12 py-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-sm text-[var(--ink-primary)] min-h-[44px] focus:outline-none focus:border-[var(--brand-primary)]"
+          className="w-full pl-10 pr-12 py-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-base text-[var(--ink-primary)] min-h-[44px] focus:outline-none focus:border-[var(--brand-primary)]"
         />
         <button
           type="button"
           onClick={() => setVisible((v) => !v)}
           aria-label={visible ? `Hide ${label.toLowerCase()}` : `Show ${label.toLowerCase()}`}
           aria-pressed={visible}
-          className="absolute right-1.5 inline-flex items-center justify-center w-10 h-10 rounded-lg text-[var(--ink-muted)] hover:text-[var(--ink-primary)] focus-visible:outline-2 focus-visible:outline-[var(--brand-primary)]"
+          className="absolute right-0.5 inline-flex items-center justify-center w-11 h-11 rounded-lg text-[var(--ink-muted)] hover:text-[var(--ink-primary)] focus-visible:outline-2 focus-visible:outline-[var(--brand-primary)]"
         >
           {visible ? <EyeOff size={16} aria-hidden="true" /> : <Eye size={16} aria-hidden="true" />}
         </button>
@@ -408,7 +408,7 @@ export function LoginPage({
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="you@university.edu"
-              className="w-full pl-10 pr-4 py-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-sm min-h-[44px] focus:outline-none focus:border-[var(--brand-primary)]"
+              className="w-full pl-10 pr-4 py-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-base min-h-[44px] focus:outline-none focus:border-[var(--brand-primary)]"
             />
           </div>
         </div>
@@ -426,7 +426,7 @@ export function LoginPage({
           <button
             type="button"
             onClick={() => onNavigate('/forgot-password')}
-            className="font-semibold text-[var(--brand-primary)] hover:underline min-h-[44px] inline-flex items-center"
+            className="font-semibold text-[var(--brand-primary)] hover:underline min-w-[44px] min-h-[44px] px-1 inline-flex items-center justify-center"
           >
             Forgot password?
           </button>
@@ -628,7 +628,7 @@ export function SignupPage({ onAuthComplete, onNavigate }: SignupPageProps) {
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="Aarav Mehta"
-              className="w-full pl-10 pr-4 py-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-sm min-h-[44px] focus:outline-none focus:border-[var(--brand-primary)]"
+              className="w-full pl-10 pr-4 py-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-base min-h-[44px] focus:outline-none focus:border-[var(--brand-primary)]"
             />
           </div>
         </div>
@@ -651,7 +651,7 @@ export function SignupPage({ onAuthComplete, onNavigate }: SignupPageProps) {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="you@university.edu"
-              className="w-full pl-10 pr-4 py-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-sm min-h-[44px] focus:outline-none focus:border-[var(--brand-primary)]"
+              className="w-full pl-10 pr-4 py-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-base min-h-[44px] focus:outline-none focus:border-[var(--brand-primary)]"
             />
           </div>
         </div>
@@ -693,7 +693,7 @@ export function SignupPage({ onAuthComplete, onNavigate }: SignupPageProps) {
           <button
             type="button"
             onClick={() => onNavigate('/login')}
-            className="font-semibold text-[var(--brand-primary)] hover:underline min-h-[44px] inline-flex items-center"
+            className="font-semibold text-[var(--brand-primary)] hover:underline min-w-[44px] min-h-[44px] px-1 inline-flex items-center justify-center"
           >
             Log in
           </button>
@@ -781,7 +781,7 @@ export function ForgotPasswordPage({ onNavigate }: { onNavigate: (route: RoutePa
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="you@university.edu"
-              className="w-full pl-10 pr-4 py-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-sm min-h-[44px] focus:outline-none focus:border-[var(--brand-primary)]"
+              className="w-full pl-10 pr-4 py-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-base min-h-[44px] focus:outline-none focus:border-[var(--brand-primary)]"
             />
           </div>
         </div>

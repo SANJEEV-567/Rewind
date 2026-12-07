@@ -141,7 +141,7 @@ export function QuadrantCard({
               <button
                 type="button"
                 onClick={() => onQuickAddInQuadrant(quadrant)}
-                className="mt-2.5 text-xs font-semibold text-[var(--brand-primary)] hover:underline"
+                className="mt-2.5 min-h-[44px] px-3 text-xs font-semibold text-[var(--brand-primary)] hover:underline"
               >
                 + Add to {meta.code}
               </button>

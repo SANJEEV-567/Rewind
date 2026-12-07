@@ -7,7 +7,7 @@ interface TermsPageProps {
 
 export function TermsPage({ onNavigate }: TermsPageProps) {
   return (
-    <div className="min-h-screen bg-[var(--bg-canvas)] text-[var(--ink-primary)] py-10 px-4 sm:px-6">
+    <div className="min-h-dvh bg-[var(--bg-canvas)] text-[var(--ink-primary)] py-10 px-4 sm:px-6">
       <div className="max-w-3xl mx-auto bg-[var(--bg-surface)] rounded-[16px] border border-[var(--border-hairline)] p-6 sm:p-8 space-y-6">
         <button
           type="button"

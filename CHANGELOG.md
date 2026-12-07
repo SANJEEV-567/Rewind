@@ -1,5 +1,14 @@
 # Changelog
 
+## v0.3.0 — 2026-12-07
+
+### Changed & Fixed
+- **Full Mobile, Tablet & Desktop Responsiveness (`320px` to `1920px` + `200%` zoom)**:
+  - **Foundation**: Added `viewport-fit=cover` (zoom preserved), `100dvh` sizing, `overflow-x: clip`, semantic z-index scale (`--z-content` through `--z-toast`), fluid `clamp()` typography tokens, safe-area inset padding, and `>= 16px` font size across all form inputs, selects, and textareas to prevent iOS Safari auto-zoom.
+  - **Mobile & Tablet Navigation (`AppShell.tsx`)**: Replaced crowded phone header buttons with a crisp top bar (`Logo`, search bar, theme toggle, Quick Add) and upgraded the `< lg` bottom tab bar to **Today, Matrix, Focus, Review, More** (`>= 44x44px` tap targets) with an accessible scroll-locked **"More" bottom sheet** for Planner, Habits, Week, Insights, Goals, Settings, Help & FAQ, and Feedback.
+  - **Cards, Charts & Modals**: Added `@container` (`@[420px]:flex-row`) + `line-clamp-2` + `break-words` to `TaskCard`, wrapped `TodayPage` quadrant filter tabs & hero header for `320px` screens, added `useBodyScrollLock` + `max-h-[90dvh]` safe-area bottom-sheet framing to all modals (`QuickAddModal`, `FeedbackModal`, `QuadrantExplainerModal`, `OnboardingModal`), made Recharts margins/axes compact on `/week`, and standardized interactive controls & `<Logo />` buttons to `>= 44x44px` touch targets.
+  - **E2E Coverage**: Added `tests/responsive.spec.ts` covering 11 viewports (`320`–`1920`), all 19 routes, `200%` zoom + `20px` root font, long unspaced task titles, dark mode, bottom sheets, and zero horizontal overflow/overlap.
+
 ## v0.2.0 — 2026-12-07
 
 ### Added
