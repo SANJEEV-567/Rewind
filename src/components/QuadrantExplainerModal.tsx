@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { X } from 'lucide-react';
+import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
 import { useEscapeKey } from '../hooks/useEscapeKey';
 import { computeQuadrant, QUADRANT_META } from '../lib/rewindLogic';
 import { Quadrant } from '../types/rewind';
@@ -26,6 +27,7 @@ export function QuadrantExplainerModal({
   const [important, setImportant] = useState(true);
 
   useEscapeKey(isOpen, onClose);
+  useBodyScrollLock(isOpen);
 
   if (!isOpen) return null;
 
@@ -34,12 +36,12 @@ export function QuadrantExplainerModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#101828]/50 backdrop-blur-xs p-0 sm:p-4"
+      className="fixed inset-0 z-[var(--z-modal)] flex items-end sm:items-center justify-center bg-[#101828]/50 backdrop-blur-xs p-0 sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="quadrant-explainer-heading"
     >
-      <div className="w-full sm:max-w-xl bg-[var(--bg-surface)] rounded-t-[20px] sm:rounded-[16px] border border-[var(--border-hairline)] shadow-2xl max-h-[92vh] overflow-y-auto p-5 sm:p-6 space-y-5">
+      <div className="w-full sm:max-w-xl bg-[var(--bg-surface)] rounded-t-[20px] sm:rounded-[16px] border border-[var(--border-hairline)] shadow-2xl max-h-[90dvh] overflow-y-auto p-5 pb-[max(1.25rem,env(safe-area-inset-bottom,0px))] sm:p-6 space-y-5">
         <div className="flex items-start justify-between gap-3">
           <div>
             <h2 id="quadrant-explainer-heading" className="text-lg font-bold text-[var(--ink-primary)]">

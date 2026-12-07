@@ -81,6 +81,15 @@ A responsive daily-life tracker and Eisenhower matrix task manager for students 
 - **Defaults & Limits**: Focus `25m` (`5–120m`, step `5`), Short Break `5m` (`1–30m`, step `1`), Long Break `15m` (`5–60m`, step `1`), Sessions Before Long Break `4` (`2–8`).
 - **Persistence & Accuracy**: Remaining time computes from timestamps (`endAtMs - now`), persists active/paused sessions across page reloads, logs actual elapsed time on early completion to `time_logs`, and syncs preferences to `public.profiles` (`0005_pomodoro_settings.sql`).
 
+## Responsive Architecture & Patterns
+
+- **Viewport & Foundation (`index.html`, `src/index.css`)**: `viewport-fit=cover` with pinch-zoom preserved; `box-sizing: border-box`; `overflow-x: clip` and `100dvh` framing; fluid `clamp()` heading helpers (`.fluid-h1`, `.fluid-h2`); safe-area utilities (`.pt-safe`, `.pb-safe`); and `>= 16px` (`text-base` + `< 1024px` CSS guard) on all non-checkbox/radio/range inputs, selects, and textareas to prevent iOS Safari auto-zoom.
+- **Breakpoints & Navigation (`src/components/AppShell.tsx`)**:
+  - **Mobile & Tablet (`< 1024px` / `< lg`)**: Sticky top header (`Logo`, full-flex search input, theme toggle, `+` / `Quick Add`) plus fixed bottom tab bar (**Today**, **Matrix**, **Focus**, **Review**, **More** with `>= 44x44px` tap targets and safe-area bottom inset). **More** opens an accessible scroll-locked bottom sheet containing `Planner`, `Habits`, `Week`, `Insights`, `Goals`, `Settings`, `Help & FAQ`, and `Feedback / Bug`.
+  - **Laptop & Desktop (`>= 1024px` / `lg+`)**: Collapsible sticky left sidebar (`w-60` expanded / `w-20` icon-only collapsed) and `max-w-[1440px]` fluid content container (`px-3 sm:px-6 xl:px-8`).
+- **Container Queries & Modals**: `TaskCard` uses `@container` (`@[420px]:flex-row`) so narrow matrix columns keep titles full-width above action icons. `QuickAddModal`, `FeedbackModal`, `QuadrantExplainerModal`, `OnboardingModal`, and the mobile **More** sheet share `useBodyScrollLock` + `useEscapeKey` (`max-h-[90dvh]`, rounded bottom sheets on phones, centered dialogs on `sm+`).
+- **Z-Index Scale (`src/index.css`)**: `--z-content: 1`, `--z-dropdown: 20`, `--z-header: 30`, `--z-tabbar: 40`, `--z-modal: 50`, `--z-toast: 60`.
+
 ## Next Steps (Phases 2–4)
 
 - **Phase 2 (Cloud Sync & Reminders)**: Connect `@supabase/supabase-js` Realtime listeners to sync `localStorage` offline mutations and trigger Web Push via VAPID + Resend email digests.

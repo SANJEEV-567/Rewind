@@ -128,7 +128,7 @@ export function WeekPage({ state, onCacheWeeklyInsight }: WeekPageProps) {
             type="button"
             onClick={handleGenerateInsight}
             disabled={aiLoading}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] disabled:opacity-60 text-white text-xs font-semibold min-h-[40px]"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] disabled:opacity-60 text-white text-xs font-semibold min-h-[44px]"
           >
             <RefreshCw size={14} className={aiLoading ? 'animate-spin' : ''} />
             {aiLoading ? 'Analyzing week...' : 'Generate AI Insight'}
@@ -151,7 +151,7 @@ export function WeekPage({ state, onCacheWeeklyInsight }: WeekPageProps) {
 
       {/* Charts Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <section className="lg:col-span-7 bg-[var(--bg-surface)] rounded-[16px] border border-[var(--border-hairline)] p-5 sm:p-6 space-y-5">
+        <section className="lg:col-span-7 min-w-0 bg-[var(--bg-surface)] rounded-[16px] border border-[var(--border-hairline)] p-4 sm:p-6 space-y-5">
           <div>
             <h2 className="text-base font-bold text-[var(--ink-primary)]">
               Quadrant Distribution &amp; Output
@@ -173,12 +173,20 @@ export function WeekPage({ state, onCacheWeeklyInsight }: WeekPageProps) {
             ))}
           </div>
 
-          <div className="h-64 w-full pt-2">
+          <div className="h-56 sm:h-64 w-full min-w-0 pt-2">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={report.dailySeries}>
+              <BarChart data={report.dailySeries} margin={{ top: 8, right: 8, left: -18, bottom: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="var(--border-hairline)" />
-                <XAxis dataKey="day" tick={{ fill: 'var(--ink-muted)', fontSize: 12 }} />
-                <YAxis allowDecimals={false} tick={{ fill: 'var(--ink-muted)', fontSize: 12 }} />
+                <XAxis
+                  dataKey="day"
+                  interval="preserveStartEnd"
+                  tick={{ fill: 'var(--ink-muted)', fontSize: 11 }}
+                />
+                <YAxis
+                  allowDecimals={false}
+                  width={32}
+                  tick={{ fill: 'var(--ink-muted)', fontSize: 11 }}
+                />
                 <Tooltip
                   contentStyle={{
                     backgroundColor: 'var(--bg-surface)',
@@ -196,10 +204,10 @@ export function WeekPage({ state, onCacheWeeklyInsight }: WeekPageProps) {
         </section>
 
         {/* Daily Score, Mood & Energy Trend */}
-        <section className="lg:col-span-5 bg-[var(--bg-surface)] rounded-[16px] border border-[var(--border-hairline)] p-5 sm:p-6 space-y-4">
+        <section className="lg:col-span-5 min-w-0 bg-[var(--bg-surface)] rounded-[16px] border border-[var(--border-hairline)] p-4 sm:p-6 space-y-4">
           <div className="flex items-center gap-2">
-            <TrendingUp size={18} className="text-[var(--brand-primary)]" />
-            <div>
+            <TrendingUp size={18} className="text-[var(--brand-primary)] shrink-0" />
+            <div className="min-w-0">
               <h2 className="text-base font-bold text-[var(--ink-primary)]">
                 Score, Mood &amp; Energy Trend
               </h2>
@@ -209,9 +217,10 @@ export function WeekPage({ state, onCacheWeeklyInsight }: WeekPageProps) {
             </div>
           </div>
 
-          <div className="h-72 w-full">
+          <div className="h-60 sm:h-72 w-full min-w-0">
             <ResponsiveContainer width="100%" height="100%">
               <LineChart
+                margin={{ top: 8, right: 8, left: -12, bottom: 0 }}
                 data={report.dailySeries.map((d) => ({
                   ...d,
                   moodScaled: d.mood !== null ? d.mood * 20 : null,
@@ -219,8 +228,16 @@ export function WeekPage({ state, onCacheWeeklyInsight }: WeekPageProps) {
                 }))}
               >
                 <CartesianGrid strokeDasharray="3 3" stroke="var(--border-hairline)" />
-                <XAxis dataKey="day" tick={{ fill: 'var(--ink-muted)', fontSize: 12 }} />
-                <YAxis domain={[0, 100]} tick={{ fill: 'var(--ink-muted)', fontSize: 12 }} />
+                <XAxis
+                  dataKey="day"
+                  interval="preserveStartEnd"
+                  tick={{ fill: 'var(--ink-muted)', fontSize: 11 }}
+                />
+                <YAxis
+                  domain={[0, 100]}
+                  width={36}
+                  tick={{ fill: 'var(--ink-muted)', fontSize: 11 }}
+                />
                 <Tooltip
                   contentStyle={{
                     backgroundColor: 'var(--bg-surface)',

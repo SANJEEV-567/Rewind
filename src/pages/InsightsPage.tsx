@@ -52,7 +52,7 @@ export function InsightsPage({ state, onNavigate }: InsightsPageProps) {
           <button
             type="button"
             onClick={() => onNavigate('/habits')}
-            className="text-xs font-semibold text-[var(--brand-primary)] hover:underline inline-flex items-center gap-1"
+            className="min-h-[44px] text-xs font-semibold text-[var(--brand-primary)] hover:underline inline-flex items-center gap-1"
           >
             Log sleep <ArrowRight size={12} />
           </button>
@@ -91,7 +91,7 @@ export function InsightsPage({ state, onNavigate }: InsightsPageProps) {
           <button
             type="button"
             onClick={() => onNavigate('/goals')}
-            className="text-xs font-semibold text-[var(--brand-primary)] hover:underline inline-flex items-center gap-1"
+            className="min-h-[44px] text-xs font-semibold text-[var(--brand-primary)] hover:underline inline-flex items-center gap-1"
           >
             Manage goals <ArrowRight size={12} />
           </button>

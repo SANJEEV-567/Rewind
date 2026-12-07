@@ -74,7 +74,7 @@ export function MatrixPage({
               <button
                 type="button"
                 onClick={() => setExplainerOpen(true)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-xs font-semibold text-[var(--brand-primary)] hover:border-[var(--brand-primary)] min-h-[36px]"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-xs font-semibold text-[var(--brand-primary)] hover:border-[var(--brand-primary)] min-h-[44px]"
               >
                 <HelpCircle size={14} />
                 How 4 quadrants work
@@ -83,7 +83,7 @@ export function MatrixPage({
                 <button
                   type="button"
                   onClick={() => setViewMode('grid')}
-                  className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold min-h-[34px] ${
+                  className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold min-h-[44px] ${
                     viewMode === 'grid'
                       ? 'bg-[var(--brand-primary)] text-white'
                       : 'text-[var(--ink-secondary)]'
@@ -95,7 +95,7 @@ export function MatrixPage({
                 <button
                   type="button"
                   onClick={() => setViewMode('list')}
-                  className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold min-h-[34px] ${
+                  className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold min-h-[44px] ${
                     viewMode === 'list'
                       ? 'bg-[var(--brand-primary)] text-white'
                       : 'text-[var(--ink-secondary)]'

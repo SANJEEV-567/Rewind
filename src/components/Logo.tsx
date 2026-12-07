@@ -103,7 +103,7 @@ export function Logo({
       type="button"
       onClick={() => onNavigate(targetRoute)}
       aria-label="Rewind"
-      className="inline-flex items-center rounded-lg p-1 -m-1 focus-visible:outline-2 focus-visible:outline-[var(--brand-primary)] transition-opacity hover:opacity-90 shrink-0"
+      className="inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-xl px-1.5 -mx-1.5 focus-visible:outline-2 focus-visible:outline-[var(--brand-primary)] transition-opacity hover:opacity-90 shrink-0"
     >
       {content}
     </button>

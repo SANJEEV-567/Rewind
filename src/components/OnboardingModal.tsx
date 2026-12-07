@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { BookOpen, Briefcase, Check, Dumbbell, Layers, MoonStar, Sparkles } from 'lucide-react';
+import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
 import { computeQuadrant } from '../lib/rewindLogic';
 import { Logo } from './Logo';
 
@@ -64,6 +65,8 @@ export function OnboardingModal({
   const [clearSampleFirst, setClearSampleFirst] = useState(false);
   const [saving, setSaving] = useState(false);
 
+  useBodyScrollLock(isOpen);
+
   if (!isOpen) return null;
 
   const handleSelectGoal = (nextGoal: GoalOption) => {
@@ -89,12 +92,12 @@ export function OnboardingModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#101828]/55 backdrop-blur-xs p-0 sm:p-4"
+      className="fixed inset-0 z-[var(--z-modal)] flex items-end sm:items-center justify-center bg-[#101828]/55 backdrop-blur-xs p-0 sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="onboarding-title"
     >
-      <div className="w-full sm:max-w-xl bg-[var(--bg-surface)] rounded-t-[20px] sm:rounded-[16px] border border-[var(--border-hairline)] shadow-2xl max-h-[92vh] overflow-y-auto p-5 sm:p-7 space-y-6">
+      <div className="w-full sm:max-w-xl bg-[var(--bg-surface)] rounded-t-[20px] sm:rounded-[16px] border border-[var(--border-hairline)] shadow-2xl max-h-[90dvh] overflow-y-auto p-5 pb-[max(1.25rem,env(safe-area-inset-bottom,0px))] sm:p-7 space-y-6">
         <div className="flex items-center justify-between gap-3">
           <div>
             <div className="mb-2">
@@ -193,7 +196,7 @@ export function OnboardingModal({
                             prev.map((item, i) => (i === idx ? { ...item, title: e.target.value } : item))
                           )
                         }
-                        className="flex-1 px-3 py-2 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-sm text-[var(--ink-primary)]"
+                        className="flex-1 min-w-0 px-3 py-2 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-base text-[var(--ink-primary)] min-h-[44px]"
                       />
                       <span className="text-xs font-bold px-2.5 py-1 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-hairline)]">
                         {q}
@@ -209,7 +212,7 @@ export function OnboardingModal({
                             )
                           )
                         }
-                        className={`px-3 py-1.5 rounded-lg border font-medium min-h-[36px] ${
+                        className={`px-3 py-1.5 rounded-lg border font-medium min-h-[44px] ${
                           task.urgent
                             ? 'bg-[var(--q1-bg)] border-[var(--q1-border)] text-[var(--q1-ink)]'
                             : 'bg-[var(--bg-surface)] border-[var(--border-hairline)] text-[var(--ink-muted)]'
@@ -226,7 +229,7 @@ export function OnboardingModal({
                             )
                           )
                         }
-                        className={`px-3 py-1.5 rounded-lg border font-medium min-h-[36px] ${
+                        className={`px-3 py-1.5 rounded-lg border font-medium min-h-[44px] ${
                           task.important
                             ? 'bg-[var(--q2-bg)] border-[var(--q2-border)] text-[var(--q2-ink)]'
                             : 'bg-[var(--bg-surface)] border-[var(--border-hairline)] text-[var(--ink-muted)]'
@@ -256,7 +259,7 @@ export function OnboardingModal({
                 type="time"
                 value={reminderTime}
                 onChange={(e) => setReminderTime(e.target.value)}
-                className="px-3.5 py-2.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-sm font-mono-tabular"
+                className="px-3.5 py-2.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-base font-mono-tabular min-h-[44px]"
               />
               <p className="text-xs text-[var(--ink-muted)]">
                 30 seconds before bed to log your win, carry over unfinished tasks gently, and plan tomorrow.

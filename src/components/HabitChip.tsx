@@ -48,7 +48,7 @@ export function HabitChip({
             type="button"
             onClick={() => onResetToday(habit.id)}
             aria-label={`Reset ${habit.name} count for today`}
-            className="min-h-[36px] px-2 text-xs font-medium text-[var(--ink-muted)] hover:text-[var(--ink-primary)] rounded-lg"
+            className="min-h-[44px] min-w-[44px] px-2 text-xs font-medium text-[var(--ink-muted)] hover:text-[var(--ink-primary)] rounded-lg"
           >
             Undo
           </button>

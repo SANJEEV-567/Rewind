@@ -51,7 +51,7 @@ export function ReviewPage({ state, onSaveReview, onNavigate }: ReviewPageProps)
             <button
               type="button"
               onClick={() => onNavigate('/plan')}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-white text-xs font-semibold min-h-[38px]"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-white text-xs font-semibold min-h-[44px] shrink-0"
             >
               Plan tomorrow
               <ArrowRight size={13} />

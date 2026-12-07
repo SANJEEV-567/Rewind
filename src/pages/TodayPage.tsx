@@ -122,9 +122,9 @@ export function TodayPage({
     <div className="space-y-6">
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Main Today Column */}
-        <div className="lg:col-span-7 space-y-6">
-          <section className="bg-[var(--bg-surface)] rounded-[16px] border border-[var(--border-hairline)] p-5 sm:p-6 space-y-5">
-            <div className="flex flex-wrap items-start justify-between gap-4">
+        <div className="lg:col-span-7 min-w-0 space-y-6">
+          <section className="bg-[var(--bg-surface)] rounded-[16px] border border-[var(--border-hairline)] p-4 sm:p-6 space-y-5">
+            <div className="flex flex-col min-[380px]:flex-row min-[380px]:items-start justify-between gap-4">
               <div className="min-w-0 flex-1">
                 <p className="text-xs font-semibold text-[var(--ink-muted)] tabular-nums">
                   {new Date().toLocaleDateString('en-US', {
@@ -141,9 +141,9 @@ export function TodayPage({
                 </p>
               </div>
 
-              <div className="flex flex-col items-end gap-1 shrink-0">
+              <div className="flex flex-col items-start sm:items-end gap-1 shrink-0">
                 <ScoreRing score={scoreData.score} size={88} label="Daily" />
-                <p className="text-[11px] text-[var(--ink-muted)] text-right max-w-[190px]">
+                <p className="text-[11px] text-[var(--ink-muted)] text-left sm:text-right max-w-[190px]">
                   Q1/Q2 tasks + {scoreData.habitsMet}/{state.habits.length} habits +{' '}
                   {scoreData.reviewDone ? 'review done' : 'review pending'}
                 </p>
@@ -152,7 +152,7 @@ export function TodayPage({
 
             {/* Do Now Mode + Quadrant Filter Bar */}
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+              <div className="flex flex-wrap items-center gap-1.5 min-w-0">
                 {(
                   [
                     { id: 'ALL', label: `All ${activeTasks.length}` },
@@ -171,7 +171,7 @@ export function TodayPage({
                         setQuadrantFilter(tab.id);
                         if (tab.id !== 'ALL') setDoNowOnly(false);
                       }}
-                      className={`px-3 py-2 rounded-xl text-xs font-semibold whitespace-nowrap shrink-0 min-h-[40px] tabular-nums transition-colors ${
+                      className={`px-3 py-2 rounded-xl text-xs font-semibold whitespace-nowrap shrink-0 min-h-[44px] tabular-nums transition-colors ${
                         active
                           ? 'bg-[var(--brand-primary)] text-white'
                           : 'bg-[var(--bg-subtle)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
@@ -186,7 +186,7 @@ export function TodayPage({
               <button
                 type="button"
                 onClick={() => setDoNowOnly((prev) => !prev)}
-                className="px-3 py-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-xs font-semibold text-[var(--brand-primary)] hover:border-[var(--brand-primary)] min-h-[40px]"
+                className="px-3 py-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-xs font-semibold text-[var(--brand-primary)] hover:border-[var(--brand-primary)] min-h-[44px]"
               >
                 {doNowOnly ? 'Show all tasks' : 'Do Now mode (Q1 + 1 Q2)'}
               </button>
@@ -212,10 +212,10 @@ export function TodayPage({
                   {top3Tasks.map((t) => (
                     <span
                       key={t.id}
-                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-hairline)] text-xs font-medium text-[var(--ink-primary)]"
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-hairline)] text-xs font-medium text-[var(--ink-primary)] max-w-full min-w-0"
                     >
-                      <span className="font-bold text-[var(--brand-primary)]">{t.quadrant}</span>
-                      <span className="truncate max-w-[180px]">{t.title}</span>
+                      <span className="font-bold text-[var(--brand-primary)] shrink-0">{t.quadrant}</span>
+                      <span className="truncate">{t.title}</span>
                     </span>
                   ))}
                 </div>
@@ -232,7 +232,7 @@ export function TodayPage({
                   <button
                     type="button"
                     onClick={() => onNavigate('/plan')}
-                    className="text-xs font-semibold text-[var(--brand-primary)] hover:underline"
+                    className="min-h-[44px] px-1 text-xs font-semibold text-[var(--brand-primary)] hover:underline"
                   >
                     Open Day Planner
                   </button>
@@ -244,7 +244,7 @@ export function TodayPage({
                         key={t.id}
                         type="button"
                         onClick={() => onDeleteTask(t.id)}
-                        className="px-2.5 py-1.5 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-hairline)] text-xs font-medium text-[var(--ink-primary)] hover:border-[var(--brand-primary)] min-h-[36px]"
+                        className="px-2.5 py-1.5 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-hairline)] text-xs font-medium text-[var(--ink-primary)] hover:border-[var(--brand-primary)] min-h-[44px]"
                       >
                         Drop {t.quadrant}: &ldquo;{t.title.slice(0, 24)}&rdquo;
                       </button>
@@ -271,7 +271,7 @@ export function TodayPage({
                 <button
                   type="button"
                   onClick={() => onOpenQuickAdd('Q2')}
-                  className="px-3.5 py-2 rounded-xl bg-[var(--brand-primary)] text-white text-xs font-semibold min-h-[38px]"
+                  className="px-3.5 py-2 rounded-xl bg-[var(--brand-primary)] text-white text-xs font-semibold min-h-[44px]"
                 >
                   + Add Q2 Task
                 </button>
@@ -310,7 +310,7 @@ export function TodayPage({
                         <button
                           type="button"
                           onClick={() => setShowAllQ1((prev) => !prev)}
-                          className="text-xs font-semibold text-[var(--brand-primary)] hover:underline"
+                          className="min-h-[44px] px-1 text-xs font-semibold text-[var(--brand-primary)] hover:underline"
                         >
                           {showAllQ1 ? 'Show top 3' : `+${hiddenQ1Count} more Q1`}
                         </button>
@@ -345,7 +345,7 @@ export function TodayPage({
                           <button
                             type="button"
                             onClick={() => setDoNowOnly(false)}
-                            className="text-xs font-semibold text-[var(--ink-secondary)] hover:underline"
+                            className="min-h-[44px] px-1 text-xs font-semibold text-[var(--ink-secondary)] hover:underline"
                           >
                             Show all ({q2Active.length})
                           </button>
@@ -353,7 +353,7 @@ export function TodayPage({
                         <button
                           type="button"
                           onClick={() => onOpenQuickAdd('Q2')}
-                          className="text-xs font-semibold text-[var(--brand-primary)] hover:underline"
+                          className="min-h-[44px] px-1 text-xs font-semibold text-[var(--brand-primary)] hover:underline"
                         >
                           + Add Q2
                         </button>
@@ -435,7 +435,7 @@ export function TodayPage({
                 <button
                   type="button"
                   onClick={() => setShowDoneTasks((prev) => !prev)}
-                  className="text-xs font-semibold text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
+                  className="min-h-[44px] px-1 text-xs font-semibold text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
                 >
                   {showDoneTasks ? 'Hide' : 'Show'} completed tasks ({doneTasks.length})
                 </button>
@@ -484,7 +484,7 @@ export function TodayPage({
         </div>
 
         {/* Right Rail */}
-        <aside className="lg:col-span-5 space-y-6">
+        <aside className="lg:col-span-5 min-w-0 space-y-6">
           {/* Smart Nudge: One at a time, dismissible */}
           {activeNudge && (
             <section className="bg-[var(--bg-surface)] rounded-[16px] border border-[var(--border-hairline)] p-5 space-y-3">
@@ -497,7 +497,7 @@ export function TodayPage({
                   type="button"
                   onClick={() => setDismissedNudges((prev) => [...prev, activeNudge.id])}
                   aria-label="Dismiss nudge"
-                  className="min-w-[36px] min-h-[36px] rounded-lg flex items-center justify-center text-[var(--ink-muted)] hover:bg-[var(--bg-subtle)]"
+                  className="min-w-[44px] min-h-[44px] rounded-lg flex items-center justify-center text-[var(--ink-muted)] hover:bg-[var(--bg-subtle)]"
                 >
                   <X size={15} />
                 </button>
@@ -511,7 +511,7 @@ export function TodayPage({
                     <button
                       type="button"
                       onClick={() => onDeleteTask(q4Active[0].id)}
-                      className="px-3 py-1.5 rounded-lg bg-[var(--q1-bg)] text-[var(--q1-ink)] text-xs font-semibold min-h-[36px]"
+                      className="px-3 py-1.5 rounded-lg bg-[var(--q1-bg)] text-[var(--q1-ink)] text-xs font-semibold min-h-[44px]"
                     >
                       Delete &ldquo;{q4Active[0].title.slice(0, 16)}&rdquo;
                     </button>
@@ -523,7 +523,7 @@ export function TodayPage({
                         ? onOpenQuickAdd('Q2')
                         : onNavigate(activeNudge.targetRoute)
                     }
-                    className="text-xs font-semibold text-[var(--brand-primary)] hover:underline whitespace-nowrap"
+                    className="min-h-[44px] px-1 text-xs font-semibold text-[var(--brand-primary)] hover:underline whitespace-nowrap"
                   >
                     {activeNudge.ctaLabel}
                   </button>
@@ -552,7 +552,7 @@ export function TodayPage({
               <button
                 type="button"
                 onClick={() => onNavigate('/habits')}
-                className="text-xs font-semibold text-[var(--brand-primary)] hover:underline"
+                className="min-h-[44px] px-1 text-xs font-semibold text-[var(--brand-primary)] hover:underline"
               >
                 Dots &amp; Sleep
               </button>

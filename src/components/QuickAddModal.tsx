@@ -8,6 +8,7 @@ import {
   X,
 } from 'lucide-react';
 import { parseTasksAiApi } from '../lib/apiClient';
+import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
 import { useEscapeKey } from '../hooks/useEscapeKey';
 import { computeQuadrant, isDueWithin48Hours, QUADRANT_META } from '../lib/rewindLogic';
 import { ParsedTaskCandidate, Quadrant } from '../types/rewind';
@@ -117,6 +118,7 @@ export function QuickAddModal({
   }, [isOpen, title, notes, aiInput]);
 
   useEscapeKey(isOpen, onClose);
+  useBodyScrollLock(isOpen);
 
   useEffect(() => {
     return () => {
@@ -235,13 +237,13 @@ export function QuickAddModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#101828]/50 backdrop-blur-xs p-0 sm:p-4"
+      className="fixed inset-0 z-[var(--z-modal)] flex items-end sm:items-center justify-center bg-[#101828]/50 backdrop-blur-xs p-0 sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="quick-add-heading"
     >
-      <div className="w-full sm:max-w-lg bg-[var(--bg-surface)] rounded-t-[20px] sm:rounded-[16px] border border-[var(--border-hairline)] shadow-2xl max-h-[92vh] overflow-y-auto">
-        <div className="p-5 sm:p-6 space-y-5">
+      <div className="w-full sm:max-w-lg bg-[var(--bg-surface)] rounded-t-[20px] sm:rounded-[16px] border border-[var(--border-hairline)] shadow-2xl max-h-[90dvh] overflow-y-auto">
+        <div className="p-5 pb-[max(1.25rem,env(safe-area-inset-bottom,0px))] sm:p-6 space-y-5">
           {/* Header */}
           <div className="flex items-center justify-between gap-3">
             <div>
@@ -256,7 +258,7 @@ export function QuickAddModal({
               type="button"
               onClick={onClose}
               aria-label="Close modal"
-              className="min-w-[40px] min-h-[40px] rounded-xl flex items-center justify-center text-[var(--ink-muted)] hover:bg-[var(--bg-subtle)]"
+              className="min-w-[44px] min-h-[44px] rounded-xl flex items-center justify-center text-[var(--ink-muted)] hover:bg-[var(--bg-subtle)]"
             >
               <X size={18} />
             </button>
@@ -267,7 +269,7 @@ export function QuickAddModal({
             <button
               type="button"
               onClick={() => setMode('fast')}
-              className={`py-2 px-3 rounded-lg text-xs font-semibold transition-all ${
+              className={`min-h-[44px] py-2 px-3 rounded-lg text-xs font-semibold transition-all ${
                 mode === 'fast'
                   ? 'bg-[var(--brand-primary)] text-white'
                   : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
@@ -278,7 +280,7 @@ export function QuickAddModal({
             <button
               type="button"
               onClick={() => setMode('ai')}
-              className={`py-2 px-3 rounded-lg text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-all ${
+              className={`min-h-[44px] py-2 px-3 rounded-lg text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-all ${
                 mode === 'ai'
                   ? 'bg-[var(--brand-primary)] text-white'
                   : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
@@ -305,7 +307,7 @@ export function QuickAddModal({
                     if (errorMsg) setErrorMsg('');
                   }}
                   placeholder="e.g., Outline System Design slides"
-                  className="w-full px-4 py-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-sm text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:outline-none focus:border-[var(--brand-primary)]"
+                  className="w-full min-h-[44px] px-4 py-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-base text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:outline-none focus:border-[var(--brand-primary)]"
                 />
                 {errorMsg && <p className="text-xs text-red-600 mt-1">{errorMsg}</p>}
               </div>
@@ -384,7 +386,7 @@ export function QuickAddModal({
                     type="datetime-local"
                     value={dueLocal}
                     onChange={(e) => setDueLocal(e.target.value)}
-                    className="w-full px-3 py-2.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-xs text-[var(--ink-primary)]"
+                    className="w-full min-h-[44px] px-3 py-2.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-base text-[var(--ink-primary)]"
                   />
                 </div>
                 <div>
@@ -395,7 +397,7 @@ export function QuickAddModal({
                     id="quick-est"
                     value={estimateMin}
                     onChange={(e) => setEstimateMin(Number(e.target.value))}
-                    className="w-full px-3 py-2.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-xs text-[var(--ink-primary)]"
+                    className="w-full min-h-[44px] px-3 py-2.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-base text-[var(--ink-primary)]"
                   >
                     <option value={15}>15 min</option>
                     <option value={25}>25 min (1 Pomodoro)</option>
@@ -416,7 +418,7 @@ export function QuickAddModal({
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
                   placeholder="Context or deliverable link"
-                  className="w-full px-3 py-2.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-xs text-[var(--ink-primary)]"
+                  className="w-full min-h-[44px] px-3 py-2.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-base text-[var(--ink-primary)]"
                 />
               </div>
 
@@ -442,13 +444,13 @@ export function QuickAddModal({
                         value={aiInput}
                         onChange={(e) => setAiInput(e.target.value)}
                         placeholder='e.g., "gym at 6, finish DBMS report tomorrow, reply to club email"'
-                        className="w-full px-4 py-3 pr-12 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-sm text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:outline-none focus:border-[var(--brand-primary)]"
+                        className="w-full px-4 py-3 pr-14 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-base text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:outline-none focus:border-[var(--brand-primary)]"
                       />
                       <button
                         type="button"
                         onClick={handleVoiceToggle}
                         aria-label={isListening ? 'Stop voice dictation' : 'Start voice dictation'}
-                        className={`absolute right-2.5 top-2.5 w-9 h-9 rounded-lg flex items-center justify-center transition-colors ${
+                        className={`absolute right-1.5 top-1.5 w-11 h-11 rounded-lg flex items-center justify-center transition-colors ${
                           isListening
                             ? 'bg-red-600 text-white'
                             : 'bg-[var(--bg-surface)] border border-[var(--border-hairline)] text-[var(--ink-secondary)] hover:text-[var(--brand-primary)]'
@@ -524,13 +526,13 @@ export function QuickAddModal({
                                     : null
                                 )
                               }
-                              className="flex-1 text-sm font-semibold bg-transparent text-[var(--ink-primary)] focus:outline-none"
+                              className="flex-1 min-w-0 text-base font-semibold bg-transparent text-[var(--ink-primary)] focus:outline-none min-h-[44px]"
                             />
                             <span className="text-xs font-bold px-2 py-0.5 rounded bg-[var(--bg-surface)] border border-[var(--border-hairline)]">
                               {q}
                             </span>
                           </div>
-                          <div className="flex items-center gap-2 text-xs">
+                          <div className="flex flex-wrap items-center gap-2 text-xs">
                             <button
                               type="button"
                               onClick={() =>
@@ -542,7 +544,7 @@ export function QuickAddModal({
                                     : null
                                 )
                               }
-                              className={`px-2.5 py-1 rounded-lg border font-medium ${
+                              className={`min-h-[44px] px-2.5 py-1 rounded-lg border font-medium ${
                                 item.urgent
                                   ? 'bg-[var(--q1-bg)] border-[var(--q1-border)] text-[var(--q1-ink)]'
                                   : 'bg-[var(--bg-surface)] border-[var(--border-hairline)] text-[var(--ink-muted)]'
@@ -561,7 +563,7 @@ export function QuickAddModal({
                                     : null
                                 )
                               }
-                              className={`px-2.5 py-1 rounded-lg border font-medium ${
+                              className={`min-h-[44px] px-2.5 py-1 rounded-lg border font-medium ${
                                 item.important
                                   ? 'bg-[var(--q2-bg)] border-[var(--q2-border)] text-[var(--q2-ink)]'
                                   : 'bg-[var(--bg-surface)] border-[var(--border-hairline)] text-[var(--ink-muted)]'

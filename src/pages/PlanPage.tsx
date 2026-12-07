@@ -98,7 +98,7 @@ export function PlanPage({
                 id="plan-avail-hours"
                 value={availableHours}
                 onChange={(e) => onUpdateAvailableHours(Number(e.target.value))}
-                className="px-3 py-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-xs font-semibold min-h-[40px]"
+                className="px-3 py-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-base font-semibold min-h-[44px]"
               >
                 {[3, 4, 5, 6, 8, 10, 12].map((h) => (
                   <option key={h} value={h}>
@@ -107,7 +107,7 @@ export function PlanPage({
                 ))}
               </select>
             </div>
-            <div className="w-56">
+            <div className="w-full sm:w-56">
               <StatBar
                 label="Planned vs Available"
                 valueText={`${plannedHours}h / ${availableHours}h`}
@@ -137,7 +137,7 @@ export function PlanPage({
               <button
                 type="button"
                 onClick={applySuggestedMultiplier}
-                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[var(--brand-primary)] text-white text-xs font-semibold min-h-[36px]"
+                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[var(--brand-primary)] text-white text-xs font-semibold min-h-[44px]"
               >
                 <Sparkles size={13} />
                 Adjust unscheduled estimates
@@ -259,7 +259,7 @@ export function PlanPage({
                           <span className="font-bold text-[var(--brand-primary)] mr-1.5">
                             {t.quadrant}
                           </span>
-                          <span className="font-semibold text-[var(--ink-primary)]">{t.title}</span>
+                          <span className="font-semibold text-[var(--ink-primary)] break-words">{t.title}</span>
                           <span className="text-[var(--ink-muted)] ml-2 tabular-nums">
                             ({t.estimateMin}m)
                           </span>
@@ -271,7 +271,7 @@ export function PlanPage({
                             onAssignSlot(t.id, null);
                           }}
                           aria-label={`Unschedule ${t.title}`}
-                          className="min-w-[32px] min-h-[32px] rounded-lg flex items-center justify-center text-[var(--ink-muted)] hover:text-red-600"
+                          className="min-w-[44px] min-h-[44px] rounded-lg flex items-center justify-center text-[var(--ink-muted)] hover:text-red-600 shrink-0"
                         >
                           <X size={14} />
                         </button>

@@ -79,48 +79,62 @@ export function LandingPage({ isAuthenticated = false, onNavigate }: LandingPage
           : 'Q4';
 
   return (
-    <div className="min-h-screen bg-[var(--bg-canvas)] text-[var(--ink-primary)]">
+    <div className="min-h-dvh bg-[var(--bg-canvas)] text-[var(--ink-primary)] overflow-x-clip">
       {/* Top Bar */}
-      <header className="sticky top-0 z-30 bg-[var(--bg-surface)]/90 backdrop-blur-md border-b border-[var(--border-hairline)]">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-6">
-          <Logo variant="lockup" size="md" isAuthenticated={isAuthenticated} onNavigate={onNavigate} />
+      <header className="sticky top-0 z-[var(--z-header)] pt-[env(safe-area-inset-top,0px)] bg-[var(--bg-surface)]/90 backdrop-blur-md border-b border-[var(--border-hairline)]">
+        <div className="max-w-6xl mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-2 sm:gap-6">
+          <div className="hidden sm:inline-flex shrink-0">
+            <Logo variant="lockup" size="md" isAuthenticated={isAuthenticated} onNavigate={onNavigate} />
+          </div>
+          <div className="inline-flex sm:hidden shrink-0">
+            <Logo variant="mark" size="md" isAuthenticated={isAuthenticated} onNavigate={onNavigate} />
+          </div>
 
-          <nav className="hidden md:flex items-center gap-6 text-sm font-medium text-[var(--ink-secondary)]">
-            <a href="#pains" className="hover:text-[var(--ink-primary)] whitespace-nowrap shrink-0">
+          <nav className="hidden md:flex items-center gap-2 lg:gap-4 text-sm font-medium text-[var(--ink-secondary)]">
+            <a href="#pains" className="min-w-[44px] min-h-[44px] px-2 inline-flex items-center justify-center hover:text-[var(--ink-primary)] whitespace-nowrap shrink-0">
               Why REWIND
             </a>
-            <a href="#matrix-method" className="hover:text-[var(--ink-primary)] whitespace-nowrap shrink-0">
+            <a href="#matrix-method" className="min-w-[44px] min-h-[44px] px-2 inline-flex items-center justify-center hover:text-[var(--ink-primary)] whitespace-nowrap shrink-0">
               4 Quadrants
             </a>
-            <a href="#pricing" className="hover:text-[var(--ink-primary)] whitespace-nowrap shrink-0">
+            <a href="#pricing" className="min-w-[44px] min-h-[44px] px-2 inline-flex items-center justify-center hover:text-[var(--ink-primary)] whitespace-nowrap shrink-0">
               Plans
             </a>
-            <a href="#faq" className="hover:text-[var(--ink-primary)] whitespace-nowrap shrink-0">
+            <a href="#faq" className="min-w-[44px] min-h-[44px] px-2 inline-flex items-center justify-center hover:text-[var(--ink-primary)] whitespace-nowrap shrink-0">
               FAQ
             </a>
             <button
               type="button"
               onClick={() => onNavigate('/login')}
-              className="hover:text-[var(--ink-primary)] whitespace-nowrap shrink-0"
+              className="min-w-[44px] min-h-[44px] px-2 inline-flex items-center justify-center hover:text-[var(--ink-primary)] whitespace-nowrap shrink-0"
             >
               Log In
             </button>
             <button
               type="button"
               onClick={() => onNavigate('/signup')}
-              className="hover:text-[var(--ink-primary)] whitespace-nowrap shrink-0"
+              className="min-w-[44px] min-h-[44px] px-2 inline-flex items-center justify-center hover:text-[var(--ink-primary)] whitespace-nowrap shrink-0"
             >
               Sign Up
             </button>
           </nav>
 
-          <button
-            type="button"
-            onClick={() => onNavigate('/today')}
-            className="px-4 py-2 rounded-xl bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-white text-sm font-semibold whitespace-nowrap shrink-0 min-h-[40px]"
-          >
-            Open Workspace
-          </button>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => onNavigate('/login')}
+              className="md:hidden px-3 py-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-sm font-semibold text-[var(--ink-primary)] whitespace-nowrap shrink-0 min-h-[44px]"
+            >
+              Log In
+            </button>
+            <button
+              type="button"
+              onClick={() => onNavigate('/today')}
+              className="px-3.5 sm:px-4 py-2 rounded-xl bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-white text-sm font-semibold whitespace-nowrap shrink-0 min-h-[44px]"
+            >
+              Open Workspace
+            </button>
+          </div>
         </div>
       </header>
 
@@ -131,7 +145,7 @@ export function LandingPage({ isAuthenticated = false, onNavigate }: LandingPage
             <p className="text-sm font-semibold text-[var(--brand-primary)]">
               Built for students &amp; young professionals
             </p>
-            <h1 className="text-4xl sm:text-5xl font-extrabold tracking-tight text-[var(--ink-primary)] leading-[1.1] text-balance">
+            <h1 className="text-[clamp(1.85rem,6vw,3rem)] font-extrabold tracking-tight text-[var(--ink-primary)] leading-[1.1] text-balance">
               Stop firefighting. Start planning.
             </h1>
             <p className="text-base sm:text-lg text-[var(--ink-secondary)] leading-relaxed max-w-xl">
@@ -170,11 +184,11 @@ export function LandingPage({ isAuthenticated = false, onNavigate }: LandingPage
               <span className="text-sm font-bold text-[var(--ink-primary)]">
                 Interactive 4-Quadrant Explainer
               </span>
-              <div className="flex items-center gap-1.5">
+              <div className="flex flex-wrap items-center gap-1.5">
                 <button
                   type="button"
                   onClick={() => setPreviewUrgent((v) => !v)}
-                  className={`px-2.5 py-1 rounded-lg border text-xs font-semibold min-h-[34px] ${
+                  className={`px-2.5 py-1 rounded-lg border text-xs font-semibold min-h-[44px] ${
                     previewUrgent
                       ? 'bg-[var(--q1-bg)] border-[var(--q1-border)] text-[var(--q1-ink)]'
                       : 'bg-[var(--bg-subtle)] border-[var(--border-hairline)] text-[var(--ink-secondary)]'
@@ -185,7 +199,7 @@ export function LandingPage({ isAuthenticated = false, onNavigate }: LandingPage
                 <button
                   type="button"
                   onClick={() => setPreviewImportant((v) => !v)}
-                  className={`px-2.5 py-1 rounded-lg border text-xs font-semibold min-h-[34px] ${
+                  className={`px-2.5 py-1 rounded-lg border text-xs font-semibold min-h-[44px] ${
                     previewImportant
                       ? 'bg-[var(--q2-bg)] border-[var(--q2-border)] text-[var(--q2-ink)]'
                       : 'bg-[var(--bg-subtle)] border-[var(--border-hairline)] text-[var(--ink-secondary)]'
@@ -415,20 +429,20 @@ export function LandingPage({ isAuthenticated = false, onNavigate }: LandingPage
             <Logo variant="mono" size="sm" decorative />
             <span>Stop firefighting. Start planning. Only you can see your data.</span>
           </div>
-          <div className="flex flex-wrap items-center gap-5">
-            <button type="button" onClick={() => onNavigate('/privacy')} className="hover:underline">
+          <div className="flex flex-wrap items-center gap-1 sm:gap-3">
+            <button type="button" onClick={() => onNavigate('/privacy')} className="min-w-[44px] min-h-[44px] px-2 hover:underline">
               Privacy
             </button>
-            <button type="button" onClick={() => onNavigate('/terms')} className="hover:underline">
+            <button type="button" onClick={() => onNavigate('/terms')} className="min-w-[44px] min-h-[44px] px-2 hover:underline">
               Terms
             </button>
-            <a href="mailto:support@rewindplanner.app" className="hover:underline">
+            <a href="mailto:support@rewindplanner.app" className="min-w-[44px] min-h-[44px] px-2 inline-flex items-center hover:underline">
               Contact
             </a>
-            <button type="button" onClick={() => onNavigate('/help')} className="hover:underline">
+            <button type="button" onClick={() => onNavigate('/help')} className="min-w-[44px] min-h-[44px] px-2 hover:underline">
               FAQ
             </button>
-            <button type="button" onClick={() => onNavigate('/changelog')} className="hover:underline">
+            <button type="button" onClick={() => onNavigate('/changelog')} className="min-w-[44px] min-h-[44px] px-2 hover:underline">
               Changelog
             </button>
           </div>

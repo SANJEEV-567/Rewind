@@ -92,19 +92,19 @@ export function HelpPage({ onNavigate, onOpenFeedback }: HelpPageProps) {
           <div className="pt-3 border-t border-[var(--border-hairline)] space-y-2 text-xs">
             <a
               href="mailto:support@rewindplanner.app"
-              className="inline-flex items-center gap-1.5 font-semibold text-[var(--brand-primary)] hover:underline"
+              className="inline-flex items-center gap-1.5 font-semibold text-[var(--brand-primary)] hover:underline min-h-[44px]"
             >
               <Mail size={14} />
               support@rewindplanner.app
             </a>
-            <div className="flex flex-wrap gap-3 pt-1 text-[var(--ink-muted)]">
-              <button type="button" onClick={() => onNavigate('/changelog')} className="hover:underline">
+            <div className="flex flex-wrap gap-2 pt-1 text-[var(--ink-muted)]">
+              <button type="button" onClick={() => onNavigate('/changelog')} className="min-w-[44px] min-h-[44px] px-2 hover:underline">
                 Changelog
               </button>
-              <button type="button" onClick={() => onNavigate('/privacy')} className="hover:underline">
+              <button type="button" onClick={() => onNavigate('/privacy')} className="min-w-[44px] min-h-[44px] px-2 hover:underline">
                 Privacy Policy
               </button>
-              <button type="button" onClick={() => onNavigate('/terms')} className="hover:underline">
+              <button type="button" onClick={() => onNavigate('/terms')} className="min-w-[44px] min-h-[44px] px-2 hover:underline">
                 Terms
               </button>
             </div>

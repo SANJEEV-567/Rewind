@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { CheckCircle2, MessageSquarePlus, X } from 'lucide-react';
+import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
 import { useEscapeKey } from '../hooks/useEscapeKey';
 import { submitFeedbackApi } from '../lib/apiClient';
 import { RoutePath } from '../types/rewind';
@@ -24,6 +25,7 @@ export function FeedbackModal({ isOpen, currentRoute, onClose }: FeedbackModalPr
   };
 
   useEscapeKey(isOpen, handleClose);
+  useBodyScrollLock(isOpen);
 
   if (!isOpen) return null;
 
@@ -55,12 +57,12 @@ export function FeedbackModal({ isOpen, currentRoute, onClose }: FeedbackModalPr
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-[#101828]/50 backdrop-blur-xs p-0 sm:p-4"
+      className="fixed inset-0 z-[var(--z-modal)] flex items-end sm:items-center justify-center bg-[#101828]/50 backdrop-blur-xs p-0 sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="feedback-heading"
     >
-      <div className="w-full sm:max-w-md bg-[var(--bg-surface)] rounded-t-[20px] sm:rounded-[16px] border border-[var(--border-hairline)] shadow-2xl p-5 sm:p-6 space-y-4">
+      <div className="w-full sm:max-w-md bg-[var(--bg-surface)] rounded-t-[20px] sm:rounded-[16px] border border-[var(--border-hairline)] shadow-2xl max-h-[90dvh] overflow-y-auto p-5 pb-[max(1.25rem,env(safe-area-inset-bottom,0px))] sm:p-6 space-y-4">
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <MessageSquarePlus size={18} className="text-[var(--brand-primary)]" />
@@ -110,7 +112,7 @@ export function FeedbackModal({ isOpen, currentRoute, onClose }: FeedbackModalPr
                   key={item.id}
                   type="button"
                   onClick={() => setCategory(item.id)}
-                  className={`py-2 rounded-xl border text-xs font-semibold min-h-[40px] ${
+                  className={`py-2 rounded-xl border text-xs font-semibold min-h-[44px] ${
                     category === item.id
                       ? 'border-[var(--brand-primary)] bg-[var(--brand-primary-soft)] text-[var(--brand-primary)]'
                       : 'border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-[var(--ink-secondary)]'
@@ -131,7 +133,7 @@ export function FeedbackModal({ isOpen, currentRoute, onClose }: FeedbackModalPr
                 value={message}
                 onChange={(e) => setMessage(e.target.value)}
                 placeholder="Tell us the steps or suggestion (avoid pasting private notes)..."
-                className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-sm text-[var(--ink-primary)] focus:outline-none focus:border-[var(--brand-primary)]"
+                className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-base text-[var(--ink-primary)] focus:outline-none focus:border-[var(--brand-primary)]"
               />
             </div>
 
