@@ -10,9 +10,11 @@ import {
   X,
 } from 'lucide-react';
 import { HabitChip } from '../components/HabitChip';
+import { Logo } from '../components/Logo';
 import { PomodoroTimer } from '../components/PomodoroTimer';
 import { ScoreRing } from '../components/ScoreRing';
 import { TaskCard } from '../components/TaskCard';
+import { PomodoroController } from '../hooks/usePomodoroController';
 import {
   calculateDailyScore,
   calculateForgivingStreak,
@@ -27,18 +29,13 @@ interface TodayPageProps {
   state: RewindStoreState;
   searchQuery: string;
   activeTimerTask: Task | null;
+  timerController: PomodoroController;
   onToggleTaskDone: (taskId: string) => void;
   onMoveQuadrant: (taskId: string, quadrant: Quadrant) => void;
   onDeleteTask: (taskId: string) => void;
   onToggleTop3: (taskId: string) => void;
   onStartFocus: (task: Task) => void;
   onClearFocus: () => void;
-  onLogFocusSession: (
-    taskId: string,
-    startedAt: string,
-    endedAt: string,
-    distractedCount?: number
-  ) => void;
   onIncrementHabit: (habitId: string) => void;
   onResetHabitToday: (habitId: string) => void;
   onOpenQuickAdd: (quadrant?: Quadrant) => void;
@@ -49,13 +46,13 @@ export function TodayPage({
   state,
   searchQuery,
   activeTimerTask,
+  timerController,
   onToggleTaskDone,
   onMoveQuadrant,
   onDeleteTask,
   onToggleTop3,
   onStartFocus,
   onClearFocus,
-  onLogFocusSession,
   onIncrementHabit,
   onResetHabitToday,
   onOpenQuickAdd,
@@ -284,6 +281,9 @@ export function TodayPage({
             {/* Active Task Sections */}
             {activeTasks.length === 0 ? (
               <div className="py-10 text-center space-y-3 border border-dashed border-[var(--border-hairline)] rounded-xl">
+                <div className="flex justify-center">
+                  <Logo variant="mark" size="md" decorative />
+                </div>
                 <p className="text-sm font-semibold text-[var(--ink-primary)]">
                   {normalizedQuery
                     ? `No active tasks match "${searchQuery}".`
@@ -534,9 +534,9 @@ export function TodayPage({
 
           {/* Pomodoro Focus Timer */}
           <PomodoroTimer
-            linkedTask={activeTimerTask}
+            variant="compact"
+            controller={timerController}
             todayMinutesLogged={todayMinutesLogged}
-            onLogFocusSession={onLogFocusSession}
             onClearTask={onClearFocus}
           />
 

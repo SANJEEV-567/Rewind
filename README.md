@@ -71,6 +71,16 @@ A responsive daily-life tracker and Eisenhower matrix task manager for students 
    - Connect your GitHub repository to Vercel (`npm run build` / output `dist`).
    - Add `GEMINI_API_KEY`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `SESSION_SECRET`, and `CRON_SECRET` in Vercel Environment Variables.
 
+## Brand Usage & Timer Settings
+
+### Rewind Brand Assets (`public/brand/`)
+- **Files**: `logo-mark.svg`, `logo-lockup.svg`, `logo-lockup-dark.svg`, `logo-mono.svg`, `email-lockup.png` (for HTML auth email templates), plus `public/favicon.ico`, `public/icon.svg`, `public/apple-touch-icon.png`, `public/pwa-*.png`, and `public/og-image.png`.
+- **Rules**: Always render via `<Logo variant="mark | lockup | mono" size="sm | md | lg" />`. Minimum mark size `16px`; minimum horizontal lockup width `96px`; maintain clear space around the mark. Interactive `<Logo />` links to `/today` when authenticated and `/` when signed out; decorative instances use `decorative` (`aria-hidden="true"`).
+
+### Adjustable Pomodoro Timer
+- **Defaults & Limits**: Focus `25m` (`5–120m`, step `5`), Short Break `5m` (`1–30m`, step `1`), Long Break `15m` (`5–60m`, step `1`), Sessions Before Long Break `4` (`2–8`).
+- **Persistence & Accuracy**: Remaining time computes from timestamps (`endAtMs - now`), persists active/paused sessions across page reloads, logs actual elapsed time on early completion to `time_logs`, and syncs preferences to `public.profiles` (`0005_pomodoro_settings.sql`).
+
 ## Next Steps (Phases 2–4)
 
 - **Phase 2 (Cloud Sync & Reminders)**: Connect `@supabase/supabase-js` Realtime listeners to sync `localStorage` offline mutations and trigger Web Push via VAPID + Resend email digests.

@@ -99,6 +99,17 @@ export const UpsertReviewInputSchema = z.object({
   q2WatchTaskId: z.string().max(120).nullable().optional(),
 });
 
+export const PomodoroSettingsSchema = z.object({
+  pomodoroFocusMin: z.number().int().min(5, 'Focus must be 5–120 minutes.').max(120, 'Focus must be 5–120 minutes.'),
+  pomodoroShortBreakMin: z.number().int().min(1, 'Short break must be 1–30 minutes.').max(30, 'Short break must be 1–30 minutes.'),
+  pomodoroLongBreakMin: z.number().int().min(5, 'Long break must be 5–60 minutes.').max(60, 'Long break must be 5–60 minutes.'),
+  pomodoroSessionsBeforeLong: z.number().int().min(2, 'Sessions before long break must be 2–8.').max(8, 'Sessions before long break must be 2–8.'),
+  pomodoroAutoStartBreaks: z.boolean(),
+  pomodoroAutoStartNext: z.boolean(),
+  pomodoroSoundEnabled: z.boolean(),
+  pomodoroSoundVolume: z.number().int().min(0).max(100),
+});
+
 export const UpdateSettingsInputSchema = z.object({
   name: z.string().trim().min(1).max(100).optional(),
   timezone: z.string().min(1).max(80).optional(),
@@ -112,6 +123,14 @@ export const UpdateSettingsInputSchema = z.object({
   quietHoursStart: TimeHhMmSchema.optional(),
   quietHoursEnd: TimeHhMmSchema.optional(),
   top3TaskIds: z.array(z.string().max(120)).max(3).optional(),
+  pomodoroFocusMin: PomodoroSettingsSchema.shape.pomodoroFocusMin.optional(),
+  pomodoroShortBreakMin: PomodoroSettingsSchema.shape.pomodoroShortBreakMin.optional(),
+  pomodoroLongBreakMin: PomodoroSettingsSchema.shape.pomodoroLongBreakMin.optional(),
+  pomodoroSessionsBeforeLong: PomodoroSettingsSchema.shape.pomodoroSessionsBeforeLong.optional(),
+  pomodoroAutoStartBreaks: PomodoroSettingsSchema.shape.pomodoroAutoStartBreaks.optional(),
+  pomodoroAutoStartNext: PomodoroSettingsSchema.shape.pomodoroAutoStartNext.optional(),
+  pomodoroSoundEnabled: PomodoroSettingsSchema.shape.pomodoroSoundEnabled.optional(),
+  pomodoroSoundVolume: PomodoroSettingsSchema.shape.pomodoroSoundVolume.optional(),
   pushSubscription: z
     .object({
       endpoint: z.string().url(),

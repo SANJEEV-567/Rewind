@@ -8,7 +8,6 @@ import {
   Lock,
   Mail,
   RefreshCw,
-  ShieldCheck,
   User,
 } from 'lucide-react';
 import {
@@ -26,6 +25,7 @@ import {
   normalizeAuthError,
 } from '../lib/sharedSchemas';
 import { getSupabaseBrowserClient, getTurnstileSiteKey } from '../lib/supabaseClient';
+import { Logo } from '../components/Logo';
 import { RoutePath, RoutePathSchema } from '../types/rewind';
 
 interface AuthShellProps {
@@ -42,10 +42,7 @@ function AuthShell({ title, subtitle, onNavigate, children }: AuthShellProps) {
         {/* Desktop value statement */}
         <aside className="hidden lg:flex lg:col-span-5 flex-col justify-between bg-[var(--bg-surface)] rounded-[16px] border border-[var(--border-hairline)] p-7 space-y-6">
           <div className="space-y-4">
-            <span className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[var(--brand-primary)]">
-              <ShieldCheck size={16} />
-              REWIND
-            </span>
+            <Logo variant="lockup" size="md" onNavigate={onNavigate} />
             <h2 className="text-2xl font-extrabold tracking-tight text-[var(--ink-primary)] leading-snug">
               Stop firefighting. Start planning.
             </h2>
@@ -82,7 +79,9 @@ function AuthShell({ title, subtitle, onNavigate, children }: AuthShellProps) {
               <ArrowLeft size={15} />
               Back to Home
             </button>
-            <span className="text-sm font-extrabold tracking-tight lg:hidden">REWIND</span>
+            <div className="lg:hidden">
+              <Logo variant="lockup" size="sm" onNavigate={onNavigate} />
+            </div>
           </div>
 
           <div>

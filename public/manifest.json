@@ -1,8 +1,8 @@
 {
   "id": "/",
-  "name": "REWIND — Daily Planner & Matrix",
-  "short_name": "REWIND",
-  "description": "Stop firefighting. Start planning. Eisenhower matrix task manager, forgiving habit streaks, and 30-second night reviews.",
+  "name": "Rewind",
+  "short_name": "Rewind",
+  "description": "Stop firefighting. Start planning. Eisenhower matrix tasks, adjustable Pomodoro focus, forgiving habit streaks, and 30-second night reviews.",
   "start_url": "/today",
   "scope": "/",
   "display": "standalone",

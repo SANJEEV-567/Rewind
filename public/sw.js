@@ -1,5 +1,5 @@
-const CACHE_NAME = 'rewind-pwa-v1';
-const SHELL_ASSETS = ['/', '/today', '/matrix', '/review', '/week', '/habits', '/settings', '/manifest.json', '/icon.svg'];
+const CACHE_NAME = 'rewind-pwa-v2';
+const SHELL_ASSETS = ['/', '/today', '/matrix', '/review', '/week', '/habits', '/settings', '/manifest.json', '/icon.svg', '/favicon.ico', '/brand/logo-mark.svg'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(

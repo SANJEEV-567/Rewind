@@ -3,8 +3,10 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AppErrorBoundary } from './components/AppErrorBoundary';
 import { AppShell } from './components/AppShell';
 import { FeedbackModal } from './components/FeedbackModal';
+import { Logo } from './components/Logo';
 import { OnboardingModal } from './components/OnboardingModal';
 import { QuickAddModal } from './components/QuickAddModal';
+import { usePomodoroController } from './hooks/usePomodoroController';
 import {
   clearSampleWorkspaceApi,
   createGoalApi,
@@ -463,6 +465,24 @@ function RewindApp() {
     );
   };
 
+  const activeTimerTaskFromQuery: Task | null =
+    workspaceQuery.data?.tasks.find((t) => t.id === activeTimerTaskId) ?? null;
+
+  const timerController = usePomodoroController({
+    profile: workspaceQuery.data?.profile ?? null,
+    tasks: workspaceQuery.data?.tasks ?? [],
+    timeLogs: workspaceQuery.data?.timeLogs ?? [],
+    activeTimerTask: activeTimerTaskFromQuery,
+    onSelectTask: (task) => setActiveTimerTaskId(task?.id ?? null),
+    onUpdateSettings: (updates) => {
+      void runOptimistic(
+        (prev) => ({ ...prev, profile: { ...prev.profile, ...updates } }),
+        () => updateSettingsApi(updates)
+      );
+    },
+    onLogFocusSession: handleLogFocusSession,
+  });
+
   const handleToggleTop3 = (taskId: string) => {
     const currentIds = workspaceQuery.data?.profile.top3TaskIds ?? [];
     const nextIds = currentIds.includes(taskId)
@@ -708,6 +728,7 @@ function RewindApp() {
   if (route === '/') {
     return (
       <LandingPage
+        isAuthenticated={isAuthenticated}
         onNavigate={(target) => {
           if (PROTECTED_ROUTES.includes(target) && !isAuthenticated) {
             setRedirectAfterLogin(target);
@@ -758,8 +779,9 @@ function RewindApp() {
 
   if (!authReady || (PROTECTED_ROUTES.includes(route) && !isAuthenticated)) {
     return (
-      <div className="min-h-screen bg-[var(--bg-canvas)] flex items-center justify-center p-6">
-        <div className="h-6 w-36 rounded-lg bg-[var(--bg-subtle)] animate-pulse" />
+      <div className="min-h-screen bg-[var(--bg-canvas)] flex flex-col items-center justify-center gap-4 p-6">
+        <Logo variant="lockup" size="lg" decorative />
+        <div className="h-2 w-28 rounded-full bg-[var(--border-hairline)] animate-pulse" />
       </div>
     );
   }
@@ -873,13 +895,13 @@ function RewindApp() {
               state={storeState}
               searchQuery={searchQuery}
               activeTimerTask={activeTimerTask}
+              timerController={timerController}
               onToggleTaskDone={handleToggleTaskDone}
               onMoveQuadrant={handleMoveQuadrant}
               onDeleteTask={handleDeleteTask}
               onToggleTop3={handleToggleTop3}
               onStartFocus={(task) => setActiveTimerTaskId(task.id)}
               onClearFocus={() => setActiveTimerTaskId(null)}
-              onLogFocusSession={handleLogFocusSession}
               onIncrementHabit={handleIncrementHabit}
               onResetHabitToday={handleResetHabitToday}
               onOpenQuickAdd={(q = 'Q2') => {
@@ -928,9 +950,7 @@ function RewindApp() {
             {route === '/focus' && (
               <FocusPage
                 state={storeState}
-                activeTimerTask={activeTimerTask}
-                onSelectTask={(task) => setActiveTimerTaskId(task?.id ?? null)}
-                onLogFocusSession={handleLogFocusSession}
+                timerController={timerController}
               />
             )}
 
