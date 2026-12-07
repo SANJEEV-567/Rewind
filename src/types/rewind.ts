@@ -126,6 +126,21 @@ export const ReviewSchema = z.object({
 });
 export type Review = z.infer<typeof ReviewSchema>;
 
+export const TimerSessionSnapshotSchema = z.object({
+  taskId: z.string().nullable(),
+  phase: z.enum(['focus', 'shortBreak', 'longBreak']),
+  status: z.enum(['idle', 'running', 'paused']),
+  sessionStartedAtIso: z.string().nullable(),
+  segmentStartedAtMs: z.number().nullable(),
+  accumulatedActiveMs: z.number().min(0),
+  endAtMs: z.number().nullable(),
+  remainingOnPauseMs: z.number().min(0),
+  plannedDurationSec: z.number().min(60),
+  completedFocusCount: z.number().int().min(0),
+  distractedCount: z.number().int().min(0),
+});
+export type TimerSessionSnapshot = z.infer<typeof TimerSessionSnapshotSchema>;
+
 export const UserProfileSchema = z.object({
   id: z.string(),
   name: z.string().min(1).max(100),
@@ -150,6 +165,7 @@ export const UserProfileSchema = z.object({
   pomodoroAutoStartNext: z.boolean().default(false),
   pomodoroSoundEnabled: z.boolean().default(true),
   pomodoroSoundVolume: z.number().int().min(0).max(100).default(70),
+  activeTimerSession: TimerSessionSnapshotSchema.nullable().optional(),
 });
 export type UserProfile = z.infer<typeof UserProfileSchema>;
 

@@ -15,6 +15,7 @@ export interface AuthSessionUser {
   name: string;
   provider: 'supabase' | 'session';
   sessionVersion?: number;
+  rawToken?: string;
 }
 
 function isValidHttpUrl(value?: string): value is string {
@@ -42,6 +43,24 @@ function getSupabaseAnonKey(): string | undefined {
   )?.trim();
   if (!key || key.startsWith('MY_') || key.includes('your-')) return undefined;
   return key;
+}
+
+export function createUserSupabaseClient(bearerToken?: string): SupabaseClient | null {
+  const url = getSupabaseUrl();
+  const anonKey = getSupabaseAnonKey();
+  if (!url || !anonKey || !bearerToken) return null;
+  try {
+    return createClient(url, anonKey, {
+      auth: { autoRefreshToken: false, persistSession: false },
+      global: {
+        headers: {
+          Authorization: `Bearer ${bearerToken}`,
+        },
+      },
+    });
+  } catch {
+    return null;
+  }
 }
 
 export function getSupabaseServiceClient(): SupabaseClient | null {
@@ -199,6 +218,7 @@ export async function authenticateRequest(
           data.user.email?.split('@')[0] ||
           'Student Planner',
         provider: 'supabase',
+        rawToken: token,
       };
     }
   }

@@ -12,7 +12,7 @@ interface QuadrantExplainerProps {
 }
 
 const EXAMPLES: Record<Quadrant, string> = {
-  Q1: 'Submit DBMS assignment due tonight or fix a broken demo before class.',
+  Q1: 'Submit DBMS assignment due tonight or fix a broken build before class.',
   Q2: 'Draft internship resume, study ahead, workout, or outline seminar slides.',
   Q3: 'Reply to routine club logistics pings or schedule a group meet time.',
   Q4: 'Reorganize desktop screenshots or endlessly tweak font themes.',

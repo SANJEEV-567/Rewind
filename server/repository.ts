@@ -1,5 +1,4 @@
 import crypto from 'crypto';
-import { createInitialRewindState } from '../src/data/rewindSeed.js';
 import {
   applyAutoUrgency,
   applyMidnightCarryOver,
@@ -22,6 +21,7 @@ import {
   Task,
   TaskCategory,
   TimeLog,
+  TimerSessionSnapshot,
   UserProfile,
 } from '../src/types/rewind.js';
 
@@ -63,50 +63,12 @@ export class RewindRepository {
 
   private ensureUser(
     userId: string,
-    seedDemo = false,
     email?: string,
     name?: string,
     onboardingCompleted = false
   ): UserWorkspaceRecord {
     const existing = this.users.get(userId);
     if (existing) return existing;
-
-    if (seedDemo) {
-      const seed = createInitialRewindState(new Date());
-      const record: UserWorkspaceRecord = {
-        profile: {
-          ...seed.profile,
-          id: userId,
-          email: email || seed.profile.email,
-          name: name || seed.profile.name,
-          analyticsConsent: false,
-          onboardingCompleted,
-          primaryGoal: 'study',
-          reviewReminderTime: '21:30',
-          pomodoroFocusMin: 25,
-          pomodoroShortBreakMin: 5,
-          pomodoroLongBreakMin: 15,
-          pomodoroSessionsBeforeLong: 4,
-          pomodoroAutoStartBreaks: false,
-          pomodoroAutoStartNext: false,
-          pomodoroSoundEnabled: true,
-          pomodoroSoundVolume: 70,
-        },
-        sessionVersion: 1,
-        tasks: seed.tasks.map((t) => ({ ...t, userId })),
-        habits: seed.habits.map((h) => ({ ...h, userId })),
-        habitLogs: seed.habitLogs.map((l) => ({ ...l, userId })),
-        sleepLogs: seed.sleepLogs.map((s) => ({ ...s, userId })),
-        goals: seed.goals.map((g) => ({ ...g, userId })),
-        timeLogs: seed.timeLogs.map((tl) => ({ ...tl, userId })),
-        reviews: seed.reviews.map((r) => ({ ...r, userId })),
-        lastCarryOverDate: seed.lastCarryOverDate,
-        pushSubscriptions: [],
-        weeklyInsights: {},
-      };
-      this.users.set(userId, record);
-      return record;
-    }
 
     const emptyRecord: UserWorkspaceRecord = {
       profile: {
@@ -133,6 +95,7 @@ export class RewindRepository {
         pomodoroAutoStartNext: false,
         pomodoroSoundEnabled: true,
         pomodoroSoundVolume: 70,
+        activeTimerSession: null,
       },
       sessionVersion: 1,
       tasks: [],
@@ -167,7 +130,7 @@ export class RewindRepository {
         .replace(/[._-]/g, ' ')
         .replace(/^\w/, (c) => c.toUpperCase());
 
-    const record = this.ensureUser(userId, true, normalizedEmail, inferredName, false);
+    const record = this.ensureUser(userId, normalizedEmail, inferredName, false);
     record.passwordHash = passwordHash;
     this.userIdByEmail.set(normalizedEmail, userId);
     return record;
@@ -218,33 +181,9 @@ export class RewindRepository {
     return true;
   }
 
-  seedWorkspaceForUser(
-    userId: string,
-    email?: string,
-    name?: string,
-    onboardingCompleted = false
-  ): UserWorkspaceRecord {
-    return this.ensureUser(userId, true, email, name, onboardingCompleted);
-  }
-
-  clearSampleData(userId: string) {
-    const record = this.ensureUser(userId);
-    record.tasks = [];
-    record.habits = [];
-    record.habitLogs = [];
-    record.sleepLogs = [];
-    record.goals = [];
-    record.timeLogs = [];
-    record.reviews = [];
-    record.profile.top3TaskIds = [];
-    record.weeklyInsights = {};
-    return this.getWorkspace(userId);
-  }
-
-  getWorkspace(userId: string, opts?: { seedIfMissing?: boolean; email?: string; name?: string }) {
+  getWorkspace(userId: string, opts?: { email?: string; name?: string }) {
     const record = this.ensureUser(
       userId,
-      opts?.seedIfMissing ?? false,
       opts?.email,
       opts?.name
     );
@@ -325,9 +264,13 @@ export class RewindRepository {
     }
   ): Task {
     const record = this.ensureUser(userId);
+    if (input.id) {
+      const existingSameId = record.tasks.find((t) => t.id === input.id && t.userId === userId);
+      if (existingSameId) return existingSameId;
+    }
     const nowIso = new Date().toISOString();
     const raw: Task = {
-      id: input.id || `task-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      id: input.id || crypto.randomUUID(),
       userId,
       title: input.title,
       notes: input.notes ?? '',
@@ -442,10 +385,14 @@ export class RewindRepository {
     return { usersProcessed: this.users.size, tasksCarried };
   }
 
-  createHabit(userId: string, name: string, targetPerDay: number): Habit {
+  createHabit(userId: string, name: string, targetPerDay: number, id?: string): Habit {
     const record = this.ensureUser(userId);
+    if (id) {
+      const existing = record.habits.find((h) => h.id === id && h.userId === userId);
+      if (existing) return existing;
+    }
     const habit: Habit = {
-      id: `hab-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      id: id || crypto.randomUUID(),
       userId,
       name,
       targetPerDay,
@@ -510,11 +457,16 @@ export class RewindRepository {
     userId: string,
     title: string,
     category: GoalCategory,
-    weeklyTargetHours: number
+    weeklyTargetHours: number,
+    id?: string
   ): Goal {
     const record = this.ensureUser(userId);
+    if (id) {
+      const existing = record.goals.find((g) => g.id === id && g.userId === userId);
+      if (existing) return existing;
+    }
     const goal: Goal = {
-      id: `goal-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      id: id || crypto.randomUUID(),
       userId,
       title,
       category,
@@ -541,14 +493,19 @@ export class RewindRepository {
     taskId: string,
     startedAt: string,
     endedAt: string,
-    distractedCount = 0
+    distractedCount = 0,
+    id?: string
   ): TimeLog | null {
     const record = this.ensureUser(userId);
     const ownsTask = record.tasks.some((t) => t.id === taskId && t.userId === userId);
     if (!ownsTask) return null;
+    if (id) {
+      const existing = record.timeLogs.find((l) => l.id === id && l.userId === userId);
+      if (existing) return existing;
+    }
 
     const entry: TimeLog = {
-      id: `tl-${Date.now()}`,
+      id: id || crypto.randomUUID(),
       taskId,
       userId,
       startedAt,
@@ -619,6 +576,7 @@ export class RewindRepository {
       pomodoroAutoStartNext?: boolean;
       pomodoroSoundEnabled?: boolean;
       pomodoroSoundVolume?: number;
+      activeTimerSession?: TimerSessionSnapshot | null;
       pushSubscription?: { endpoint: string; keys: Record<string, string> };
     }
   ): UserProfile {
@@ -671,6 +629,9 @@ export class RewindRepository {
     if (updates.pomodoroSoundVolume !== undefined) {
       record.profile.pomodoroSoundVolume = updates.pomodoroSoundVolume;
     }
+    if (updates.activeTimerSession !== undefined) {
+      record.profile.activeTimerSession = updates.activeTimerSession;
+    }
     if (updates.pushSubscription) {
       record.pushSubscriptions = [
         ...record.pushSubscriptions.filter((s) => s.endpoint !== updates.pushSubscription!.endpoint),
@@ -678,6 +639,54 @@ export class RewindRepository {
       ];
     }
     return record.profile;
+  }
+
+  importLocalWorkspace(
+    userId: string,
+    payload: {
+      tasks?: {
+        id?: string;
+        title: string;
+        notes?: string;
+        urgent: boolean;
+        important: boolean;
+        dueAt?: string | null;
+        estimateMin?: number;
+        plannedStart?: string | null;
+        goalId?: string | null;
+        category?: TaskCategory;
+      }[];
+      habits?: { id?: string; name: string; targetPerDay?: number }[];
+      pomodoroSettings?: Partial<UserProfile>;
+      activeTimerSession?: TimerSessionSnapshot | null;
+    }
+  ) {
+    const record = this.ensureUser(userId);
+    for (const item of payload.tasks ?? []) {
+      const duplicateByTitle = record.tasks.some(
+        (t) =>
+          t.status !== 'deleted' &&
+          t.title.trim().toLowerCase() === item.title.trim().toLowerCase()
+      );
+      if (!duplicateByTitle) {
+        this.createTask(userId, item);
+      }
+    }
+    for (const habit of payload.habits ?? []) {
+      const duplicateHabit = record.habits.some(
+        (h) => h.name.trim().toLowerCase() === habit.name.trim().toLowerCase()
+      );
+      if (!duplicateHabit) {
+        this.createHabit(userId, habit.name, habit.targetPerDay ?? 1, habit.id);
+      }
+    }
+    if (payload.pomodoroSettings) {
+      this.updateSettings(userId, payload.pomodoroSettings);
+    }
+    if (payload.activeTimerSession !== undefined) {
+      this.updateSettings(userId, { activeTimerSession: payload.activeTimerSession });
+    }
+    return this.getWorkspace(userId);
   }
 
   recordAiCall(dateKey: string): void {

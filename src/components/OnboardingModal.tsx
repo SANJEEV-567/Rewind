@@ -13,28 +13,11 @@ interface DraftTask {
   estimateMin: number;
 }
 
-const GOAL_TEMPLATES: Record<GoalOption, DraftTask[]> = {
-  study: [
-    { title: 'Review lecture notes for next quiz', urgent: false, important: true, estimateMin: 35 },
-    { title: 'Submit upcoming lab assignment', urgent: true, important: true, estimateMin: 45 },
-    { title: 'Plan 30m Q2 deep-study block for Friday', urgent: false, important: true, estimateMin: 30 },
-  ],
-  fitness: [
-    { title: '45m strength or cardio session', urgent: false, important: true, estimateMin: 45 },
-    { title: 'Prep high-protein lunch for tomorrow', urgent: false, important: true, estimateMin: 25 },
-    { title: 'Fill water bottle and pack gym bag', urgent: true, important: true, estimateMin: 15 },
-  ],
-  work: [
-    { title: 'Draft internship resume bullet points', urgent: false, important: true, estimateMin: 45 },
-    { title: 'Finish sprint deliverable before deadline', urgent: true, important: true, estimateMin: 60 },
-    { title: 'Batch inbox & Slack replies once at 5 PM', urgent: true, important: false, estimateMin: 20 },
-  ],
-  mix: [
-    { title: 'Submit upcoming lab assignment', urgent: true, important: true, estimateMin: 45 },
-    { title: 'Draft internship resume or project milestone', urgent: false, important: true, estimateMin: 45 },
-    { title: '30m workout or brisk evening walk', urgent: false, important: true, estimateMin: 30 },
-  ],
-};
+const EMPTY_STARTER_TASKS: DraftTask[] = [
+  { title: '', urgent: true, important: true, estimateMin: 45 },
+  { title: '', urgent: false, important: true, estimateMin: 30 },
+  { title: '', urgent: false, important: true, estimateMin: 25 },
+];
 
 interface OnboardingModalProps {
   isOpen: boolean;
@@ -45,7 +28,6 @@ interface OnboardingModalProps {
     tasks: DraftTask[];
     reviewReminderTime: string;
     analyticsConsent: boolean;
-    clearSampleFirst: boolean;
   }) => Promise<void> | void;
   onSkip: () => void;
 }
@@ -59,10 +41,9 @@ export function OnboardingModal({
 }: OnboardingModalProps) {
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [goal, setGoal] = useState<GoalOption>(initialGoal);
-  const [tasks, setTasks] = useState<DraftTask[]>(GOAL_TEMPLATES[initialGoal]);
+  const [tasks, setTasks] = useState<DraftTask[]>(EMPTY_STARTER_TASKS);
   const [reminderTime, setReminderTime] = useState(initialReminderTime);
   const [analyticsConsent, setAnalyticsConsent] = useState(false);
-  const [clearSampleFirst, setClearSampleFirst] = useState(false);
   const [saving, setSaving] = useState(false);
 
   useBodyScrollLock(isOpen);
@@ -71,7 +52,6 @@ export function OnboardingModal({
 
   const handleSelectGoal = (nextGoal: GoalOption) => {
     setGoal(nextGoal);
-    setTasks(GOAL_TEMPLATES[nextGoal]);
   };
 
   const handleFinish = async () => {
@@ -83,7 +63,6 @@ export function OnboardingModal({
         tasks: validTasks,
         reviewReminderTime: reminderTime,
         analyticsConsent,
-        clearSampleFirst,
       });
     } finally {
       setSaving(false);
@@ -176,7 +155,7 @@ export function OnboardingModal({
         {step === 2 && (
           <div className="space-y-3">
             <p className="text-sm text-[var(--ink-secondary)]">
-              Customize these starter tasks or replace them with your real priorities today.
+              Add up to 3 of your own priorities for today (optional — leave blank to start empty).
             </p>
             <div className="space-y-2.5">
               {tasks.map((task, idx) => {
@@ -190,6 +169,7 @@ export function OnboardingModal({
                       <input
                         type="text"
                         aria-label={`Starter task ${idx + 1}`}
+                        placeholder={`Priority #${idx + 1} (optional)`}
                         value={task.title}
                         onChange={(e) =>
                           setTasks((prev) =>
@@ -265,19 +245,6 @@ export function OnboardingModal({
                 30 seconds before bed to log your win, carry over unfinished tasks gently, and plan tomorrow.
               </p>
             </div>
-
-            <label className="flex items-start gap-3 p-3.5 rounded-xl border border-[var(--border-hairline)] cursor-pointer">
-              <input
-                type="checkbox"
-                checked={clearSampleFirst}
-                onChange={(e) => setClearSampleFirst(e.target.checked)}
-                className="mt-0.5 w-4 h-4 accent-[var(--brand-primary)]"
-              />
-              <span className="text-xs text-[var(--ink-secondary)]">
-                <strong className="text-[var(--ink-primary)] block">Start clean (clear sample tasks)</strong>
-                Removes pre-loaded demo tasks so only your 3 starter tasks appear on Today.
-              </span>
-            </label>
 
             <label className="flex items-start gap-3 p-3.5 rounded-xl border border-[var(--border-hairline)] cursor-pointer">
               <input

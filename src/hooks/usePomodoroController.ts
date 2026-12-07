@@ -53,9 +53,11 @@ export function usePomodoroController({
   onUpdateSettings,
   onLogFocusSession,
 }: UsePomodoroControllerArgs) {
-  // Merge cached local settings + synced profile settings for instant load
+  const userId = profile?.id ?? null;
+
+  // Merge user-scoped cached local settings + synced profile settings for instant load
   const [settings, setSettings] = useState<PomodoroSettings>(() => {
-    const cached = loadCachedPomodoroSettings();
+    const cached = loadCachedPomodoroSettings(userId);
     return {
       pomodoroFocusMin: clampPhaseMinutes('focus', cached?.pomodoroFocusMin ?? DEFAULT_POMODORO_SETTINGS.pomodoroFocusMin),
       pomodoroShortBreakMin: clampPhaseMinutes('shortBreak', cached?.pomodoroShortBreakMin ?? DEFAULT_POMODORO_SETTINGS.pomodoroShortBreakMin),
@@ -68,9 +70,29 @@ export function usePomodoroController({
     };
   });
 
-  // Sync from server profile when loaded/updated
+  const [session, setSession] = useState<PersistedTimerSession>(() => {
+    const persisted = loadPersistedTimerSession(userId);
+    if (persisted) return persisted;
+    return createIdleSession('focus', DEFAULT_POMODORO_SETTINGS, activeTimerTask?.id ?? null, 0);
+  });
+
+  const prevUserIdRef = useRef<string | null>(userId);
+  const lastCloudSessionJsonRef = useRef<string>('null');
+
+  // Sync from server profile when loaded/updated AND reset cleanly on user switch / logout
   useEffect(() => {
-    if (!profile) return;
+    if (!profile) {
+      if (prevUserIdRef.current !== null) {
+        prevUserIdRef.current = null;
+        lastCloudSessionJsonRef.current = 'null';
+        setSettings(DEFAULT_POMODORO_SETTINGS);
+        setSession(createIdleSession('focus', DEFAULT_POMODORO_SETTINGS, null, 0));
+        setStatusMessage('');
+        document.title = DEFAULT_DOCUMENT_TITLE;
+      }
+      return;
+    }
+
     const synced: PomodoroSettings = {
       pomodoroFocusMin: clampPhaseMinutes('focus', profile.pomodoroFocusMin ?? 25),
       pomodoroShortBreakMin: clampPhaseMinutes('shortBreak', profile.pomodoroShortBreakMin ?? 5),
@@ -82,7 +104,22 @@ export function usePomodoroController({
       pomodoroSoundVolume: profile.pomodoroSoundVolume ?? 70,
     };
     setSettings(synced);
-    saveCachedPomodoroSettings(synced);
+    saveCachedPomodoroSettings(synced, profile.id);
+
+    const userChanged = prevUserIdRef.current !== profile.id;
+    prevUserIdRef.current = profile.id;
+
+    const cloudSession = profile.activeTimerSession ?? null;
+    const cloudJson = JSON.stringify(cloudSession);
+    if (userChanged || cloudJson !== lastCloudSessionJsonRef.current) {
+      lastCloudSessionJsonRef.current = cloudJson;
+      if (cloudSession && cloudSession.status !== 'idle') {
+        setSession(cloudSession as PersistedTimerSession);
+      } else if (userChanged) {
+        const localForUser = loadPersistedTimerSession(profile.id);
+        setSession(localForUser ?? createIdleSession('focus', synced, null, 0));
+      }
+    }
   }, [
     profile?.id,
     profile?.pomodoroFocusMin,
@@ -93,13 +130,8 @@ export function usePomodoroController({
     profile?.pomodoroAutoStartNext,
     profile?.pomodoroSoundEnabled,
     profile?.pomodoroSoundVolume,
+    profile?.activeTimerSession,
   ]);
-
-  const [session, setSession] = useState<PersistedTimerSession>(() => {
-    const persisted = loadPersistedTimerSession();
-    if (persisted) return persisted;
-    return createIdleSession('focus', settings, activeTimerTask?.id ?? null, 0);
-  });
 
   const [nowMs, setNowMs] = useState(() => Date.now());
   const [statusMessage, setStatusMessage] = useState('');
@@ -108,16 +140,26 @@ export function usePomodoroController({
   const onLogRef = useRef(onLogFocusSession);
   onLogRef.current = onLogFocusSession;
 
+  const onUpdateSettingsRef = useRef(onUpdateSettings);
+  onUpdateSettingsRef.current = onUpdateSettings;
+
   const settingsRef = useRef(settings);
   settingsRef.current = settings;
 
   const tasksRef = useRef(tasks);
   tasksRef.current = tasks;
 
-  // Keep session persisted in localStorage across refresh/crash
+  // Keep user-scoped session persisted locally AND synced to cloud Postgres on active transitions
   useEffect(() => {
-    savePersistedTimerSession(session);
-  }, [session]);
+    if (!userId) return;
+    savePersistedTimerSession(session, userId);
+    const snapshot = session.status === 'idle' ? null : session;
+    const nextJson = JSON.stringify(snapshot);
+    if (nextJson !== lastCloudSessionJsonRef.current) {
+      lastCloudSessionJsonRef.current = nextJson;
+      onUpdateSettingsRef.current({ activeTimerSession: snapshot });
+    }
+  }, [session, userId]);
 
   // Sync idle duration when settings change cleanly (WITHOUT disturbing running/paused sessions)
   useEffect(() => {
@@ -293,7 +335,7 @@ export function usePomodoroController({
               ? Math.max(0, Math.min(100, Math.round(patch.pomodoroSoundVolume)))
               : prev.pomodoroSoundVolume,
         };
-        saveCachedPomodoroSettings(next);
+        saveCachedPomodoroSettings(next, profile?.id);
         if (profile) {
           onUpdateSettings(next);
         }

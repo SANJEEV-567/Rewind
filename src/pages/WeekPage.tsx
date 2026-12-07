@@ -35,6 +35,8 @@ export function WeekPage({ state, onCacheWeeklyInsight }: WeekPageProps) {
 
   const completedTasks = state.tasks.filter((t) => t.status === 'done');
   const q2DoneCount = completedTasks.filter((t) => t.quadrant === 'Q2').length;
+  const hasRealActivity =
+    state.tasks.length > 0 || state.reviews.length > 0 || state.timeLogs.length > 0;
 
   const quadrantBars: { code: Quadrant; label: string; pct: number; color: string }[] = [
     { code: 'Q1', label: 'Q1 · Do now', pct: report.quadrantPct.Q1, color: 'var(--q1-accent)' },
@@ -82,39 +84,48 @@ export function WeekPage({ state, onCacheWeeklyInsight }: WeekPageProps) {
           </div>
         </div>
 
-        <div className="rounded-xl bg-[var(--success-bg)] border border-emerald-300/60 dark:border-emerald-800/60 p-4 flex flex-wrap items-center gap-3">
-          <Award size={18} className="text-[var(--success-ink)] shrink-0" />
-          <p className="text-xs sm:text-sm font-medium text-[var(--success-ink)]">
-            Wins this week: {completedTasks.length} completed task{completedTasks.length === 1 ? '' : 's'} (
-            {q2DoneCount} in Q2) and {report.totalMinutesLogged} focused minutes logged. Best day:{' '}
-            {report.bestDay.label} ({report.bestDay.score}/100).
-          </p>
-        </div>
+        {!hasRealActivity ? (
+          <div className="rounded-xl bg-[var(--bg-subtle)] border border-dashed border-[var(--border-hairline)] p-4 text-xs sm:text-sm text-[var(--ink-secondary)]">
+            Not enough data yet — add tasks, log focus time, or save a Night Review to calculate
+            your real weekly completion rate and best day.
+          </div>
+        ) : (
+          <>
+            <div className="rounded-xl bg-[var(--success-bg)] border border-emerald-300/60 dark:border-emerald-800/60 p-4 flex flex-wrap items-center gap-3">
+              <Award size={18} className="text-[var(--success-ink)] shrink-0" />
+              <p className="text-xs sm:text-sm font-medium text-[var(--success-ink)]">
+                Wins this week: {completedTasks.length} completed task{completedTasks.length === 1 ? '' : 's'} (
+                {q2DoneCount} in Q2) and {report.totalMinutesLogged} focused minutes logged. Best day:{' '}
+                {report.bestDay.label} ({report.bestDay.score}/100).
+              </p>
+            </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <div className="rounded-2xl bg-[var(--success-bg)] p-4 text-center">
-            <p className="text-2xl font-bold text-[var(--success-ink)] tabular-nums">
-              {report.completionRate}%
-            </p>
-            <p className="text-xs font-medium text-[var(--ink-secondary)] mt-1">
-              Task Completion Rate
-            </p>
-          </div>
-          <div className="rounded-2xl bg-[var(--q2-bg)] p-4 text-center">
-            <p className="text-2xl font-bold text-[var(--q2-ink)] tabular-nums">
-              {report.bestDay.label} ({report.bestDay.score})
-            </p>
-            <p className="text-xs font-medium text-[var(--ink-secondary)] mt-1">Best Day Score</p>
-          </div>
-          <div className="rounded-2xl bg-[var(--q3-bg)] p-4 text-center">
-            <p className="text-2xl font-bold text-[var(--q3-ink)] tabular-nums">
-              {report.worstDay.label} ({report.worstDay.score})
-            </p>
-            <p className="text-xs font-medium text-[var(--ink-secondary)] mt-1">
-              Hardest Day (Room to Protect Q2)
-            </p>
-          </div>
-        </div>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="rounded-2xl bg-[var(--success-bg)] p-4 text-center">
+                <p className="text-2xl font-bold text-[var(--success-ink)] tabular-nums">
+                  {report.completionRate}%
+                </p>
+                <p className="text-xs font-medium text-[var(--ink-secondary)] mt-1">
+                  Task Completion Rate
+                </p>
+              </div>
+              <div className="rounded-2xl bg-[var(--q2-bg)] p-4 text-center">
+                <p className="text-2xl font-bold text-[var(--q2-ink)] tabular-nums">
+                  {report.bestDay.label} ({report.bestDay.score})
+                </p>
+                <p className="text-xs font-medium text-[var(--ink-secondary)] mt-1">Best Day Score</p>
+              </div>
+              <div className="rounded-2xl bg-[var(--q3-bg)] p-4 text-center">
+                <p className="text-2xl font-bold text-[var(--q3-ink)] tabular-nums">
+                  {report.worstDay.label} ({report.worstDay.score})
+                </p>
+                <p className="text-xs font-medium text-[var(--ink-secondary)] mt-1">
+                  Hardest Day (Room to Protect Q2)
+                </p>
+              </div>
+            </div>
+          </>
+        )}
       </section>
 
       {/* AI Weekly Insight Card */}

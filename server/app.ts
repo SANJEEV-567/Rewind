@@ -1,10 +1,12 @@
 import express, { NextFunction, Request, Response } from 'express';
 import { GoogleGenAI, Type } from '@google/genai';
+import { SupabaseClient } from '@supabase/supabase-js';
 import {
   authenticateRequest,
   AuthSessionUser,
   buildSessionCookie,
   clearSessionCookie,
+  createUserSupabaseClient,
   getSupabaseServiceClient,
   hashPassword,
   signSessionToken,
@@ -13,6 +15,28 @@ import {
   verifyTurnstileToken,
 } from './auth.js';
 import { rewindRepo } from './repository.js';
+import {
+  bulkCarryOverSupabaseUser,
+  createSupabaseGoal,
+  createSupabaseHabit,
+  createSupabaseTask,
+  deleteSupabaseGoal,
+  deleteSupabaseHabit,
+  deleteSupabaseTask,
+  exportSupabaseUserData,
+  getSupabaseWorkspace,
+  importLocalToSupabaseWorkspace,
+  listSupabaseTasks,
+  logSupabaseHabit,
+  logSupabaseTimeSession,
+  moveSupabaseTaskQuadrant,
+  saveSupabaseWeeklyInsight,
+  submitSupabaseFeedback,
+  updateSupabaseSettings,
+  updateSupabaseTask,
+  upsertSupabaseReview,
+  upsertSupabaseSleepLog,
+} from './supabaseStore.js';
 import { tasksToCsv } from '../src/lib/rewindLogic.js';
 import {
   AuthForgotPasswordSchema,
@@ -26,6 +50,7 @@ import {
   CreateTaskInputSchema,
   ExportQuerySchema,
   FeedbackInputSchema,
+  ImportLocalWorkspaceSchema,
   LogHabitInputSchema,
   MoveQuadrantInputSchema,
   ParsedAiTasksResponseSchema,
@@ -96,6 +121,27 @@ async function delayAuthResponse(ms = 120): Promise<void> {
 
 interface AuthedRequest extends Request {
   authUser?: AuthSessionUser;
+}
+
+function getSupabaseForUser(user: AuthSessionUser): SupabaseClient | null {
+  if (user.provider !== 'supabase') return null;
+  return createUserSupabaseClient(user.rawToken) ?? getSupabaseServiceClient();
+}
+
+function rejectClientSuppliedUserId(req: Request, res: Response, next: NextFunction) {
+  if (
+    ['POST', 'PATCH', 'PUT', 'DELETE'].includes(req.method) &&
+    req.body &&
+    typeof req.body === 'object' &&
+    !Array.isArray(req.body)
+  ) {
+    const record = req.body as Record<string, unknown>;
+    if ('userId' in record || 'user_id' in record) {
+      res.status(403).json({ error: 'Client-supplied user_id is forbidden.' });
+      return;
+    }
+  }
+  next();
 }
 
 function getTodayUtc(): string {
@@ -199,8 +245,15 @@ function enforceSameOriginForMutations(req: Request, res: Response, next: NextFu
 
 export function createApiRouter() {
   const router = express.Router();
+  router.use((_req: Request, res: Response, next: NextFunction) => {
+    res.setHeader('Cache-Control', 'private, no-store, no-cache, must-revalidate');
+    res.setHeader('Pragma', 'no-cache');
+    res.setHeader('Vary', 'Authorization, Cookie');
+    next();
+  });
   router.use(express.json({ limit: '64kb' }));
   router.use(enforceSameOriginForMutations);
+  router.use(rejectClientSuppliedUserId);
 
   router.get('/health', (_req: Request, res: Response) => {
     res.json({ ok: true, service: 'rewind-api' });
@@ -406,35 +459,50 @@ export function createApiRouter() {
     res.json({ ok: true, target: 'server-repo', ...summary });
   });
 
-  // Protected Workspace Bootstrap
-  router.get('/workspace', requireAuth, (req: AuthedRequest, res: Response) => {
+  // Protected Workspace Bootstrap (zero demo seeding — brand new users start empty)
+  router.get('/workspace', requireAuth, async (req: AuthedRequest, res: Response) => {
     const user = req.authUser!;
-    const workspace = rewindRepo.getWorkspace(user.userId, {
-      seedIfMissing: user.userId === 'demo-student-01',
-      email: user.email,
-      name: user.name,
-    });
-    res.json(workspace);
+    const sb = getSupabaseForUser(user);
+    try {
+      if (sb) {
+        const workspace = await getSupabaseWorkspace(sb, user.userId, user.email, user.name);
+        res.json(workspace);
+        return;
+      }
+      const workspace = rewindRepo.getWorkspace(user.userId, {
+        email: user.email,
+        name: user.name,
+      });
+      res.json(workspace);
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to load workspace.' });
+    }
   });
 
-  router.post('/workspace/reset-sample', requireAuth, enforceWriteRateLimit, (req: AuthedRequest, res: Response) => {
+  // One-time confirmed migration of pre-account local data into the authenticated user's cloud account
+  router.post('/workspace/import-local', requireAuth, enforceWriteRateLimit, async (req: AuthedRequest, res: Response) => {
+    const parsed = ImportLocalWorkspaceSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: 'Invalid local import payload.' });
+      return;
+    }
     const user = req.authUser!;
-    rewindRepo.deleteAccount(user.userId);
-    const workspace = rewindRepo.getWorkspace(user.userId, {
-      seedIfMissing: true,
-      email: user.email,
-      name: user.name,
-    });
-    res.json(workspace);
-  });
-
-  router.post('/workspace/clear-sample', requireAuth, enforceWriteRateLimit, (req: AuthedRequest, res: Response) => {
-    const workspace = rewindRepo.clearSampleData(req.authUser!.userId);
-    res.json(workspace);
+    const sb = getSupabaseForUser(user);
+    try {
+      if (sb) {
+        const workspace = await importLocalToSupabaseWorkspace(sb, user.userId, parsed.data, user.email);
+        res.json(workspace);
+        return;
+      }
+      const workspace = rewindRepo.importLocalWorkspace(user.userId, parsed.data);
+      res.json(workspace);
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to import local workspace.' });
+    }
   });
 
   // Tasks API
-  router.get('/tasks', requireAuth, (req: AuthedRequest, res: Response) => {
+  router.get('/tasks', requireAuth, async (req: AuthedRequest, res: Response) => {
     const parsedQuery = TaskQuerySchema.safeParse({
       quadrant: typeof req.query.quadrant === 'string' ? req.query.quadrant : undefined,
       date: typeof req.query.date === 'string' ? req.query.date : undefined,
@@ -443,191 +511,282 @@ export function createApiRouter() {
       res.status(400).json({ error: parsedQuery.error.issues[0]?.message || 'Invalid task query filter.' });
       return;
     }
-    const tasks = rewindRepo.listTasks(req.authUser!.userId, parsedQuery.data);
-    res.json({ tasks });
+    const user = req.authUser!;
+    const sb = getSupabaseForUser(user);
+    try {
+      const tasks = sb
+        ? await listSupabaseTasks(sb, user.userId, parsedQuery.data)
+        : rewindRepo.listTasks(user.userId, parsedQuery.data);
+      res.json({ tasks });
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to list tasks.' });
+    }
   });
 
-  router.post('/tasks', requireAuth, enforceWriteRateLimit, (req: AuthedRequest, res: Response) => {
+  router.post('/tasks', requireAuth, enforceWriteRateLimit, async (req: AuthedRequest, res: Response) => {
     const parsed = CreateTaskInputSchema.safeParse(req.body);
     if (!parsed.success) {
       res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid task input.' });
       return;
     }
-    const task = rewindRepo.createTask(req.authUser!.userId, parsed.data);
-    res.status(201).json({ task });
+    const user = req.authUser!;
+    const sb = getSupabaseForUser(user);
+    try {
+      const task = sb
+        ? await createSupabaseTask(sb, user.userId, parsed.data)
+        : rewindRepo.createTask(user.userId, parsed.data);
+      res.status(201).json({ task });
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to create task.' });
+    }
   });
 
-  router.patch('/tasks/:id', requireAuth, enforceWriteRateLimit, (req: AuthedRequest, res: Response) => {
+  router.patch('/tasks/:id', requireAuth, enforceWriteRateLimit, async (req: AuthedRequest, res: Response) => {
     const parsed = UpdateTaskInputSchema.safeParse(req.body);
     if (!parsed.success) {
       res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid task update.' });
       return;
     }
-    const updated = rewindRepo.updateTask(req.authUser!.userId, String(req.params.id), parsed.data);
-    if (!updated) {
-      res.status(404).json({ error: 'Task not found.' });
-      return;
+    const user = req.authUser!;
+    const sb = getSupabaseForUser(user);
+    try {
+      const updated = sb
+        ? await updateSupabaseTask(sb, user.userId, String(req.params.id), parsed.data)
+        : rewindRepo.updateTask(user.userId, String(req.params.id), parsed.data);
+      if (!updated) {
+        res.status(404).json({ error: 'Task not found.' });
+        return;
+      }
+      res.json({ task: updated });
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to update task.' });
     }
-    res.json({ task: updated });
   });
 
-  router.post('/tasks/:id/move', requireAuth, enforceWriteRateLimit, (req: AuthedRequest, res: Response) => {
+  router.post('/tasks/:id/move', requireAuth, enforceWriteRateLimit, async (req: AuthedRequest, res: Response) => {
     const parsed = MoveQuadrantInputSchema.safeParse(req.body);
     if (!parsed.success) {
       res.status(400).json({ error: 'Invalid target quadrant.' });
       return;
     }
-    const moved = rewindRepo.moveTaskQuadrant(
-      req.authUser!.userId,
-      String(req.params.id),
-      parsed.data.quadrant
-    );
-    if (!moved) {
-      res.status(404).json({ error: 'Task not found.' });
-      return;
+    const user = req.authUser!;
+    const sb = getSupabaseForUser(user);
+    try {
+      const moved = sb
+        ? await moveSupabaseTaskQuadrant(sb, user.userId, String(req.params.id), parsed.data.quadrant)
+        : rewindRepo.moveTaskQuadrant(user.userId, String(req.params.id), parsed.data.quadrant);
+      if (!moved) {
+        res.status(404).json({ error: 'Task not found.' });
+        return;
+      }
+      res.json({ task: moved });
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to move task.' });
     }
-    res.json({ task: moved });
   });
 
-  router.delete('/tasks/:id', requireAuth, enforceWriteRateLimit, (req: AuthedRequest, res: Response) => {
-    const deleted = rewindRepo.deleteTask(req.authUser!.userId, String(req.params.id));
-    if (!deleted) {
-      res.status(404).json({ error: 'Task not found.' });
-      return;
+  router.delete('/tasks/:id', requireAuth, enforceWriteRateLimit, async (req: AuthedRequest, res: Response) => {
+    const user = req.authUser!;
+    const sb = getSupabaseForUser(user);
+    try {
+      const deleted = sb
+        ? await deleteSupabaseTask(sb, user.userId, String(req.params.id))
+        : rewindRepo.deleteTask(user.userId, String(req.params.id));
+      if (!deleted) {
+        res.status(404).json({ error: 'Task not found.' });
+        return;
+      }
+      res.json({ ok: true });
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to delete task.' });
     }
-    res.json({ ok: true });
   });
 
-  router.post('/tasks/carry-over', requireAuth, enforceWriteRateLimit, (req: AuthedRequest, res: Response) => {
-    const tasks = rewindRepo.bulkCarryOverUser(req.authUser!.userId);
-    res.json({ tasks });
+  router.post('/tasks/carry-over', requireAuth, enforceWriteRateLimit, async (req: AuthedRequest, res: Response) => {
+    const user = req.authUser!;
+    const sb = getSupabaseForUser(user);
+    try {
+      const tasks = sb
+        ? await bulkCarryOverSupabaseUser(sb, user.userId)
+        : rewindRepo.bulkCarryOverUser(user.userId);
+      res.json({ tasks });
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to carry over tasks.' });
+    }
   });
 
   // Habits API
-  router.post('/habits', requireAuth, enforceWriteRateLimit, (req: AuthedRequest, res: Response) => {
+  router.post('/habits', requireAuth, enforceWriteRateLimit, async (req: AuthedRequest, res: Response) => {
     const parsed = CreateHabitInputSchema.safeParse(req.body);
     if (!parsed.success) {
       res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid habit input.' });
       return;
     }
-    const habit = rewindRepo.createHabit(
-      req.authUser!.userId,
-      parsed.data.name,
-      parsed.data.targetPerDay
-    );
-    res.status(201).json({ habit });
-  });
-
-  router.delete('/habits/:id', requireAuth, enforceWriteRateLimit, (req: AuthedRequest, res: Response) => {
-    const ok = rewindRepo.deleteHabit(req.authUser!.userId, String(req.params.id));
-    if (!ok) {
-      res.status(404).json({ error: 'Habit not found.' });
-      return;
+    const user = req.authUser!;
+    const sb = getSupabaseForUser(user);
+    try {
+      const habit = sb
+        ? await createSupabaseHabit(sb, user.userId, parsed.data.name, parsed.data.targetPerDay, parsed.data.id)
+        : rewindRepo.createHabit(user.userId, parsed.data.name, parsed.data.targetPerDay, parsed.data.id);
+      res.status(201).json({ habit });
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to create habit.' });
     }
-    res.json({ ok: true });
   });
 
-  router.post('/habits/:id/log', requireAuth, enforceWriteRateLimit, (req: AuthedRequest, res: Response) => {
+  router.delete('/habits/:id', requireAuth, enforceWriteRateLimit, async (req: AuthedRequest, res: Response) => {
+    const user = req.authUser!;
+    const sb = getSupabaseForUser(user);
+    try {
+      const ok = sb
+        ? await deleteSupabaseHabit(sb, user.userId, String(req.params.id))
+        : rewindRepo.deleteHabit(user.userId, String(req.params.id));
+      if (!ok) {
+        res.status(404).json({ error: 'Habit not found.' });
+        return;
+      }
+      res.json({ ok: true });
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to delete habit.' });
+    }
+  });
+
+  router.post('/habits/:id/log', requireAuth, enforceWriteRateLimit, async (req: AuthedRequest, res: Response) => {
     const parsed = LogHabitInputSchema.safeParse(req.body);
     if (!parsed.success) {
       res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid habit log.' });
       return;
     }
-    const log = rewindRepo.logHabit(
-      req.authUser!.userId,
-      String(req.params.id),
-      parsed.data.date,
-      parsed.data.value
-    );
-    if (!log) {
-      res.status(404).json({ error: 'Habit not found.' });
-      return;
+    const user = req.authUser!;
+    const sb = getSupabaseForUser(user);
+    try {
+      const log = sb
+        ? await logSupabaseHabit(sb, user.userId, String(req.params.id), parsed.data.date, parsed.data.value)
+        : rewindRepo.logHabit(user.userId, String(req.params.id), parsed.data.date, parsed.data.value);
+      if (!log) {
+        res.status(404).json({ error: 'Habit not found.' });
+        return;
+      }
+      res.json({ log });
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to log habit.' });
     }
-    res.json({ log });
   });
 
   // Sleep Logs API
-  router.post('/sleep-logs', requireAuth, enforceWriteRateLimit, (req: AuthedRequest, res: Response) => {
+  router.post('/sleep-logs', requireAuth, enforceWriteRateLimit, async (req: AuthedRequest, res: Response) => {
     const parsed = SleepLogInputSchema.safeParse(req.body);
     if (!parsed.success) {
       res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid sleep log payload.' });
       return;
     }
-    const sleepLog = rewindRepo.upsertSleepLog(
-      req.authUser!.userId,
-      parsed.data.date,
-      parsed.data.bedtime,
-      parsed.data.hours
-    );
-    res.json({ sleepLog });
+    const user = req.authUser!;
+    const sb = getSupabaseForUser(user);
+    try {
+      const sleepLog = sb
+        ? await upsertSupabaseSleepLog(sb, user.userId, parsed.data.date, parsed.data.bedtime, parsed.data.hours)
+        : rewindRepo.upsertSleepLog(user.userId, parsed.data.date, parsed.data.bedtime, parsed.data.hours);
+      res.json({ sleepLog });
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to save sleep log.' });
+    }
   });
 
   // Goals API
-  router.post('/goals', requireAuth, enforceWriteRateLimit, (req: AuthedRequest, res: Response) => {
+  router.post('/goals', requireAuth, enforceWriteRateLimit, async (req: AuthedRequest, res: Response) => {
     const parsed = CreateGoalInputSchema.safeParse(req.body);
     if (!parsed.success) {
       res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid goal input.' });
       return;
     }
-    const goal = rewindRepo.createGoal(
-      req.authUser!.userId,
-      parsed.data.title,
-      parsed.data.category,
-      parsed.data.weeklyTargetHours
-    );
-    res.status(201).json({ goal });
+    const user = req.authUser!;
+    const sb = getSupabaseForUser(user);
+    try {
+      const goal = sb
+        ? await createSupabaseGoal(sb, user.userId, parsed.data.title, parsed.data.category, parsed.data.weeklyTargetHours, parsed.data.id)
+        : rewindRepo.createGoal(user.userId, parsed.data.title, parsed.data.category, parsed.data.weeklyTargetHours, parsed.data.id);
+      res.status(201).json({ goal });
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to create goal.' });
+    }
   });
 
-  router.delete('/goals/:id', requireAuth, enforceWriteRateLimit, (req: AuthedRequest, res: Response) => {
-    const ok = rewindRepo.deleteGoal(req.authUser!.userId, String(req.params.id));
-    if (!ok) {
-      res.status(404).json({ error: 'Goal not found.' });
-      return;
+  router.delete('/goals/:id', requireAuth, enforceWriteRateLimit, async (req: AuthedRequest, res: Response) => {
+    const user = req.authUser!;
+    const sb = getSupabaseForUser(user);
+    try {
+      const ok = sb
+        ? await deleteSupabaseGoal(sb, user.userId, String(req.params.id))
+        : rewindRepo.deleteGoal(user.userId, String(req.params.id));
+      if (!ok) {
+        res.status(404).json({ error: 'Goal not found.' });
+        return;
+      }
+      res.json({ ok: true });
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to delete goal.' });
     }
-    res.json({ ok: true });
   });
 
   // Time Logs API
-  router.post('/time-logs', requireAuth, enforceWriteRateLimit, (req: AuthedRequest, res: Response) => {
+  router.post('/time-logs', requireAuth, enforceWriteRateLimit, async (req: AuthedRequest, res: Response) => {
     const parsed = TimeLogInputSchema.safeParse(req.body);
     if (!parsed.success) {
       res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid time log payload.' });
       return;
     }
-    const entry = rewindRepo.logTimeSession(
-      req.authUser!.userId,
-      parsed.data.taskId,
-      parsed.data.startedAt,
-      parsed.data.endedAt,
-      parsed.data.distractedCount ?? 0
-    );
-    if (!entry) {
-      res.status(404).json({ error: 'Linked task not found.' });
-      return;
+    const user = req.authUser!;
+    const sb = getSupabaseForUser(user);
+    try {
+      const entry = sb
+        ? await logSupabaseTimeSession(sb, user.userId, parsed.data.taskId, parsed.data.startedAt, parsed.data.endedAt, parsed.data.distractedCount ?? 0, parsed.data.id)
+        : rewindRepo.logTimeSession(user.userId, parsed.data.taskId, parsed.data.startedAt, parsed.data.endedAt, parsed.data.distractedCount ?? 0, parsed.data.id);
+      if (!entry) {
+        res.status(404).json({ error: 'Linked task not found.' });
+        return;
+      }
+      res.status(201).json({ timeLog: entry });
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to log focus session.' });
     }
-    res.status(201).json({ timeLog: entry });
   });
 
   // Reviews API
-  router.post('/reviews', requireAuth, enforceWriteRateLimit, (req: AuthedRequest, res: Response) => {
+  router.post('/reviews', requireAuth, enforceWriteRateLimit, async (req: AuthedRequest, res: Response) => {
     const parsed = UpsertReviewInputSchema.safeParse(req.body);
     if (!parsed.success) {
       res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid review payload.' });
       return;
     }
-    const result = rewindRepo.upsertReview(req.authUser!.userId, parsed.data);
-    res.json(result);
+    const user = req.authUser!;
+    const sb = getSupabaseForUser(user);
+    try {
+      const result = sb
+        ? await upsertSupabaseReview(sb, user.userId, parsed.data)
+        : rewindRepo.upsertReview(user.userId, parsed.data);
+      res.json(result);
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to save review.' });
+    }
   });
 
-  // Feedback & Admin Metrics
-  router.post('/feedback', requireAuth, enforceWriteRateLimit, (req: AuthedRequest, res: Response) => {
+  // Feedback & Admin Metrics (aggregate counts only, never exposing task/habit/review content)
+  router.post('/feedback', requireAuth, enforceWriteRateLimit, async (req: AuthedRequest, res: Response) => {
     const parsed = FeedbackInputSchema.safeParse(req.body);
     if (!parsed.success) {
       res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid feedback submission.' });
       return;
     }
-    const entry = rewindRepo.submitFeedback(req.authUser!.userId, parsed.data);
-    res.status(201).json({ ok: true, id: entry.id });
+    const user = req.authUser!;
+    const sb = getSupabaseForUser(user);
+    try {
+      const entry = sb
+        ? await submitSupabaseFeedback(sb, user.userId, parsed.data)
+        : rewindRepo.submitFeedback(user.userId, parsed.data);
+      res.status(201).json({ ok: true, id: entry.id });
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to submit feedback.' });
+    }
   });
 
   router.get('/admin/summary', requireAuth, (_req: AuthedRequest, res: Response) => {
@@ -635,22 +794,38 @@ export function createApiRouter() {
   });
 
   // Reports & Settings & Export & Account Deletion
-  router.get('/reports/weekly', requireAuth, (req: AuthedRequest, res: Response) => {
-    const ws = rewindRepo.getWorkspace(req.authUser!.userId);
-    res.json({ weeklyReport: ws.weeklyReport, cachedWeeklyInsight: ws.cachedWeeklyInsight });
+  router.get('/reports/weekly', requireAuth, async (req: AuthedRequest, res: Response) => {
+    const user = req.authUser!;
+    const sb = getSupabaseForUser(user);
+    try {
+      const ws = sb
+        ? await getSupabaseWorkspace(sb, user.userId, user.email, user.name)
+        : rewindRepo.getWorkspace(user.userId);
+      res.json({ weeklyReport: ws.weeklyReport, cachedWeeklyInsight: ws.cachedWeeklyInsight });
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to load weekly report.' });
+    }
   });
 
-  router.patch('/settings', requireAuth, enforceWriteRateLimit, (req: AuthedRequest, res: Response) => {
+  router.patch('/settings', requireAuth, enforceWriteRateLimit, async (req: AuthedRequest, res: Response) => {
     const parsed = UpdateSettingsInputSchema.safeParse(req.body);
     if (!parsed.success) {
       res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid settings update.' });
       return;
     }
-    const profile = rewindRepo.updateSettings(req.authUser!.userId, parsed.data);
-    res.json({ profile });
+    const user = req.authUser!;
+    const sb = getSupabaseForUser(user);
+    try {
+      const profile = sb
+        ? await updateSupabaseSettings(sb, user.userId, parsed.data, user.email)
+        : rewindRepo.updateSettings(user.userId, parsed.data);
+      res.json({ profile });
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to update settings.' });
+    }
   });
 
-  router.get('/export', requireAuth, (req: AuthedRequest, res: Response) => {
+  router.get('/export', requireAuth, async (req: AuthedRequest, res: Response) => {
     const parsedQuery = ExportQuerySchema.safeParse({
       format: typeof req.query.format === 'string' ? req.query.format : undefined,
     });
@@ -659,17 +834,25 @@ export function createApiRouter() {
       return;
     }
 
-    const data = rewindRepo.exportUserData(req.authUser!.userId);
+    const user = req.authUser!;
+    const sb = getSupabaseForUser(user);
+    try {
+      const data = sb
+        ? await exportSupabaseUserData(sb, user.userId, user.email)
+        : rewindRepo.exportUserData(user.userId);
 
-    if (parsedQuery.data.format === 'csv') {
-      res.setHeader('Content-Type', 'text/csv; charset=utf-8');
-      res.setHeader('Content-Disposition', 'attachment; filename="rewind-tasks.csv"');
-      res.send(tasksToCsv(data.tasks));
-      return;
+      if (parsedQuery.data.format === 'csv') {
+        res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+        res.setHeader('Content-Disposition', 'attachment; filename="rewind-tasks.csv"');
+        res.send(tasksToCsv(data.tasks));
+        return;
+      }
+
+      res.setHeader('Content-Disposition', 'attachment; filename="rewind-export.json"');
+      res.json(data);
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to export user data.' });
     }
-
-    res.setHeader('Content-Disposition', 'attachment; filename="rewind-export.json"');
-    res.json(data);
   });
 
   router.delete('/account', requireAuth, enforceWriteRateLimit, async (req: AuthedRequest, res: Response) => {
@@ -826,7 +1009,12 @@ export function createApiRouter() {
       }
 
       insightCache.set(cacheKey, insightText);
-      rewindRepo.saveWeeklyInsight(userId, d.weekStart, insightText);
+      const sb = getSupabaseForUser(req.authUser!);
+      if (sb) {
+        await saveSupabaseWeeklyInsight(sb, userId, d.weekStart, insightText, d.quadrantPct, d.completionRate);
+      } else {
+        rewindRepo.saveWeeklyInsight(userId, d.weekStart, insightText);
+      }
       res.json({ insightText, cached: false, remainingQuota: rate.remaining });
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Failed to generate weekly insight.';
