@@ -31,7 +31,7 @@ export function LocalMigrationModal({
       aria-modal="true"
       aria-labelledby="local-migration-title"
     >
-      <div className="w-full sm:max-w-md bg-[var(--bg-surface)] rounded-t-[20px] sm:rounded-[16px] border border-[var(--border-hairline)] shadow-2xl max-h-[90dvh] overflow-y-auto p-5 pb-[max(1.25rem,env(safe-area-inset-bottom,0px))] sm:p-6 space-y-4">
+      <div className="w-full sm:max-w-md bg-[var(--bg-surface)] rounded-t-[24px] sm:rounded-[24px] border border-[var(--border-hairline)] shadow-2xl max-h-[90dvh] overflow-y-auto p-5 pb-[max(1.25rem,env(safe-area-inset-bottom,0px))] sm:p-6 space-y-4">
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-2.5">
             <div className="w-10 h-10 rounded-xl bg-[var(--brand-primary-soft)] text-[var(--brand-primary)] flex items-center justify-center shrink-0">
@@ -77,7 +77,7 @@ export function LocalMigrationModal({
             type="button"
             disabled={importing}
             onClick={onConfirmImport}
-            className="min-h-[44px] px-4 py-2 rounded-xl bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] disabled:opacity-60 text-white text-xs font-semibold"
+            className="min-h-[44px] px-4 py-2 rounded-[14px] bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] disabled:opacity-60 text-[var(--brand-primary-ink)] text-xs font-semibold"
           >
             {importing ? 'Importing...' : 'Import to My Account'}
           </button>

@@ -80,9 +80,9 @@ export function LandingPage({ isAuthenticated = false, onNavigate }: LandingPage
 
   return (
     <div className="min-h-dvh bg-[var(--bg-canvas)] text-[var(--ink-primary)] overflow-x-clip">
-      {/* Top Bar */}
-      <header className="sticky top-0 z-[var(--z-header)] pt-[env(safe-area-inset-top,0px)] bg-[var(--bg-surface)]/90 backdrop-blur-md border-b border-[var(--border-hairline)]">
-        <div className="max-w-6xl mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-2 sm:gap-6">
+      {/* Floating Top Bar */}
+      <header className="sticky top-2 sm:top-3 z-[var(--z-header)] pt-[env(safe-area-inset-top,0px)] px-3 sm:px-6">
+        <div className="max-w-6xl mx-auto bento-panel px-3 sm:px-5 h-16 flex items-center justify-between gap-2 sm:gap-6">
           <div className="hidden sm:inline-flex shrink-0">
             <Logo variant="lockup" size="md" isAuthenticated={isAuthenticated} onNavigate={onNavigate} />
           </div>
@@ -90,7 +90,7 @@ export function LandingPage({ isAuthenticated = false, onNavigate }: LandingPage
             <Logo variant="mark" size="md" isAuthenticated={isAuthenticated} onNavigate={onNavigate} />
           </div>
 
-          <nav className="hidden md:flex items-center gap-2 lg:gap-4 text-sm font-medium text-[var(--ink-secondary)]">
+          <nav className="hidden md:flex items-center gap-2 lg:gap-4 text-sm font-semibold text-[var(--ink-secondary)]">
             <a href="#pains" className="min-w-[44px] min-h-[44px] px-2 inline-flex items-center justify-center hover:text-[var(--ink-primary)] whitespace-nowrap shrink-0">
               Why REWIND
             </a>
@@ -123,14 +123,14 @@ export function LandingPage({ isAuthenticated = false, onNavigate }: LandingPage
             <button
               type="button"
               onClick={() => onNavigate('/login')}
-              className="md:hidden px-3 py-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-sm font-semibold text-[var(--ink-primary)] whitespace-nowrap shrink-0 min-h-[44px]"
+              className="md:hidden px-3 py-2 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-sm font-semibold text-[var(--ink-primary)] whitespace-nowrap shrink-0 min-h-[44px]"
             >
               Log In
             </button>
             <button
               type="button"
               onClick={() => onNavigate('/today')}
-              className="px-3.5 sm:px-4 py-2 rounded-xl bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-white text-sm font-semibold whitespace-nowrap shrink-0 min-h-[44px]"
+              className="px-4 sm:px-5 py-2 rounded-full bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-ink)] text-sm font-semibold whitespace-nowrap shrink-0 min-h-[44px]"
             >
               Open Workspace
             </button>
@@ -138,13 +138,13 @@ export function LandingPage({ isAuthenticated = false, onNavigate }: LandingPage
         </div>
       </header>
 
-      <main className="max-w-6xl mx-auto px-4 sm:px-6 py-12 sm:py-16 space-y-16">
+      <main className="max-w-6xl mx-auto px-4 sm:px-6 py-10 sm:py-14 space-y-14">
         {/* Hero Split */}
         <section className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
           <div className="lg:col-span-6 space-y-5">
-            <p className="text-sm font-semibold text-[var(--brand-primary)]">
+            <span className="inline-flex px-3 py-1 rounded-full bg-[var(--pill-todo-bg)] text-[var(--pill-todo-ink)] text-xs font-semibold">
               Built for students &amp; young professionals
-            </p>
+            </span>
             <h1 className="text-[clamp(1.85rem,6vw,3rem)] font-extrabold tracking-tight text-[var(--ink-primary)] leading-[1.1] text-balance">
               Stop firefighting. Start planning.
             </h1>
@@ -156,7 +156,7 @@ export function LandingPage({ isAuthenticated = false, onNavigate }: LandingPage
               <button
                 type="button"
                 onClick={() => onNavigate('/today')}
-                className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-white text-sm font-semibold min-h-[48px]"
+                className="inline-flex items-center gap-2 px-6 py-3.5 rounded-full bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-ink)] text-sm font-semibold min-h-[48px]"
               >
                 Start Today&apos;s Plan
                 <ArrowRight size={17} />
@@ -164,13 +164,13 @@ export function LandingPage({ isAuthenticated = false, onNavigate }: LandingPage
               <button
                 type="button"
                 onClick={() => onNavigate('/welcome')}
-                className="inline-flex items-center gap-2 px-5 py-3.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-sm font-semibold text-[var(--ink-primary)] hover:bg-[var(--bg-subtle)] min-h-[48px]"
+                className="inline-flex items-center gap-2 px-5 py-3.5 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-sm font-semibold text-[var(--ink-primary)] hover:bg-[var(--bg-subtle)] min-h-[48px]"
               >
                 3-Step Guided Setup
               </button>
             </div>
             <p className="inline-flex items-center gap-2 text-xs font-medium text-[var(--ink-muted)]">
-              <ShieldCheck size={15} className="text-[var(--brand-primary)]" />
+              <ShieldCheck size={15} className="text-[var(--brand-accent-ink)]" />
               Only you can see your data. Export or delete everything anytime.
             </p>
           </div>
@@ -178,7 +178,7 @@ export function LandingPage({ isAuthenticated = false, onNavigate }: LandingPage
           {/* Interactive 4-Quadrant Explainer */}
           <div
             id="matrix-method"
-            className="lg:col-span-6 bg-[var(--bg-surface)] rounded-[16px] border border-[var(--border-hairline)] p-5 sm:p-6 shadow-sm space-y-4"
+            className="lg:col-span-6 bento-panel p-5 sm:p-6 space-y-4"
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-sm font-bold text-[var(--ink-primary)]">
@@ -373,25 +373,25 @@ export function LandingPage({ isAuthenticated = false, onNavigate }: LandingPage
 
         {/* Core Plans */}
         <section id="pricing" className="grid grid-cols-1 md:grid-cols-2 gap-5">
-          <div className="bg-[var(--bg-surface)] rounded-[16px] border border-[var(--brand-primary)] p-6 space-y-3">
-            <span className="text-xs font-bold uppercase tracking-wide text-[var(--brand-primary)]">
+          <div className="rounded-[24px] bg-[var(--mint-bg)] border border-[var(--mint-border)] text-[var(--mint-ink)] p-6 space-y-3">
+            <span className="text-xs font-bold uppercase tracking-wide opacity-80">
               Student Core · Free
             </span>
-            <h3 className="text-xl font-bold text-[var(--ink-primary)]">Free Forever</h3>
-            <p className="text-sm text-[var(--ink-secondary)]">
+            <h3 className="text-xl font-bold">Free Forever</h3>
+            <p className="text-sm opacity-90">
               Full Eisenhower matrix, Today Do-Now mode, Planner, Focus timer, Habits, Night Review,
               Goals, and CSV/PDF export.
             </p>
             <button
               type="button"
               onClick={() => onNavigate('/today')}
-              className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[var(--brand-primary)] text-white text-xs font-semibold min-h-[44px]"
+              className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-[var(--brand-primary)] text-[var(--brand-primary-ink)] text-xs font-semibold min-h-[44px]"
             >
               <CheckCircle2 size={15} />
               Start Free Now
             </button>
           </div>
-          <div className="bg-[var(--bg-surface)] rounded-[16px] border border-[var(--border-hairline)] p-6 space-y-3">
+          <div className="bento-panel p-6 space-y-3">
             <span className="text-xs font-bold uppercase tracking-wide text-[var(--ink-muted)]">
               Pro · Upcoming
             </span>
@@ -400,7 +400,7 @@ export function LandingPage({ isAuthenticated = false, onNavigate }: LandingPage
               Planned optional upgrades for calendar sync and expanded weekly AI coaching. Core
               planning always stays free.
             </p>
-            <span className="inline-block text-xs font-semibold text-[var(--ink-muted)] px-3 py-1.5 rounded-lg bg-[var(--bg-subtle)] border border-[var(--border-hairline)]">
+            <span className="inline-block text-xs font-semibold text-[var(--pill-todo-ink)] px-3.5 py-1.5 rounded-full bg-[var(--pill-todo-bg)]">
               All core tools currently unlocked
             </span>
           </div>

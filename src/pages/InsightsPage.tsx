@@ -28,11 +28,11 @@ export function InsightsPage({ state, onNavigate }: InsightsPageProps) {
   const focusMins = calculateLoggedMinutes(state.timeLogs);
 
   return (
-    <div className="space-y-6">
-      <section className="bg-[var(--bg-surface)] rounded-[16px] border border-[var(--border-hairline)] p-5 sm:p-6 space-y-2">
+    <div className="space-y-5">
+      <section className="bento-panel p-5 sm:p-6 space-y-2">
         <div className="flex items-center gap-2">
-          <Compass size={20} className="text-[var(--brand-primary)]" />
-          <h1 className="text-2xl font-bold text-[var(--ink-primary)]">Life Balance &amp; Insights</h1>
+          <Compass size={20} className="text-[var(--brand-accent-ink)]" />
+          <h1 className="fluid-h1 font-bold text-[var(--ink-primary)]">Life Balance &amp; Insights</h1>
         </div>
         <p className="text-sm text-[var(--ink-secondary)]">
           Computed strictly from your real logs — sleep, health, study, and personal goals side by side.
@@ -41,24 +41,24 @@ export function InsightsPage({ state, onNavigate }: InsightsPageProps) {
 
       {/* Side-by-side Life Balance Strip */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="bg-[var(--bg-surface)] rounded-[16px] border border-[var(--border-hairline)] p-5 space-y-1.5">
-          <div className="flex items-center justify-between text-xs font-semibold text-[var(--ink-muted)]">
+        <div className="rounded-[22px] bg-[var(--lavender-bg)] border border-[var(--lavender-border)] text-[var(--lavender-card-ink)] p-5 space-y-1.5">
+          <div className="flex items-center justify-between text-xs font-semibold opacity-85">
             <span>Sleep</span>
-            <Moon size={15} className="text-[var(--brand-primary)]" />
+            <Moon size={15} />
           </div>
-          <p className="text-2xl font-bold tabular-nums text-[var(--ink-primary)]">
+          <p className="text-2xl font-bold tabular-nums">
             {avgSleepHours ? `${avgSleepHours}h avg` : 'No logs'}
           </p>
           <button
             type="button"
             onClick={() => onNavigate('/habits')}
-            className="min-h-[44px] text-xs font-semibold text-[var(--brand-primary)] hover:underline inline-flex items-center gap-1"
+            className="min-h-[44px] text-xs font-bold hover:underline inline-flex items-center gap-1"
           >
             Log sleep <ArrowRight size={12} />
           </button>
         </div>
 
-        <div className="bg-[var(--bg-surface)] rounded-[16px] border border-[var(--border-hairline)] p-5 space-y-1.5">
+        <div className="bento-card p-5 space-y-1.5">
           <div className="flex items-center justify-between text-xs font-semibold text-[var(--ink-muted)]">
             <span>Health &amp; Habits</span>
             <Flame size={15} className="text-amber-500" />
@@ -69,21 +69,21 @@ export function InsightsPage({ state, onNavigate }: InsightsPageProps) {
           <p className="text-xs text-[var(--ink-muted)]">{state.habits.length} habits active</p>
         </div>
 
-        <div className="bg-[var(--bg-surface)] rounded-[16px] border border-[var(--border-hairline)] p-5 space-y-1.5">
-          <div className="flex items-center justify-between text-xs font-semibold text-[var(--ink-muted)]">
+        <div className="rounded-[22px] bg-[var(--mint-bg)] border border-[var(--mint-border)] text-[var(--mint-ink)] p-5 space-y-1.5">
+          <div className="flex items-center justify-between text-xs font-semibold opacity-85">
             <span>Study &amp; Work</span>
-            <BookOpen size={15} className="text-[var(--success-ink)]" />
+            <BookOpen size={15} />
           </div>
-          <p className="text-2xl font-bold tabular-nums text-[var(--ink-primary)]">
+          <p className="text-2xl font-bold tabular-nums">
             {studyDone} done · {focusMins}m
           </p>
-          <p className="text-xs text-[var(--ink-muted)]">Total tasks &amp; focus logged</p>
+          <p className="text-xs opacity-85">Total tasks &amp; focus logged</p>
         </div>
 
-        <div className="bg-[var(--bg-surface)] rounded-[16px] border border-[var(--border-hairline)] p-5 space-y-1.5">
+        <div className="bento-card p-5 space-y-1.5">
           <div className="flex items-center justify-between text-xs font-semibold text-[var(--ink-muted)]">
             <span>Personal Goals</span>
-            <Target size={15} className="text-[var(--brand-primary)]" />
+            <Target size={15} className="text-[var(--brand-accent-ink)]" />
           </div>
           <p className="text-2xl font-bold tabular-nums text-[var(--ink-primary)]">
             {state.goals.length} active
@@ -91,7 +91,7 @@ export function InsightsPage({ state, onNavigate }: InsightsPageProps) {
           <button
             type="button"
             onClick={() => onNavigate('/goals')}
-            className="min-h-[44px] text-xs font-semibold text-[var(--brand-primary)] hover:underline inline-flex items-center gap-1"
+            className="min-h-[44px] text-xs font-semibold text-[var(--brand-accent-ink)] hover:underline inline-flex items-center gap-1"
           >
             Manage goals <ArrowRight size={12} />
           </button>
@@ -99,10 +99,10 @@ export function InsightsPage({ state, onNavigate }: InsightsPageProps) {
       </div>
 
       {/* Real-Data Pattern Cards (never invented) */}
-      <section className="bg-[var(--bg-surface)] rounded-[16px] border border-[var(--border-hairline)] p-5 sm:p-6 space-y-4">
+      <section className="bento-panel p-5 sm:p-6 space-y-4">
         <h2 className="text-base font-bold text-[var(--ink-primary)]">Real-Data Pattern Cards</h2>
         {!insights.enoughData ? (
-          <div className="rounded-xl bg-[var(--bg-subtle)] border border-dashed border-[var(--border-hairline)] p-6 text-center space-y-2">
+          <div className="rounded-[18px] bg-[var(--bg-subtle)]/50 border border-dashed border-[var(--border-hairline)] p-6 text-center space-y-2">
             <p className="text-sm font-bold text-[var(--ink-primary)]">
               Not enough data yet ({insights.daysTracked}/{insights.requiredDays} days tracked)
             </p>

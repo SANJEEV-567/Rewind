@@ -1,17 +1,22 @@
 import { expect, Page, test } from '@playwright/test';
 
 const TARGET_VIEWPORTS = [
+  { name: 'foldable-280', width: 280, height: 653 },
   { name: 'phone-320', width: 320, height: 640 },
   { name: 'phone-360', width: 360, height: 740 },
   { name: 'phone-390', width: 390, height: 844 },
+  { name: 'phone-412', width: 412, height: 915 },
   { name: 'phone-430', width: 430, height: 932 },
   { name: 'phone-landscape', width: 844, height: 390 },
   { name: 'tablet-768', width: 768, height: 1024 },
   { name: 'tablet-820', width: 820, height: 1180 },
   { name: 'tablet-1024', width: 1024, height: 768 },
+  { name: 'tablet-1180', width: 1180, height: 820 },
   { name: 'laptop-1280', width: 1280, height: 800 },
+  { name: 'laptop-1366', width: 1366, height: 768 },
   { name: 'desktop-1440', width: 1440, height: 900 },
   { name: 'desktop-1920', width: 1920, height: 1080 },
+  { name: 'ultrawide-2560', width: 2560, height: 1440 },
 ] as const;
 
 const PUBLIC_ROUTES = [
@@ -108,6 +113,7 @@ test.describe('Responsive Layout, Touch Targets & Visual Integrity', () => {
   test('public routes have zero horizontal overflow, readable >=16px inputs, and valid touch targets across viewports', async ({
     page,
   }) => {
+    test.setTimeout(90_000);
     const errors: string[] = [];
     page.on('pageerror', (err) => errors.push(err.message));
 
@@ -115,7 +121,7 @@ test.describe('Responsive Layout, Touch Targets & Visual Integrity', () => {
       await page.setViewportSize({ width: vp.width, height: vp.height });
       for (const route of PUBLIC_ROUTES) {
         await page.goto(route, { waitUntil: 'domcontentloaded' });
-        await page.waitForTimeout(80);
+        await page.waitForTimeout(45);
         const m = await collectLayoutMetrics(page);
         expect(m.overflow, `${route} at ${vp.name} overflowed (${m.scrollW} > ${m.innerW})`).toBe(false);
         expect(m.smallInputs, `${route} at ${vp.name} has <16px inputs`).toEqual([]);
@@ -130,6 +136,7 @@ test.describe('Responsive Layout, Touch Targets & Visual Integrity', () => {
   test('authenticated routes pass layout, overflow, touch target, 200% zoom, and chart checks across all sizes', async ({
     page,
   }) => {
+    test.setTimeout(120_000);
     const errors: string[] = [];
     page.on('pageerror', (err) => errors.push(err.message));
 
@@ -156,7 +163,7 @@ test.describe('Responsive Layout, Touch Targets & Visual Integrity', () => {
       await page.setViewportSize({ width: vp.width, height: vp.height });
       for (const route of AUTH_ROUTES) {
         await page.goto(route, { waitUntil: 'domcontentloaded' });
-        await page.waitForTimeout(110);
+        await page.waitForTimeout(55);
         const m = await collectLayoutMetrics(page);
         expect(m.overflow, `${route} at ${vp.name} overflowed (${m.scrollW} > ${m.innerW})`).toBe(false);
         expect(m.smallInputs, `${route} at ${vp.name} has <16px inputs`).toEqual([]);

@@ -75,14 +75,14 @@ export function PlanPage({
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       {/* Header + Planned vs Available Hours */}
-      <section className="bg-[var(--bg-surface)] rounded-[16px] border border-[var(--border-hairline)] p-5 sm:p-6 space-y-4">
+      <section className="bento-panel p-5 sm:p-6 space-y-4">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div>
             <div className="flex items-center gap-2">
-              <CalendarClock size={20} className="text-[var(--brand-primary)]" />
-              <h1 className="text-2xl font-bold text-[var(--ink-primary)]">Day Planner &amp; Time Blocks</h1>
+              <CalendarClock size={20} className="text-[var(--brand-accent-ink)]" />
+              <h1 className="fluid-h1 font-bold text-[var(--ink-primary)]">Day Planner &amp; Time Blocks</h1>
             </div>
             <p className="text-sm text-[var(--ink-secondary)] mt-1">
               Drag tasks (or tap a task then tap a slot) to map realistic hours for today.
@@ -98,7 +98,7 @@ export function PlanPage({
                 id="plan-avail-hours"
                 value={availableHours}
                 onChange={(e) => onUpdateAvailableHours(Number(e.target.value))}
-                className="px-3 py-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-base font-semibold min-h-[44px]"
+                className="px-3.5 py-2 rounded-[14px] border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-base font-semibold min-h-[44px]"
               >
                 {[3, 4, 5, 6, 8, 10, 12].map((h) => (
                   <option key={h} value={h}>
@@ -112,21 +112,21 @@ export function PlanPage({
                 label="Planned vs Available"
                 valueText={`${plannedHours}h / ${availableHours}h`}
                 percentage={fillPct}
-                accentColor={overload.isOverloaded ? 'var(--q1-accent)' : 'var(--brand-primary)'}
+                accentColor={overload.isOverloaded ? 'var(--q1-accent)' : undefined}
               />
             </div>
           </div>
         </div>
 
         {overload.isOverloaded && (
-          <div className="rounded-xl bg-[var(--q3-bg)] border border-[var(--q3-border)] p-3.5 text-xs font-semibold text-[var(--q3-ink)]">
+          <div className="rounded-[16px] bg-[var(--q3-bg)] border border-[var(--q3-border)] p-3.5 text-xs font-semibold text-[var(--q3-ink)]">
             You planned {plannedHours}h in a {availableHours}h day. Move Q3/Q4 tasks out or increase your buffer.
           </div>
         )}
 
         {/* Estimate vs Actual Learning */}
         {estimateInsight && (
-          <div className="rounded-xl bg-[var(--q2-bg)] border border-[var(--q2-border)] p-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="rounded-[16px] bg-[var(--q2-bg)] border border-[var(--q2-border)] p-4 flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2.5 text-xs text-[var(--q2-ink)]">
               <Lightbulb size={17} className="shrink-0" />
               <span>
@@ -137,7 +137,7 @@ export function PlanPage({
               <button
                 type="button"
                 onClick={applySuggestedMultiplier}
-                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[var(--brand-primary)] text-white text-xs font-semibold min-h-[44px]"
+                className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-full bg-[var(--brand-primary)] text-[var(--brand-primary-ink)] text-xs font-semibold min-h-[44px]"
               >
                 <Sparkles size={13} />
                 Adjust unscheduled estimates
@@ -147,9 +147,9 @@ export function PlanPage({
         )}
       </section>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         {/* Unscheduled Queue */}
-        <aside className="lg:col-span-5 bg-[var(--bg-surface)] rounded-[16px] border border-[var(--border-hairline)] p-5 space-y-3.5">
+        <aside className="lg:col-span-5 bento-panel p-5 space-y-3.5">
           <div className="flex items-center justify-between">
             <h2 className="text-base font-bold text-[var(--ink-primary)]">
               Unscheduled Tasks ({unscheduled.length})
@@ -157,13 +157,13 @@ export function PlanPage({
             <button
               type="button"
               onClick={() => onNavigate('/focus')}
-              className="text-xs font-semibold text-[var(--brand-primary)] hover:underline"
+              className="min-h-[44px] px-1 text-xs font-semibold text-[var(--brand-accent-ink)] hover:underline"
             >
               Start Focus Timer
             </button>
           </div>
           {unscheduled.length === 0 ? (
-            <p className="text-xs text-[var(--ink-muted)] py-6 text-center border border-dashed border-[var(--border-hairline)] rounded-xl">
+            <p className="text-xs text-[var(--ink-muted)] py-6 text-center border border-dashed border-[var(--border-hairline)] bg-[var(--bg-subtle)]/40 rounded-[18px]">
               Every active task has a time block on today&apos;s timeline.
             </p>
           ) : (
@@ -184,7 +184,7 @@ export function PlanPage({
                         setSelectedTaskId(selected ? null : task.id);
                       }
                     }}
-                    className={`p-3.5 rounded-xl border cursor-pointer transition-all ${
+                    className={`p-3.5 rounded-[16px] border cursor-pointer transition-all ${
                       selected
                         ? 'border-[var(--brand-primary)] bg-[var(--brand-primary-soft)]/60'
                         : 'border-[var(--border-hairline)] bg-[var(--bg-subtle)] hover:border-[var(--brand-primary)]/50'
@@ -194,7 +194,7 @@ export function PlanPage({
                       <span className="text-sm font-semibold text-[var(--ink-primary)] truncate">
                         {task.title}
                       </span>
-                      <span className="text-xs font-bold text-[var(--brand-primary)] shrink-0">
+                      <span className="px-2 py-0.5 rounded-full bg-[var(--pill-todo-bg)] text-[var(--pill-todo-ink)] text-[11px] font-bold shrink-0">
                         {task.quadrant}
                       </span>
                     </div>
@@ -212,8 +212,8 @@ export function PlanPage({
           )}
         </aside>
 
-        {/* Day Timeline */}
-        <section className="lg:col-span-7 bg-[var(--bg-surface)] rounded-[16px] border border-[var(--border-hairline)] p-5 space-y-2.5">
+        {/* Day Timeline ("My schedule" clean rounded rows) */}
+        <section className="lg:col-span-7 bento-panel p-5 space-y-2.5">
           <h2 className="text-base font-bold text-[var(--ink-primary)] mb-2">Today&apos;s Timeline</h2>
           {TIME_SLOTS.map((slot) => {
             const slotTasks = tasksInSlot(slot);

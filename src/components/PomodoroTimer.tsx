@@ -129,7 +129,7 @@ function DurationStepper({
               onChange(Math.max(min, value - step));
             }
           }}
-          className="min-w-[44px] min-h-[44px] rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--ink-primary)] disabled:opacity-40 flex items-center justify-center hover:border-[var(--brand-primary)] focus-visible:outline-2 focus-visible:outline-[var(--brand-primary)]"
+          className="min-w-[44px] min-h-[44px] rounded-[13px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--ink-primary)] disabled:opacity-40 flex items-center justify-center hover:border-[var(--brand-primary)] focus-visible:outline-2 focus-visible:outline-[var(--brand-primary)]"
         >
           <Minus size={15} aria-hidden="true" />
         </button>
@@ -154,7 +154,7 @@ function DurationStepper({
               commitDraft();
             }
           }}
-          className="w-full min-h-[44px] px-2 text-center rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-base font-mono-tabular font-semibold text-[var(--ink-primary)] focus:outline-none focus:border-[var(--brand-primary)]"
+          className="w-full min-h-[44px] px-2 text-center rounded-[13px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-base font-mono-tabular font-semibold text-[var(--ink-primary)] focus:outline-none focus:border-[var(--brand-primary)]"
         />
 
         <button
@@ -171,7 +171,7 @@ function DurationStepper({
               onChange(Math.min(max, value + step));
             }
           }}
-          className="min-w-[44px] min-h-[44px] rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--ink-primary)] disabled:opacity-40 flex items-center justify-center hover:border-[var(--brand-primary)] focus-visible:outline-2 focus-visible:outline-[var(--brand-primary)]"
+          className="min-w-[44px] min-h-[44px] rounded-[13px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--ink-primary)] disabled:opacity-40 flex items-center justify-center hover:border-[var(--brand-primary)] focus-visible:outline-2 focus-visible:outline-[var(--brand-primary)]"
         >
           <Plus size={15} aria-hidden="true" />
         </button>
@@ -265,9 +265,9 @@ export function PomodoroTimer({
     }
   };
 
-  // Progress ring geometry
-  const ringRadius = variant === 'full' ? 54 : 26;
-  const ringStroke = variant === 'full' ? 7 : 4.5;
+  // Progress ring geometry (generous inner clearance in full mode)
+  const ringRadius = variant === 'full' ? 78 : 26;
+  const ringStroke = variant === 'full' ? 8 : 5;
   const ringSize = (ringRadius + ringStroke) * 2;
   const circumference = 2 * Math.PI * ringRadius;
   const strokeDashoffset = circumference * (1 - progressRatio);
@@ -285,7 +285,7 @@ export function PomodoroTimer({
     <section
       aria-label="Pomodoro Focus Timer"
       onKeyDown={handleContainerKeyDown}
-      className={`bg-[var(--bg-surface)] rounded-[16px] border border-[var(--border-hairline)] ${
+      className={`bento-panel ${
         variant === 'full' ? 'p-5 sm:p-7 space-y-5' : 'p-5 space-y-4'
       }`}
     >
@@ -297,16 +297,18 @@ export function PomodoroTimer({
       {/* Header + Presets + Settings Toggle */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <div className="flex items-center gap-2">
-            <Timer size={18} className="text-[var(--brand-primary)]" aria-hidden="true" />
-            <h3 className="text-sm font-bold text-[var(--ink-primary)]">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="w-8 h-8 rounded-[10px] bg-[var(--brand-primary-soft)] text-[var(--brand-accent-ink)] inline-flex items-center justify-center shrink-0">
+              <Timer size={16} aria-hidden="true" />
+            </span>
+            <h3 className="text-base font-bold text-[var(--ink-primary)]">
               {variant === 'full' ? 'Single-Task Focus Mode' : 'Focus Pomodoro'}
             </h3>
-            <span className="px-2 py-0.5 rounded-md bg-[var(--brand-primary-soft)] text-[var(--brand-primary)] text-[11px] font-semibold">
+            <span className="px-2.5 py-0.5 rounded-full bg-[var(--pill-todo-bg)] text-[var(--pill-todo-ink)] text-[11px] font-semibold">
               {phaseTitle} · #{(session.completedFocusCount % settings.pomodoroSessionsBeforeLong) + 1}/{settings.pomodoroSessionsBeforeLong}
             </span>
           </div>
-          <p className="text-[11px] text-[var(--ink-muted)] mt-0.5 tabular-nums">
+          <p className="text-[11px] text-[var(--ink-muted)] mt-1 tabular-nums">
             Today&apos;s focus total: {todayMinutesLogged}m
           </p>
         </div>
@@ -316,9 +318,9 @@ export function PomodoroTimer({
           onClick={() => setSettingsOpen((prev) => !prev)}
           aria-expanded={settingsOpen}
           aria-label="Timer settings"
-          className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-semibold min-h-[44px] transition-colors ${
+          className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-[13px] border text-xs font-semibold min-h-[44px] transition-colors ${
             settingsOpen
-              ? 'border-[var(--brand-primary)] bg-[var(--brand-primary-soft)] text-[var(--brand-primary)]'
+              ? 'border-[var(--brand-primary)] bg-[var(--brand-primary-soft)] text-[var(--brand-accent-ink)]'
               : 'border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
           }`}
         >
@@ -329,7 +331,7 @@ export function PomodoroTimer({
 
       {/* Phase switcher when idle */}
       {!isActive && (
-        <div className="grid grid-cols-3 gap-1.5 p-1 rounded-xl bg-[var(--bg-subtle)] border border-[var(--border-hairline)]">
+        <div className="grid grid-cols-3 gap-1.5 p-1 rounded-full bg-[var(--bg-subtle)] border border-[var(--border-hairline)]">
           {(
             [
               { id: 'focus', label: `Focus (${settings.pomodoroFocusMin}m)` },
@@ -341,9 +343,9 @@ export function PomodoroTimer({
               key={p.id}
               type="button"
               onClick={() => resetSession(p.id)}
-              className={`min-h-[44px] px-2 rounded-lg text-xs font-semibold transition-colors ${
+              className={`min-h-[44px] px-2 rounded-full text-xs font-semibold transition-colors ${
                 session.phase === p.id
-                  ? 'bg-[var(--brand-primary)] text-white'
+                  ? 'bg-[var(--brand-primary)] text-[var(--brand-primary-ink)] shadow-xs'
                   : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
               }`}
             >
@@ -366,7 +368,7 @@ export function PomodoroTimer({
               const found = activeTasks.find((t) => t.id === e.target.value) ?? null;
               onSelectTask(found);
             }}
-            className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-base text-[var(--ink-primary)]"
+            className="w-full min-h-[44px] px-3.5 py-2.5 rounded-[14px] border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-base text-[var(--ink-primary)]"
           >
             {activeTasks.length === 0 && <option value="">No active tasks</option>}
             {activeTasks.map((t) => (
@@ -380,7 +382,7 @@ export function PomodoroTimer({
 
       {/* Main Countdown + Ring + Quick -5/+5 Adjusters */}
       <div
-        className={`rounded-xl bg-[var(--bg-subtle)] border border-[var(--border-hairline)] ${
+        className={`rounded-[18px] bg-[var(--bg-subtle)] border border-[var(--border-hairline)] ${
           variant === 'full'
             ? 'p-6 flex flex-col items-center text-center gap-4'
             : 'p-4 space-y-3'
@@ -407,7 +409,7 @@ export function PomodoroTimer({
                   cy={ringSize / 2}
                   r={ringRadius}
                   fill="none"
-                  stroke={session.phase === 'focus' ? 'var(--brand-primary)' : 'var(--success-ink)'}
+                  stroke={session.phase === 'focus' ? 'var(--brand-primary)' : 'var(--mint-stripe-b)'}
                   strokeWidth={ringStroke}
                   strokeLinecap="round"
                   strokeDasharray={circumference}
@@ -416,7 +418,7 @@ export function PomodoroTimer({
                 />
               </svg>
               {variant === 'full' && (
-                <span className="absolute text-[clamp(2rem,7vw,2.75rem)] font-bold font-mono-tabular text-[var(--ink-primary)]">
+                <span className="absolute text-[clamp(1.85rem,6vw,2.5rem)] font-bold font-mono-tabular text-[var(--ink-primary)] leading-none">
                   {formattedTime}
                 </span>
               )}
@@ -449,7 +451,7 @@ export function PomodoroTimer({
                   disabled={remainingMs <= 60_000}
                   onClick={() => adjustActiveMinutes(-5)}
                   aria-label="Decrease remaining time by 5 minutes"
-                  className="min-w-[44px] min-h-[44px] px-2.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-xs font-semibold tabular-nums disabled:opacity-40 hover:border-[var(--brand-primary)]"
+                  className="min-w-[44px] min-h-[44px] px-3 rounded-[13px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-xs font-semibold tabular-nums disabled:opacity-40 hover:border-[var(--brand-primary)]"
                 >
                   -5m
                 </button>
@@ -458,7 +460,7 @@ export function PomodoroTimer({
                   disabled={remainingMs >= maxRemainingMs}
                   onClick={() => adjustActiveMinutes(5)}
                   aria-label="Increase remaining time by 5 minutes"
-                  className="min-w-[44px] min-h-[44px] px-2.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-xs font-semibold tabular-nums disabled:opacity-40 hover:border-[var(--brand-primary)]"
+                  className="min-w-[44px] min-h-[44px] px-3 rounded-[13px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-xs font-semibold tabular-nums disabled:opacity-40 hover:border-[var(--brand-primary)]"
                 >
                   +5m
                 </button>
@@ -475,7 +477,7 @@ export function PomodoroTimer({
                       })
                     }
                     aria-label="Decrease focus time by 5 minutes"
-                    className="min-w-[44px] min-h-[44px] px-2.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-xs font-semibold tabular-nums disabled:opacity-40 hover:border-[var(--brand-primary)]"
+                    className="min-w-[44px] min-h-[44px] px-3 rounded-[13px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-xs font-semibold tabular-nums disabled:opacity-40 hover:border-[var(--brand-primary)]"
                   >
                     -5m
                   </button>
@@ -488,7 +490,7 @@ export function PomodoroTimer({
                       })
                     }
                     aria-label="Increase focus time by 5 minutes"
-                    className="min-w-[44px] min-h-[44px] px-2.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-xs font-semibold tabular-nums disabled:opacity-40 hover:border-[var(--brand-primary)]"
+                    className="min-w-[44px] min-h-[44px] px-3 rounded-[13px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-xs font-semibold tabular-nums disabled:opacity-40 hover:border-[var(--brand-primary)]"
                   >
                     +5m
                   </button>
@@ -504,7 +506,7 @@ export function PomodoroTimer({
             type="button"
             onClick={toggleStartPause}
             aria-label={isRunning ? 'Pause focus timer' : isPaused ? 'Resume focus timer' : 'Start focus timer'}
-            className="min-w-[44px] min-h-[44px] px-4 rounded-xl bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors"
+            className="min-w-[44px] min-h-[44px] px-5 rounded-[14px] bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-ink)] text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors"
           >
             {isRunning ? <Pause size={16} /> : <Play size={16} />}
             <span>{isRunning ? 'Pause' : isPaused ? 'Resume' : 'Start'}</span>
@@ -514,7 +516,7 @@ export function PomodoroTimer({
             type="button"
             onClick={() => resetSession()}
             aria-label="Reset focus timer"
-            className="min-w-[44px] min-h-[44px] px-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-xs font-semibold text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] inline-flex items-center justify-center gap-1.5"
+            className="min-w-[44px] min-h-[44px] px-3.5 rounded-[14px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-xs font-semibold text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] inline-flex items-center justify-center gap-1.5"
           >
             <RotateCcw size={15} />
             {variant === 'full' && <span>Reset</span>}
@@ -525,7 +527,7 @@ export function PomodoroTimer({
               type="button"
               onClick={skipBreak}
               aria-label="Skip break"
-              className="min-w-[44px] min-h-[44px] px-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-xs font-semibold text-[var(--ink-primary)] inline-flex items-center justify-center gap-1.5"
+              className="min-w-[44px] min-h-[44px] px-3.5 rounded-[14px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-xs font-semibold text-[var(--ink-primary)] inline-flex items-center justify-center gap-1.5"
             >
               <SkipForward size={15} />
               <span>Skip Break</span>
@@ -537,7 +539,7 @@ export function PomodoroTimer({
                 onClick={finishEarly}
                 aria-label="Stop and log focus session"
                 title="Finish early & log actual elapsed minutes"
-                className="min-w-[44px] min-h-[44px] px-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--success-bg)] text-[var(--success-ink)] text-xs font-semibold inline-flex items-center justify-center gap-1.5"
+                className="min-w-[44px] min-h-[44px] px-3.5 rounded-[14px] border border-[var(--mint-border)] bg-[var(--mint-bg)] text-[var(--mint-ink)] text-xs font-semibold inline-flex items-center justify-center gap-1.5"
               >
                 <CheckCircle2 size={15} />
                 <span>Finish &amp; Log</span>
@@ -549,7 +551,7 @@ export function PomodoroTimer({
             <button
               type="button"
               onClick={recordDistraction}
-              className="min-w-[44px] min-h-[44px] px-3 rounded-xl bg-[var(--q3-bg)] border border-[var(--q3-border)] text-[var(--q3-ink)] text-xs font-semibold inline-flex items-center justify-center gap-1.5"
+              className="min-w-[44px] min-h-[44px] px-3.5 rounded-[14px] bg-[var(--q3-bg)] border border-[var(--q3-border)] text-[var(--q3-ink)] text-xs font-semibold inline-flex items-center justify-center gap-1.5"
             >
               <AlertCircle size={15} />
               <span>I got distracted ({session.distractedCount})</span>
@@ -590,9 +592,9 @@ export function PomodoroTimer({
                     key={preset.id}
                     type="button"
                     onClick={() => applyPreset(preset.id)}
-                    className={`min-h-[44px] px-3 py-1.5 rounded-xl border text-xs font-semibold transition-colors ${
+                    className={`min-h-[44px] px-3.5 py-1.5 rounded-full border text-xs font-semibold transition-colors ${
                       activePreset === preset.id
-                        ? 'border-[var(--brand-primary)] bg-[var(--brand-primary-soft)] text-[var(--brand-primary)]'
+                        ? 'border-[var(--brand-primary)] bg-[var(--brand-primary)] text-[var(--brand-primary-ink)]'
                         : 'border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
                     }`}
                   >
@@ -601,9 +603,9 @@ export function PomodoroTimer({
                 )
               )}
               <span
-                className={`min-h-[44px] px-3 py-1.5 rounded-xl border text-xs font-semibold inline-flex items-center ${
+                className={`min-h-[44px] px-3.5 py-1.5 rounded-full border text-xs font-semibold inline-flex items-center ${
                   activePreset === ('custom' as TimerPresetId)
-                    ? 'border-[var(--brand-primary)] bg-[var(--brand-primary-soft)] text-[var(--brand-primary)]'
+                    ? 'border-[var(--brand-primary)] bg-[var(--brand-primary)] text-[var(--brand-primary-ink)]'
                     : 'border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--ink-muted)]'
                 }`}
               >

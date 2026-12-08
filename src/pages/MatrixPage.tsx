@@ -64,28 +64,28 @@ export function MatrixPage({
   });
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       {/* Header + Weekly Matrix Score Strip */}
-      <div className="bg-[var(--bg-surface)] rounded-[16px] border border-[var(--border-hairline)] p-5 sm:p-6 space-y-4">
+      <div className="bento-panel p-5 sm:p-6 space-y-4">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
           <div className="space-y-2">
             <div className="flex flex-wrap items-center gap-3">
-              <h1 className="text-2xl font-bold text-[var(--ink-primary)]">Eisenhower Matrix</h1>
+              <h1 className="fluid-h1 font-bold text-[var(--ink-primary)]">Eisenhower Matrix</h1>
               <button
                 type="button"
                 onClick={() => setExplainerOpen(true)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-xs font-semibold text-[var(--brand-primary)] hover:border-[var(--brand-primary)] min-h-[44px]"
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-xs font-semibold text-[var(--brand-accent-ink)] hover:border-[var(--brand-primary)] min-h-[44px]"
               >
                 <HelpCircle size={14} />
                 How 4 quadrants work
               </button>
-              <div className="inline-flex rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] p-0.5">
+              <div className="inline-flex rounded-full border border-[var(--border-hairline)] bg-[var(--bg-subtle)] p-1">
                 <button
                   type="button"
                   onClick={() => setViewMode('grid')}
-                  className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold min-h-[44px] ${
+                  className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold min-h-[44px] transition-colors ${
                     viewMode === 'grid'
-                      ? 'bg-[var(--brand-primary)] text-white'
+                      ? 'bg-[var(--brand-primary)] text-[var(--brand-primary-ink)]'
                       : 'text-[var(--ink-secondary)]'
                   }`}
                 >
@@ -95,9 +95,9 @@ export function MatrixPage({
                 <button
                   type="button"
                   onClick={() => setViewMode('list')}
-                  className={`inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold min-h-[44px] ${
+                  className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold min-h-[44px] transition-colors ${
                     viewMode === 'list'
-                      ? 'bg-[var(--brand-primary)] text-white'
+                      ? 'bg-[var(--brand-primary)] text-[var(--brand-primary-ink)]'
                       : 'text-[var(--ink-secondary)]'
                   }`}
                 >
@@ -116,19 +116,20 @@ export function MatrixPage({
               label="Q2 Planning Share"
               valueText={`${q2Ratio}% (${byQuadrant('Q2').length} tasks)`}
               percentage={q2Ratio}
-              accentColor="var(--brand-primary)"
               helperText="Aim for >= 40% of active tasks in Q2."
             />
           </div>
         </div>
 
         {/* Weekly Matrix Score Strip */}
-        <div className="rounded-xl bg-[var(--bg-subtle)] border border-[var(--border-hairline)] px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs font-semibold tabular-nums">
+        <div className="rounded-[16px] bg-[var(--bg-subtle)] border border-[var(--border-hairline)] px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs font-semibold tabular-nums">
           <span className="text-[var(--ink-primary)]">
             {weekly.quadrantPct.Q1}% Q1, {weekly.quadrantPct.Q2}% Q2, {weekly.quadrantPct.Q3}% Q3,{' '}
             {weekly.quadrantPct.Q4}% Q4.
           </span>
-          <span className="text-[var(--brand-primary)]">Goal: raise Q2.</span>
+          <span className="px-2.5 py-1 rounded-full bg-[var(--pill-todo-bg)] text-[var(--pill-todo-ink)]">
+            Goal: raise Q2
+          </span>
         </div>
       </div>
 
@@ -139,7 +140,7 @@ export function MatrixPage({
       />
 
       {viewMode === 'grid' ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5">
           {(['Q1', 'Q2', 'Q3', 'Q4'] as Quadrant[]).map((q) => (
             <QuadrantCard
               key={q}
@@ -156,7 +157,7 @@ export function MatrixPage({
           ))}
         </div>
       ) : (
-        <div className="bg-[var(--bg-surface)] rounded-[16px] border border-[var(--border-hairline)] p-5 space-y-5">
+        <div className="bento-panel p-5 space-y-5">
           {(['Q1', 'Q2', 'Q3', 'Q4'] as Quadrant[]).map((q) => {
             const list = byQuadrant(q);
             const meta = QUADRANT_META[q];
@@ -169,7 +170,7 @@ export function MatrixPage({
                   <button
                     type="button"
                     onClick={() => onOpenQuickAdd(q)}
-                    className="text-xs font-semibold text-[var(--brand-primary)] hover:underline"
+                    className="min-h-[44px] px-2 text-xs font-semibold text-[var(--brand-accent-ink)] hover:underline"
                   >
                     + Add {q}
                   </button>

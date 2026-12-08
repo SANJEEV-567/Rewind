@@ -90,7 +90,7 @@ export function QuadrantCard({
       onDragLeave={() => setIsDragOver(false)}
       onDrop={handleDrop}
       aria-label={`${meta.code} ${meta.label}`}
-      className={`flex flex-col rounded-[16px] bg-[var(--bg-surface)] border transition-all ${
+      className={`flex flex-col bento-panel transition-all ${
         isDragOver || highlighted
           ? 'border-[var(--brand-primary)] ring-2 ring-[var(--brand-primary)]/20'
           : quadrant === 'Q2'
@@ -99,22 +99,22 @@ export function QuadrantCard({
       }`}
     >
       {/* Quadrant Header */}
-      <div className={`px-4 py-3.5 rounded-t-[15px] border-b ${theme.headerBg} ${theme.border}`}>
+      <div className={`px-5 py-4 rounded-t-[23px] border-b ${theme.headerBg} ${theme.border}`}>
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
             <Icon size={17} className={`${theme.headerText} shrink-0`} />
-            <h2 className={`text-sm font-bold truncate ${theme.headerText}`}>
+            <h2 className={`text-[15px] font-bold truncate ${theme.headerText}`}>
               {meta.code} · {meta.label}
             </h2>
             {quadrant === 'Q2' && (
-              <span className="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-[var(--brand-primary)] text-white shrink-0">
+              <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-[var(--brand-primary)] text-[var(--brand-primary-ink)] shrink-0">
                 Focus
               </span>
             )}
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
-            <span className={`text-xs font-bold tabular-nums ${theme.headerText}`}>
+            <span className={`px-2 py-0.5 rounded-full bg-[var(--bg-surface)]/80 text-xs font-bold tabular-nums ${theme.headerText}`}>
               {tasks.length}
             </span>
             {onQuickAddInQuadrant && (
@@ -122,9 +122,9 @@ export function QuadrantCard({
                 type="button"
                 onClick={() => onQuickAddInQuadrant(quadrant)}
                 aria-label={`Add task to ${meta.code}`}
-                className={`min-w-[44px] min-h-[44px] -my-1.5 rounded-lg flex items-center justify-center bg-[var(--bg-surface)]/80 ${theme.headerText} hover:bg-[var(--bg-surface)] transition-colors`}
+                className={`min-w-[44px] min-h-[44px] -my-1.5 rounded-[13px] border border-[var(--border-hairline)] flex items-center justify-center bg-[var(--bg-surface)] ${theme.headerText} hover:scale-[1.03] transition-transform`}
               >
-                <Plus size={15} />
+                <Plus size={16} />
               </button>
             )}
           </div>
@@ -133,15 +133,15 @@ export function QuadrantCard({
       </div>
 
       {/* Quadrant Task Dropzone */}
-      <div className="p-3.5 space-y-2.5 flex-1 min-h-[180px]">
+      <div className="p-4 space-y-2.5 flex-1 min-h-[180px]">
         {tasks.length === 0 ? (
-          <div className="h-full min-h-[140px] rounded-xl border border-dashed border-[var(--border-hairline)] flex flex-col items-center justify-center text-center p-4">
+          <div className="h-full min-h-[140px] rounded-[18px] border border-dashed border-[var(--border-hairline)] bg-[var(--bg-subtle)]/40 flex flex-col items-center justify-center text-center p-4">
             <p className="text-xs font-medium text-[var(--ink-muted)]">{meta.description}</p>
             {onQuickAddInQuadrant && (
               <button
                 type="button"
                 onClick={() => onQuickAddInQuadrant(quadrant)}
-                className="mt-2.5 min-h-[44px] px-3 text-xs font-semibold text-[var(--brand-primary)] hover:underline"
+                className="mt-2.5 min-h-[44px] px-4 rounded-full bg-[var(--bg-surface)] border border-[var(--border-hairline)] text-xs font-semibold text-[var(--ink-primary)] hover:border-[var(--brand-primary)]"
               >
                 + Add to {meta.code}
               </button>

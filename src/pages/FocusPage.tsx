@@ -52,8 +52,8 @@ export function FocusPage({ state, timerController }: FocusPageProps) {
 
       {/* Hide extra summary while running so single-task view stays distraction-free */}
       {!isRunning && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <section className="bg-[var(--bg-surface)] rounded-[16px] border border-[var(--border-hairline)] p-5 space-y-3">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          <section className="bento-panel p-5 sm:p-6 space-y-3.5">
             <h2 className="text-base font-bold text-[var(--ink-primary)]">
               Today&apos;s Time by Quadrant ({todayTotal}m total)
             </h2>
@@ -61,7 +61,7 @@ export function FocusPage({ state, timerController }: FocusPageProps) {
               {(['Q1', 'Q2', 'Q3', 'Q4'] as Quadrant[]).map((q) => (
                 <div
                   key={q}
-                  className="p-3 rounded-xl bg-[var(--bg-subtle)] border border-[var(--border-hairline)] flex items-center justify-between text-xs"
+                  className="p-3.5 rounded-[16px] bg-[var(--bg-subtle)] border border-[var(--border-hairline)] flex items-center justify-between text-xs"
                 >
                   <span className="font-semibold text-[var(--ink-secondary)]">
                     {q} · {QUADRANT_META[q].label}
@@ -74,16 +74,18 @@ export function FocusPage({ state, timerController }: FocusPageProps) {
             </div>
           </section>
 
-          <section className="bg-[var(--bg-surface)] rounded-[16px] border border-[var(--border-hairline)] p-5 space-y-3">
+          <section className="bento-panel p-5 sm:p-6 space-y-3.5">
             <h2 className="text-base font-bold text-[var(--ink-primary)]">Today&apos;s Time by Task</h2>
             {byTask.size === 0 ? (
-              <p className="text-xs text-[var(--ink-muted)]">No focus sessions logged today yet.</p>
+              <p className="text-xs text-[var(--ink-muted)] py-4 text-center rounded-[16px] border border-dashed border-[var(--border-hairline)]">
+                No focus sessions logged today yet.
+              </p>
             ) : (
               <div className="space-y-2">
                 {Array.from(byTask.values()).map((item) => (
                   <div
                     key={item.title}
-                    className="p-3 rounded-xl bg-[var(--bg-subtle)] border border-[var(--border-hairline)] flex items-center justify-between gap-2 text-xs"
+                    className="p-3.5 rounded-[16px] bg-[var(--bg-subtle)] border border-[var(--border-hairline)] flex items-center justify-between gap-2 text-xs"
                   >
                     <span className="font-semibold text-[var(--ink-primary)] truncate">
                       [{item.quadrant}] {item.title}

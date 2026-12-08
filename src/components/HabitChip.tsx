@@ -20,10 +20,10 @@ export function HabitChip({
 
   return (
     <div
-      className={`flex items-center justify-between gap-3 p-3.5 rounded-[14px] border transition-colors ${
+      className={`flex items-center justify-between gap-3 p-3.5 rounded-[16px] border transition-colors ${
         isMet
-          ? 'bg-[var(--success-bg)] border-emerald-300/60 dark:border-emerald-800/60'
-          : 'bg-[var(--bg-surface)] border-[var(--border-hairline)]'
+          ? 'bg-[var(--success-bg)] border-[var(--mint-border)]'
+          : 'bg-[var(--bg-subtle)]/75 border-[var(--border-hairline)] hover:bg-[var(--bg-surface)]'
       }`}
     >
       <div className="min-w-0 flex-1">
@@ -35,7 +35,7 @@ export function HabitChip({
             {todayValue}/{habit.targetPerDay} today
           </span>
           <span aria-hidden="true">·</span>
-          <span className="inline-flex items-center gap-1 font-medium text-amber-600 dark:text-amber-400">
+          <span className="inline-flex items-center gap-1 font-medium text-[var(--q3-ink)]">
             <Flame size={12} />
             {streak}d streak
           </span>
@@ -48,7 +48,7 @@ export function HabitChip({
             type="button"
             onClick={() => onResetToday(habit.id)}
             aria-label={`Reset ${habit.name} count for today`}
-            className="min-h-[44px] min-w-[44px] px-2 text-xs font-medium text-[var(--ink-muted)] hover:text-[var(--ink-primary)] rounded-lg"
+            className="min-h-[44px] min-w-[44px] px-2 text-xs font-medium text-[var(--ink-muted)] hover:text-[var(--ink-primary)] rounded-[12px]"
           >
             Undo
           </button>
@@ -57,10 +57,10 @@ export function HabitChip({
           type="button"
           onClick={() => onIncrement(habit.id)}
           aria-label={isMet ? `${habit.name} goal reached` : `Log progress for ${habit.name}`}
-          className={`min-w-[44px] min-h-[44px] rounded-xl flex items-center justify-center transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand-primary)] ${
+          className={`min-w-[44px] min-h-[44px] rounded-[13px] flex items-center justify-center transition-all focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--brand-primary)] ${
             isMet
-              ? 'bg-[var(--success-ink)] text-white'
-              : 'bg-[var(--brand-primary-soft)] text-[var(--brand-primary)] hover:bg-[var(--brand-primary)] hover:text-white'
+              ? 'bg-[var(--mint-bg)] text-[var(--mint-ink)] border border-[var(--mint-border)]'
+              : 'bg-[var(--brand-primary-soft)] text-[var(--brand-accent-ink)] hover:bg-[var(--brand-primary)] hover:text-[var(--brand-primary-ink)]'
           }`}
         >
           {isMet ? <Check size={18} strokeWidth={2.6} /> : <Plus size={18} strokeWidth={2.4} />}

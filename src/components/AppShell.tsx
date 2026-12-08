@@ -7,6 +7,7 @@ import {
   Flame,
   HelpCircle,
   LayoutGrid,
+  LogOut,
   MessageSquarePlus,
   Moon,
   MoonStar,
@@ -35,6 +36,8 @@ interface AppShellProps {
   isOnline: boolean;
   syncStatus?: 'offline' | 'syncing' | 'synced';
   pendingSyncCount: number;
+  userName?: string;
+  activeTaskCount?: number;
   onNavigate: (route: RoutePath) => void;
   onSearchChange: (value: string) => void;
   onToggleTheme: () => void;
@@ -50,20 +53,23 @@ interface AppShellProps {
     }[]
   ) => void;
   onOpenFeedback: () => void;
+  onLogout?: () => void;
   children: React.ReactNode;
 }
 
-const NAV_ITEMS: { route: RoutePath; label: string; icon: typeof CheckSquare }[] = [
+const PRIMARY_NAV: { route: RoutePath; label: string; icon: typeof CheckSquare }[] = [
   { route: '/today', label: 'Today', icon: CheckSquare },
   { route: '/matrix', label: 'Matrix', icon: LayoutGrid },
   { route: '/plan', label: 'Planner', icon: CalendarClock },
   { route: '/focus', label: 'Focus', icon: Timer },
+];
+
+const TRACKING_NAV: { route: RoutePath; label: string; icon: typeof CheckSquare }[] = [
   { route: '/habits', label: 'Habits', icon: Flame },
   { route: '/review', label: 'Review', icon: MoonStar },
   { route: '/week', label: 'Week', icon: BarChart3 },
   { route: '/insights', label: 'Insights', icon: Compass },
   { route: '/goals', label: 'Goals', icon: Target },
-  { route: '/settings', label: 'Settings', icon: Settings },
 ];
 
 const MORE_ITEMS: { route: RoutePath; label: string; icon: typeof CheckSquare }[] = [
@@ -78,6 +84,14 @@ const MORE_ITEMS: { route: RoutePath; label: string; icon: typeof CheckSquare }[
 
 const MORE_ROUTES = new Set<RoutePath>([...MORE_ITEMS.map((item) => item.route), '/changelog']);
 
+function getInitials(name?: string): string {
+  const cleaned = (name || '').trim();
+  if (!cleaned) return 'U';
+  const parts = cleaned.split(/\s+/).filter(Boolean);
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+}
+
 export function AppShell({
   route,
   theme,
@@ -85,12 +99,15 @@ export function AppShell({
   isOnline,
   syncStatus = 'synced',
   pendingSyncCount,
+  userName,
+  activeTaskCount = 0,
   onNavigate,
   onSearchChange,
   onToggleTheme,
   onOpenQuickAdd,
   onCreateTasks,
   onOpenFeedback,
+  onLogout,
   children,
 }: AppShellProps) {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
@@ -129,15 +146,54 @@ export function AppShell({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [onNavigate, onOpenQuickAdd]);
 
-  return (
-    <div className="min-h-dvh bg-[var(--bg-canvas)] text-[var(--ink-primary)] flex overflow-x-clip">
-      {/* Desktop & Laptop Left Sidebar */}
-      <aside
-        className={`hidden lg:flex flex-col shrink-0 z-[var(--z-header)] border-r border-[var(--border-hairline)] bg-[var(--bg-surface)] sticky top-0 h-dvh transition-all duration-150 ${
-          sidebarCollapsed ? 'w-20' : 'w-60'
+  const initials = getInitials(userName);
+
+  const renderSidebarButton = (
+    item: { route: RoutePath; label: string; icon: typeof CheckSquare },
+    badgeCount?: number
+  ) => {
+    const Icon = item.icon;
+    const active = route === item.route;
+    return (
+      <button
+        key={item.route}
+        type="button"
+        onClick={() => onNavigate(item.route)}
+        title={sidebarCollapsed ? item.label : undefined}
+        className={`w-full flex items-center justify-between gap-2.5 px-3 py-2 rounded-[14px] text-sm font-semibold transition-colors min-h-[44px] focus-visible:outline-2 focus-visible:outline-[var(--brand-primary)] ${
+          active
+            ? 'bg-[var(--brand-primary)] text-[var(--brand-primary-ink)] shadow-xs'
+            : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:bg-[var(--bg-subtle)]'
         }`}
       >
-        <div className="h-16 px-4 flex items-center justify-between border-b border-[var(--border-hairline)]">
+        <span className="flex items-center gap-3 min-w-0">
+          <Icon size={17} className="shrink-0" strokeWidth={1.9} />
+          {!sidebarCollapsed && <span className="truncate">{item.label}</span>}
+        </span>
+        {!sidebarCollapsed && typeof badgeCount === 'number' && badgeCount > 0 && (
+          <span
+            className={`px-2 py-0.5 rounded-full text-[11px] font-bold tabular-nums shrink-0 ${
+              active
+                ? 'bg-[var(--lavender-bg)] text-[var(--lavender-card-ink)]'
+                : 'bg-[var(--pill-todo-bg)] text-[var(--pill-todo-ink)]'
+            }`}
+          >
+            {badgeCount}
+          </span>
+        )}
+      </button>
+    );
+  };
+
+  return (
+    <div className="min-h-dvh bg-[var(--bg-canvas)] text-[var(--ink-primary)] flex overflow-x-clip lg:p-4 lg:gap-4">
+      {/* Desktop & Laptop Floating Bento Sidebar Island */}
+      <aside
+        className={`hidden lg:flex flex-col shrink-0 z-[var(--z-header)] bento-panel sticky top-4 h-[calc(100dvh-2rem)] transition-all duration-150 ${
+          sidebarCollapsed ? 'w-20' : 'w-[232px]'
+        }`}
+      >
+        <div className="px-4 pt-4 pb-3 flex items-center justify-between gap-2">
           <Logo
             variant={sidebarCollapsed ? 'mark' : 'lockup'}
             size="md"
@@ -148,47 +204,52 @@ export function AppShell({
             type="button"
             onClick={() => setSidebarCollapsed((prev) => !prev)}
             aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-            className="min-w-[44px] min-h-[44px] rounded-lg flex items-center justify-center text-[var(--ink-muted)] hover:text-[var(--ink-primary)] hover:bg-[var(--bg-subtle)]"
+            className="min-w-[44px] min-h-[44px] rounded-[12px] flex items-center justify-center text-[var(--ink-muted)] hover:text-[var(--ink-primary)] hover:bg-[var(--bg-subtle)] transition-colors"
           >
             {sidebarCollapsed ? <PanelLeftOpen size={18} /> : <PanelLeftClose size={18} />}
           </button>
         </div>
 
-        <nav className="flex-1 p-3 space-y-1 overflow-y-auto" aria-label="Main workspace navigation">
-          {NAV_ITEMS.map((item) => {
-            const Icon = item.icon;
-            const active = route === item.route;
-            return (
-              <button
-                key={item.route}
-                type="button"
-                onClick={() => onNavigate(item.route)}
-                title={sidebarCollapsed ? item.label : undefined}
-                className={`w-full flex items-center gap-3 px-3 py-2 rounded-xl text-sm font-semibold transition-colors min-h-[44px] focus-visible:outline-2 focus-visible:outline-[var(--brand-primary)] ${
-                  active
-                    ? 'bg-[var(--brand-primary)] text-white shadow-xs'
-                    : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:bg-[var(--bg-subtle)]'
-                }`}
-              >
-                <Icon size={17} className="shrink-0" />
-                {!sidebarCollapsed && <span className="truncate">{item.label}</span>}
-              </button>
-            );
-          })}
+        <nav className="flex-1 px-3 py-1 space-y-1 overflow-y-auto" aria-label="Main workspace navigation">
+          <div className="space-y-1">
+            {PRIMARY_NAV.map((item) =>
+              renderSidebarButton(item, item.route === '/today' ? activeTaskCount : undefined)
+            )}
+          </div>
+
+          <div className="my-2.5 border-t border-[var(--border-hairline)]/80" />
+
+          <div className="space-y-1">
+            {TRACKING_NAV.map((item) => renderSidebarButton(item))}
+          </div>
         </nav>
 
-        <div className="p-3 border-t border-[var(--border-hairline)] space-y-1">
+        <div className="p-3 border-t border-[var(--border-hairline)]/80 space-y-1">
+          <button
+            type="button"
+            onClick={() => onNavigate('/settings')}
+            title={sidebarCollapsed ? 'Settings' : undefined}
+            className={`w-full flex items-center gap-3 px-3 py-2 rounded-[14px] text-sm font-semibold min-h-[44px] transition-colors ${
+              route === '/settings'
+                ? 'bg-[var(--brand-primary)] text-[var(--brand-primary-ink)]'
+                : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:bg-[var(--bg-subtle)]'
+            }`}
+          >
+            <Settings size={17} className="shrink-0" strokeWidth={1.9} />
+            {!sidebarCollapsed && <span>Settings</span>}
+          </button>
+
           <button
             type="button"
             onClick={() => onNavigate('/help')}
             title={sidebarCollapsed ? 'Help & FAQ' : undefined}
-            className={`w-full flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-semibold min-h-[44px] ${
+            className={`w-full flex items-center gap-3 px-3 py-2 rounded-[14px] text-xs font-semibold min-h-[44px] transition-colors ${
               route === '/help'
-                ? 'bg-[var(--brand-primary)] text-white'
+                ? 'bg-[var(--brand-primary)] text-[var(--brand-primary-ink)]'
                 : 'text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)]'
             }`}
           >
-            <HelpCircle size={17} className="shrink-0" />
+            <HelpCircle size={16} className="shrink-0" strokeWidth={1.9} />
             {!sidebarCollapsed && <span>Help &amp; FAQ</span>}
           </button>
 
@@ -196,25 +257,30 @@ export function AppShell({
             type="button"
             onClick={onOpenFeedback}
             title={sidebarCollapsed ? 'Send Feedback' : undefined}
-            className="w-full flex items-center gap-3 px-3 py-2 rounded-xl text-xs font-semibold text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] min-h-[44px]"
+            className="w-full flex items-center gap-3 px-3 py-2 rounded-[14px] text-xs font-semibold text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] min-h-[44px] transition-colors"
           >
-            <MessageSquarePlus size={17} className="shrink-0" />
+            <MessageSquarePlus size={16} className="shrink-0" strokeWidth={1.9} />
             {!sidebarCollapsed && <span>Feedback / Bug</span>}
           </button>
 
-          {!sidebarCollapsed && (
-            <div className="px-3 pt-2 text-[11px] text-[var(--ink-muted)] space-y-0.5">
-              <p className="font-semibold text-[var(--ink-secondary)]">Shortcuts</p>
-              <p>N: New · /: Search · 1–4: Q1–Q4</p>
-            </div>
+          {onLogout && (
+            <button
+              type="button"
+              onClick={onLogout}
+              title={sidebarCollapsed ? 'Log out' : undefined}
+              className="w-full flex items-center gap-3 px-3 py-2 rounded-[14px] text-xs font-semibold text-[var(--ink-muted)] hover:text-[var(--ink-primary)] hover:bg-[var(--bg-subtle)] min-h-[44px] transition-colors"
+            >
+              <LogOut size={16} className="shrink-0" strokeWidth={1.9} />
+              {!sidebarCollapsed && <span>Log out</span>}
+            </button>
           )}
         </div>
       </aside>
 
-      {/* Main Content Area */}
-      <div className="flex-1 min-w-0 flex flex-col pb-[calc(5.5rem+env(safe-area-inset-bottom,0px))] lg:pb-8">
-        {/* Top Bar */}
-        <header className="sticky top-0 z-[var(--z-header)] min-h-16 pt-[env(safe-area-inset-top,0px)] bg-[var(--bg-surface)]/95 backdrop-blur-md border-b border-[var(--border-hairline)] px-3 sm:px-6 flex items-center justify-between gap-2 sm:gap-4">
+      {/* Main Content Column */}
+      <div className="flex-1 min-w-0 flex flex-col pb-[calc(5.75rem+env(safe-area-inset-bottom,0px))] lg:pb-6">
+        {/* Top Floating Utility Strip */}
+        <header className="sticky top-2 sm:top-3 lg:top-4 z-[var(--z-header)] mx-3 sm:mx-5 lg:mx-0 mt-2 sm:mt-3 lg:mt-0 pt-[env(safe-area-inset-top,0px)] bento-panel px-2.5 sm:px-4 py-2 flex items-center justify-between gap-2 sm:gap-3">
           <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
             <div className="hidden sm:inline-flex lg:hidden shrink-0">
               <Logo variant="lockup" size="sm" isAuthenticated onNavigate={onNavigate} />
@@ -223,11 +289,14 @@ export function AppShell({
               <Logo variant="mark" size="sm" isAuthenticated onNavigate={onNavigate} />
             </div>
 
-            <div className="relative max-w-sm w-full min-w-0">
-              <Search
-                size={15}
-                className="absolute left-3 top-1/2 -translate-y-1/2 text-[var(--ink-muted)] pointer-events-none"
-              />
+            {/* Search Input styled with reference dark squircle icon badge */}
+            <div className="relative flex items-center max-w-md w-full min-w-0 rounded-[14px] border border-[var(--border-hairline)] bg-[var(--bg-subtle)] p-0.5 focus-within:border-[var(--brand-primary)] transition-colors">
+              <span
+                aria-hidden="true"
+                className="w-9 h-9 rounded-[11px] bg-[var(--brand-primary)] text-[var(--brand-primary-ink)] flex items-center justify-center shrink-0"
+              >
+                <Search size={15} strokeWidth={2.2} />
+              </span>
               <input
                 ref={searchInputRef}
                 type="search"
@@ -235,16 +304,16 @@ export function AppShell({
                 onChange={(e) => onSearchChange(e.target.value)}
                 placeholder="Search (/)..."
                 aria-label="Search tasks"
-                className="w-full pl-9 pr-3 py-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-base text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:outline-none focus:border-[var(--brand-primary)] min-h-[44px]"
+                className="w-full pl-2.5 pr-2.5 py-1.5 bg-transparent text-base text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:outline-none min-h-[40px]"
               />
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             {!isOnline ? (
               <span
                 role="status"
-                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[var(--q3-bg)] text-[var(--q3-ink)] text-xs font-semibold"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-[var(--q3-bg)] text-[var(--q3-ink)] text-xs font-semibold"
               >
                 <Logo variant="mono" size="sm" decorative className="hidden xl:inline-flex" />
                 <WifiOff size={13} />
@@ -254,49 +323,72 @@ export function AppShell({
             ) : syncStatus === 'syncing' ? (
               <span
                 role="status"
-                className="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[var(--brand-primary-soft)] text-[var(--brand-primary)] text-xs font-semibold"
+                className="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[var(--pill-todo-bg)] text-[var(--pill-todo-ink)] text-xs font-semibold"
               >
                 Syncing...
               </span>
             ) : (
               <span
                 role="status"
-                className="hidden xl:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[var(--success-bg)] text-[var(--success-ink)] text-xs font-semibold"
+                className="hidden xl:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[var(--success-bg)] text-[var(--success-ink)] text-xs font-semibold"
               >
                 Synced
               </span>
             )}
 
+            {/* Theme toggle inside reference soft lavender squircle */}
             <button
               type="button"
               onClick={onToggleTheme}
               aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-              className="min-w-[44px] min-h-[44px] rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] flex items-center justify-center transition-colors shrink-0"
+              className="min-w-[44px] min-h-[44px] rounded-[14px] bg-[var(--brand-primary-soft)] text-[var(--brand-accent-ink)] hover:brightness-95 flex items-center justify-center transition-all shrink-0"
             >
-              {theme === 'dark' ? <Sun size={16} /> : <Moon size={16} />}
+              {theme === 'dark' ? <Sun size={17} /> : <Moon size={17} />}
             </button>
+
+            {/* User Profile Pill (real initials & display name, navigates to Settings) */}
+            {userName && (
+              <button
+                type="button"
+                onClick={() => onNavigate('/settings')}
+                aria-label="Open profile settings"
+                className="hidden md:inline-flex items-center gap-2 pl-1.5 pr-3 py-1 rounded-[14px] border border-[var(--border-hairline)] bg-[var(--bg-subtle)] hover:border-[var(--brand-primary)]/40 min-h-[44px] transition-colors shrink-0"
+              >
+                <span className="w-8 h-8 rounded-full bg-[var(--mint-bg)] text-[var(--mint-ink)] text-xs font-bold flex items-center justify-center shrink-0 tabular-nums">
+                  {initials}
+                </span>
+                <span className="text-left leading-tight max-w-[112px]">
+                  <span className="block text-xs font-bold text-[var(--ink-primary)] truncate">
+                    {userName}
+                  </span>
+                  <span className="block text-[10px] text-[var(--ink-muted)] truncate">
+                    Workspace
+                  </span>
+                </span>
+              </button>
+            )}
 
             <button
               type="button"
               onClick={onOpenQuickAdd}
               aria-label="Quick Add"
-              className="sm:hidden inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-xl bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-white shrink-0 transition-colors"
+              className="sm:hidden inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-[14px] bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-ink)] shrink-0 transition-colors"
             >
-              <Plus size={18} strokeWidth={2.5} />
+              <Plus size={18} strokeWidth={2.4} />
             </button>
 
             <button
               type="button"
               onClick={onOpenQuickAdd}
-              className="hidden sm:inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-white text-sm font-semibold whitespace-nowrap shrink-0 min-h-[44px] transition-colors"
+              className="hidden sm:inline-flex items-center gap-1.5 px-4 py-2 rounded-[14px] bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-ink)] text-sm font-semibold whitespace-nowrap shrink-0 min-h-[44px] transition-colors"
             >
-              <Plus size={16} strokeWidth={2.5} />
+              <Plus size={16} strokeWidth={2.4} />
               Quick Add
             </button>
           </div>
         </header>
 
-        <main className="flex-1 w-full max-w-[1440px] mx-auto px-3 sm:px-6 xl:px-8 pt-4 sm:pt-7 min-w-0">
+        <main className="flex-1 w-full max-w-[1440px] mx-auto px-3 sm:px-5 lg:px-0 pt-4 sm:pt-5 min-w-0">
           <GlobalQuickAddBar
             onCreateTasks={onCreateTasks}
             onOpenDetailedModal={onOpenQuickAdd}
@@ -305,16 +397,51 @@ export function AppShell({
         </main>
       </div>
 
-      {/* Tablet & Mobile Bottom Tab Bar (>=44px targets, 5 core tabs) */}
+      {/* Tablet & Mobile Bottom Floating Dock (5 tabs + centered + button, >=44px targets down to 280px) */}
       <nav
-        className="lg:hidden fixed bottom-0 left-0 right-0 z-[var(--z-tabbar)] bg-[var(--bg-surface)]/95 backdrop-blur-md border-t border-[var(--border-hairline)] px-1.5 pb-[env(safe-area-inset-bottom,0px)]"
+        className="lg:hidden fixed bottom-0 left-0 right-0 z-[var(--z-tabbar)] bg-[var(--bg-surface)]/95 backdrop-blur-md border-t border-[var(--border-hairline)] shadow-[0_-4px_20px_rgba(17,24,39,0.06)] px-1 pb-[env(safe-area-inset-bottom,0px)]"
         aria-label="Mobile and tablet navigation"
       >
-        <div className="max-w-lg mx-auto h-16 grid grid-cols-5 items-center gap-0.5">
+        <div className="max-w-lg mx-auto h-15 grid grid-cols-6 items-center gap-0">
           {(
             [
               { route: '/today', label: 'Today', icon: CheckSquare },
               { route: '/matrix', label: 'Matrix', icon: LayoutGrid },
+            ] as const
+          ).map((item) => {
+            const Icon = item.icon;
+            const active = route === item.route && !moreOpen;
+            return (
+              <button
+                key={item.route}
+                type="button"
+                onClick={() => {
+                  setMoreOpen(false);
+                  onNavigate(item.route);
+                }}
+                className={`min-w-[44px] min-h-[44px] flex flex-col items-center justify-center rounded-[12px] transition-colors ${
+                  active ? 'text-[var(--ink-primary)] font-bold' : 'text-[var(--ink-muted)]'
+                }`}
+              >
+                <Icon size={19} strokeWidth={active ? 2.3 : 1.8} />
+                <span className="text-[10px] mt-0.5 leading-none">{item.label}</span>
+              </button>
+            );
+          })}
+
+          <div className="flex items-center justify-center">
+            <button
+              type="button"
+              onClick={onOpenQuickAdd}
+              aria-label="Add task"
+              className="min-w-[44px] min-h-[44px] w-11 h-11 rounded-[14px] bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-ink)] shadow-sm flex items-center justify-center transition-colors"
+            >
+              <Plus size={20} strokeWidth={2.5} />
+            </button>
+          </div>
+
+          {(
+            [
               { route: '/focus', label: 'Focus', icon: Timer },
               { route: '/review', label: 'Review', icon: MoonStar },
             ] as const
@@ -329,12 +456,12 @@ export function AppShell({
                   setMoreOpen(false);
                   onNavigate(item.route);
                 }}
-                className={`min-w-[44px] min-h-[44px] flex flex-col items-center justify-center rounded-xl transition-colors ${
-                  active ? 'text-[var(--brand-primary)] font-semibold' : 'text-[var(--ink-muted)]'
+                className={`min-w-[44px] min-h-[44px] flex flex-col items-center justify-center rounded-[12px] transition-colors ${
+                  active ? 'text-[var(--ink-primary)] font-bold' : 'text-[var(--ink-muted)]'
                 }`}
               >
-                <Icon size={20} />
-                <span className="text-[11px] mt-0.5 leading-none">{item.label}</span>
+                <Icon size={19} strokeWidth={active ? 2.3 : 1.8} />
+                <span className="text-[10px] mt-0.5 leading-none">{item.label}</span>
               </button>
             );
           })}
@@ -344,14 +471,14 @@ export function AppShell({
             onClick={() => setMoreOpen((prev) => !prev)}
             aria-expanded={moreOpen}
             aria-controls="mobile-more-sheet"
-            className={`min-w-[44px] min-h-[44px] flex flex-col items-center justify-center rounded-xl transition-colors ${
+            className={`min-w-[44px] min-h-[44px] flex flex-col items-center justify-center rounded-[12px] transition-colors ${
               moreOpen || MORE_ROUTES.has(route)
-                ? 'text-[var(--brand-primary)] font-semibold'
+                ? 'text-[var(--ink-primary)] font-bold'
                 : 'text-[var(--ink-muted)]'
             }`}
           >
-            <MoreHorizontal size={20} />
-            <span className="text-[11px] mt-0.5 leading-none">More</span>
+            <MoreHorizontal size={19} />
+            <span className="text-[10px] mt-0.5 leading-none">More</span>
           </button>
         </div>
       </nav>
@@ -359,7 +486,7 @@ export function AppShell({
       {/* Mobile & Tablet "More" Bottom Sheet */}
       {moreOpen && (
         <div
-          className="lg:hidden fixed inset-0 z-[var(--z-modal)] bg-[#101828]/50 backdrop-blur-xs flex items-end justify-center"
+          className="lg:hidden fixed inset-0 z-[var(--z-modal)] bg-[#18191D]/50 backdrop-blur-xs flex items-end justify-center"
           onClick={() => setMoreOpen(false)}
         >
           <div
@@ -368,17 +495,24 @@ export function AppShell({
             aria-modal="true"
             aria-labelledby="more-sheet-heading"
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-lg bg-[var(--bg-surface)] rounded-t-[20px] border-t border-[var(--border-hairline)] shadow-2xl max-h-[85dvh] overflow-y-auto p-4 pb-[max(1.25rem,env(safe-area-inset-bottom,0px))] space-y-4"
+            className="w-full max-w-lg bg-[var(--bg-surface)] rounded-t-[24px] border-t border-[var(--border-hairline)] shadow-2xl max-h-[85dvh] overflow-y-auto p-5 pb-[max(1.25rem,env(safe-area-inset-bottom,0px))] space-y-4"
           >
             <div className="flex items-center justify-between gap-3">
-              <h2 id="more-sheet-heading" className="text-base font-bold text-[var(--ink-primary)]">
-                More Workspace Views
-              </h2>
+              <div className="flex items-center gap-2.5">
+                {userName && (
+                  <span className="w-8 h-8 rounded-full bg-[var(--mint-bg)] text-[var(--mint-ink)] text-xs font-bold flex items-center justify-center">
+                    {initials}
+                  </span>
+                )}
+                <h2 id="more-sheet-heading" className="text-base font-bold text-[var(--ink-primary)]">
+                  More Workspace Views
+                </h2>
+              </div>
               <button
                 type="button"
                 onClick={() => setMoreOpen(false)}
                 aria-label="Close navigation menu"
-                className="min-w-[44px] min-h-[44px] rounded-xl flex items-center justify-center text-[var(--ink-muted)] hover:bg-[var(--bg-subtle)]"
+                className="min-w-[44px] min-h-[44px] rounded-[14px] flex items-center justify-center text-[var(--ink-muted)] hover:bg-[var(--bg-subtle)]"
               >
                 <X size={18} />
               </button>
@@ -396,9 +530,9 @@ export function AppShell({
                       setMoreOpen(false);
                       onNavigate(item.route);
                     }}
-                    className={`min-h-[48px] px-3 py-2.5 rounded-xl border flex items-center gap-2.5 text-sm font-semibold text-left transition-colors ${
+                    className={`min-h-[48px] px-3 py-2.5 rounded-[14px] border flex items-center gap-2.5 text-sm font-semibold text-left transition-colors ${
                       active
-                        ? 'bg-[var(--brand-primary)] border-[var(--brand-primary)] text-white'
+                        ? 'bg-[var(--brand-primary)] border-[var(--brand-primary)] text-[var(--brand-primary-ink)]'
                         : 'bg-[var(--bg-subtle)] border-[var(--border-hairline)] text-[var(--ink-primary)] hover:border-[var(--brand-primary)]'
                     }`}
                   >
@@ -414,11 +548,25 @@ export function AppShell({
                   setMoreOpen(false);
                   onOpenFeedback();
                 }}
-                className="min-h-[48px] px-3 py-2.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] hover:border-[var(--brand-primary)] text-[var(--ink-primary)] flex items-center gap-2.5 text-sm font-semibold text-left transition-colors"
+                className="min-h-[48px] px-3 py-2.5 rounded-[14px] border border-[var(--border-hairline)] bg-[var(--bg-subtle)] hover:border-[var(--brand-primary)] text-[var(--ink-primary)] flex items-center gap-2.5 text-sm font-semibold text-left transition-colors"
               >
                 <MessageSquarePlus size={17} className="shrink-0" />
                 <span className="truncate">Feedback / Bug</span>
               </button>
+
+              {onLogout && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMoreOpen(false);
+                    onLogout();
+                  }}
+                  className="min-h-[48px] px-3 py-2.5 rounded-[14px] border border-[var(--border-hairline)] bg-[var(--bg-subtle)] hover:border-[var(--q1-border)] text-[var(--ink-secondary)] flex items-center gap-2.5 text-sm font-semibold text-left transition-colors"
+                >
+                  <LogOut size={17} className="shrink-0" />
+                  <span className="truncate">Log out</span>
+                </button>
+              )}
             </div>
           </div>
         </div>

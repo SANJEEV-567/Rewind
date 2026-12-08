@@ -30,12 +30,12 @@ export function GoalsPage({
   };
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-      <section className="lg:col-span-7 bg-[var(--bg-surface)] rounded-[16px] border border-[var(--border-hairline)] p-5 sm:p-6 space-y-5">
+    <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+      <section className="lg:col-span-7 bento-panel p-5 sm:p-6 space-y-5">
         <div>
           <div className="flex items-center gap-2">
-            <Target size={20} className="text-[var(--brand-primary)]" />
-            <h1 className="text-2xl font-bold text-[var(--ink-primary)]">Non-Academic Goals</h1>
+            <Target size={20} className="text-[var(--brand-accent-ink)]" />
+            <h1 className="fluid-h1 font-bold text-[var(--ink-primary)]">Non-Academic Goals</h1>
           </div>
           <p className="text-sm text-[var(--ink-secondary)] mt-1">
             Protect skills, side projects, fitness, and hobbies by linking them to Q2 tasks so exams
@@ -44,7 +44,7 @@ export function GoalsPage({
         </div>
 
         {state.goals.length === 0 ? (
-          <div className="py-10 text-center space-y-2 border border-dashed border-[var(--border-hairline)] rounded-xl">
+          <div className="py-10 text-center space-y-2 border border-dashed border-[var(--border-hairline)] bg-[var(--bg-subtle)]/40 rounded-[18px]">
             <p className="text-sm font-bold text-[var(--ink-primary)]">No personal goals yet</p>
             <p className="text-xs text-[var(--ink-secondary)]">
               Add one skill, project, fitness, or hobby goal on the right.
@@ -65,20 +65,20 @@ export function GoalsPage({
               return (
                 <div
                   key={goal.id}
-                  className="p-4 rounded-xl bg-[var(--bg-subtle)] border border-[var(--border-hairline)] space-y-3"
+                  className="p-4 rounded-[18px] bg-[var(--bg-subtle)] border border-[var(--border-hairline)] space-y-3"
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div>
-                      <span className="text-[11px] font-bold uppercase tracking-wide text-[var(--brand-primary)]">
+                      <span className="inline-flex px-2.5 py-0.5 rounded-full bg-[var(--pill-todo-bg)] text-[var(--pill-todo-ink)] text-[11px] font-bold uppercase tracking-wide">
                         {goal.category}
                       </span>
-                      <h2 className="text-base font-bold text-[var(--ink-primary)]">{goal.title}</h2>
+                      <h2 className="text-base font-bold text-[var(--ink-primary)] mt-1">{goal.title}</h2>
                     </div>
                     <button
                       type="button"
                       onClick={() => onDeleteGoal(goal.id)}
                       aria-label={`Delete goal ${goal.title}`}
-                      className="min-w-[44px] min-h-[44px] rounded-lg flex items-center justify-center text-[var(--ink-muted)] hover:text-red-600 shrink-0"
+                      className="min-w-[44px] min-h-[44px] rounded-[12px] flex items-center justify-center text-[var(--ink-muted)] hover:text-red-600 shrink-0"
                     >
                       <Trash2 size={15} />
                     </button>
@@ -97,7 +97,7 @@ export function GoalsPage({
                     <button
                       type="button"
                       onClick={() => onCreateLinkedQ2Task(goal.id, `Q2 block: ${goal.title}`)}
-                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-[var(--brand-primary-soft)] text-[var(--brand-primary)] text-xs font-semibold min-h-[44px]"
+                      className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-full bg-[var(--brand-primary-soft)] text-[var(--brand-accent-ink)] text-xs font-semibold min-h-[44px]"
                     >
                       <Plus size={13} />
                       Add 30m Q2 Task
@@ -113,7 +113,7 @@ export function GoalsPage({
       <aside className="lg:col-span-5">
         <form
           onSubmit={handleAdd}
-          className="bg-[var(--bg-surface)] rounded-[16px] border border-[var(--border-hairline)] p-5 sm:p-6 space-y-4"
+          className="bento-panel p-5 sm:p-6 space-y-4"
         >
           <h2 className="text-base font-bold text-[var(--ink-primary)]">Add Personal Goal</h2>
           <div>
@@ -166,7 +166,7 @@ export function GoalsPage({
 
           <button
             type="submit"
-            className="w-full py-3 rounded-xl bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-white text-sm font-semibold inline-flex items-center justify-center gap-1.5 min-h-[44px]"
+            className="w-full py-3 rounded-[14px] bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-ink)] text-sm font-semibold inline-flex items-center justify-center gap-1.5 min-h-[44px]"
           >
             <Plus size={16} />
             Create Goal

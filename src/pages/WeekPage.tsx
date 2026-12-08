@@ -72,24 +72,24 @@ export function WeekPage({ state, onCacheWeeklyInsight }: WeekPageProps) {
     state.timeLogs.length > 0;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       {/* Celebrate Wins First */}
-      <section className="bg-[var(--bg-surface)] rounded-[16px] border border-[var(--border-hairline)] p-5 sm:p-6 space-y-5">
+      <section className="bento-panel p-5 sm:p-6 space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-bold text-[var(--ink-primary)]">Weekly Report</h1>
+            <h1 className="fluid-h1 font-bold text-[var(--ink-primary)]">Weekly Report</h1>
             <p className="text-sm text-[var(--ink-secondary)] mt-1 tabular-nums">
               Week starting {report.weekStart} · Wins first, then where to shift toward Q2
             </p>
           </div>
-          <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[var(--bg-subtle)] border border-[var(--border-hairline)] text-xs font-semibold tabular-nums">
-            <Clock size={14} className="text-[var(--brand-primary)]" />
+          <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-[var(--bg-subtle)] border border-[var(--border-hairline)] text-xs font-semibold tabular-nums">
+            <Clock size={14} className="text-[var(--brand-accent-ink)]" />
             {report.totalMinutesLogged} focus minutes logged
           </div>
         </div>
 
         {!hasAnyData ? (
-          <div className="rounded-xl bg-[var(--bg-subtle)] border border-dashed border-[var(--border-hairline)] p-5 text-center space-y-1.5">
+          <div className="rounded-[18px] bg-[var(--bg-subtle)]/50 border border-dashed border-[var(--border-hairline)] p-5 text-center space-y-1.5">
             <p className="text-sm font-bold text-[var(--ink-primary)]">Not enough data yet</p>
             <p className="text-xs text-[var(--ink-secondary)] max-w-md mx-auto">
               Complete a task, log a focus session, track a habit, or finish a Night Review to see your real weekly summary.
@@ -97,35 +97,35 @@ export function WeekPage({ state, onCacheWeeklyInsight }: WeekPageProps) {
           </div>
         ) : (
           <>
-            <div className="rounded-xl bg-[var(--success-bg)] border border-emerald-300/60 dark:border-emerald-800/60 p-4 flex flex-wrap items-center gap-3">
-              <Award size={18} className="text-[var(--success-ink)] shrink-0" />
-              <p className="text-xs sm:text-sm font-medium text-[var(--success-ink)]">
+            <div className="rounded-[18px] bg-[var(--mint-bg)] border border-[var(--mint-border)] p-4 flex flex-wrap items-center gap-3">
+              <Award size={18} className="text-[var(--mint-ink)] shrink-0" />
+              <p className="text-xs sm:text-sm font-semibold text-[var(--mint-ink)]">
                 Wins this week: {completedTasks.length} completed task{completedTasks.length === 1 ? '' : 's'} (
                 {q2DoneCount} in Q2) and {report.totalMinutesLogged} focused minutes logged. Best day:{' '}
                 {report.bestDay.label} ({report.bestDay.score}/100).
               </p>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div className="rounded-2xl bg-[var(--success-bg)] p-4 text-center">
-                <p className="text-2xl font-bold text-[var(--success-ink)] tabular-nums">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+              <div className="rounded-[20px] bg-[var(--mint-bg)] border border-[var(--mint-border)] text-[var(--mint-ink)] p-4 text-center">
+                <p className="text-2xl font-bold tabular-nums">
                   {report.completionRate}%
                 </p>
-                <p className="text-xs font-medium text-[var(--ink-secondary)] mt-1">
+                <p className="text-xs font-medium opacity-85 mt-1">
                   Task Completion Rate
                 </p>
               </div>
-              <div className="rounded-2xl bg-[var(--q2-bg)] p-4 text-center">
-                <p className="text-2xl font-bold text-[var(--q2-ink)] tabular-nums">
+              <div className="rounded-[20px] bg-[var(--lavender-bg)] border border-[var(--lavender-border)] text-[var(--lavender-card-ink)] p-4 text-center">
+                <p className="text-2xl font-bold tabular-nums">
                   {report.bestDay.label} ({report.bestDay.score})
                 </p>
-                <p className="text-xs font-medium text-[var(--ink-secondary)] mt-1">Best Day Score</p>
+                <p className="text-xs font-medium opacity-90 mt-1">Best Day Score</p>
               </div>
-              <div className="rounded-2xl bg-[var(--q3-bg)] p-4 text-center">
-                <p className="text-2xl font-bold text-[var(--q3-ink)] tabular-nums">
+              <div className="rounded-[20px] bg-[var(--q3-bg)] border border-[var(--q3-border)] text-[var(--q3-ink)] p-4 text-center">
+                <p className="text-2xl font-bold tabular-nums">
                   {report.worstDay.label} ({report.worstDay.score})
                 </p>
-                <p className="text-xs font-medium text-[var(--ink-secondary)] mt-1">
+                <p className="text-xs font-medium opacity-85 mt-1">
                   Hardest Day (Room to Protect Q2)
                 </p>
               </div>
@@ -135,17 +135,17 @@ export function WeekPage({ state, onCacheWeeklyInsight }: WeekPageProps) {
       </section>
 
       {/* AI Weekly Insight Card */}
-      <section className="bg-[var(--bg-surface)] rounded-[16px] border border-[var(--border-hairline)] p-5 sm:p-6 space-y-3">
+      <section className="bento-panel p-5 sm:p-6 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">
-            <Sparkles size={18} className="text-[var(--brand-primary)]" />
+            <Sparkles size={18} className="text-[var(--brand-accent-ink)]" />
             <h2 className="text-base font-bold text-[var(--ink-primary)]">Weekly Coaching Insight</h2>
           </div>
           <button
             type="button"
             onClick={handleGenerateInsight}
             disabled={aiLoading}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] disabled:opacity-60 text-white text-xs font-semibold min-h-[44px]"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] disabled:opacity-60 text-[var(--brand-primary-ink)] text-xs font-semibold min-h-[44px]"
           >
             <RefreshCw size={14} className={aiLoading ? 'animate-spin' : ''} />
             {aiLoading ? 'Analyzing week...' : 'Generate AI Insight'}
@@ -153,7 +153,7 @@ export function WeekPage({ state, onCacheWeeklyInsight }: WeekPageProps) {
         </div>
 
         {state.cachedWeeklyInsight?.weekStart === report.weekStart ? (
-          <p className="text-sm text-[var(--ink-primary)] leading-relaxed bg-[var(--bg-subtle)] p-4 rounded-xl border border-[var(--border-hairline)]">
+          <p className="text-sm text-[var(--ink-primary)] leading-relaxed bg-[var(--bg-subtle)] p-4 rounded-[16px] border border-[var(--border-hairline)]">
             {state.cachedWeeklyInsight.insightText}
           </p>
         ) : (
@@ -167,8 +167,8 @@ export function WeekPage({ state, onCacheWeeklyInsight }: WeekPageProps) {
       </section>
 
       {/* Charts Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        <section className="lg:col-span-7 min-w-0 bg-[var(--bg-surface)] rounded-[16px] border border-[var(--border-hairline)] p-4 sm:p-6 space-y-5">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <section className="lg:col-span-7 min-w-0 bento-panel p-4 sm:p-6 space-y-5">
           <div>
             <h2 className="text-base font-bold text-[var(--ink-primary)]">
               Quadrant Distribution &amp; Output
@@ -212,18 +212,18 @@ export function WeekPage({ state, onCacheWeeklyInsight }: WeekPageProps) {
                     color: 'var(--ink-primary)',
                   }}
                 />
-                <Bar dataKey="q2" name="Q2 Schedule" stackId="a" fill="#3347D9" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="q2" name="Q2 Schedule" stackId="a" fill="#7D6DF0" radius={[6, 6, 0, 0]} />
                 <Bar dataKey="q1" name="Q1 Do now" stackId="a" fill="#DC2626" />
-                <Bar dataKey="q3" name="Q3 Delegate" stackId="a" fill="#D97706" />
+                <Bar dataKey="q3" name="Q3 Delegate" stackId="a" fill="#F59E0B" />
               </BarChart>
             </ResponsiveContainer>
           </div>
         </section>
 
         {/* Daily Score, Mood & Energy Trend */}
-        <section className="lg:col-span-5 min-w-0 bg-[var(--bg-surface)] rounded-[16px] border border-[var(--border-hairline)] p-4 sm:p-6 space-y-4">
+        <section className="lg:col-span-5 min-w-0 bento-panel p-4 sm:p-6 space-y-4">
           <div className="flex items-center gap-2">
-            <TrendingUp size={18} className="text-[var(--brand-primary)] shrink-0" />
+            <TrendingUp size={18} className="text-[var(--brand-accent-ink)] shrink-0" />
             <div className="min-w-0">
               <h2 className="text-base font-bold text-[var(--ink-primary)]">
                 Score, Mood &amp; Energy Trend
@@ -259,13 +259,13 @@ export function WeekPage({ state, onCacheWeeklyInsight }: WeekPageProps) {
                   contentStyle={{
                     backgroundColor: 'var(--bg-surface)',
                     borderColor: 'var(--border-hairline)',
-                    borderRadius: '12px',
+                    borderRadius: '14px',
                     color: 'var(--ink-primary)',
                   }}
                 />
-                <Line type="monotone" dataKey="score" name="Daily Score" stroke="#3347D9" strokeWidth={2.5} dot={{ r: 4 }} />
-                <Line type="monotone" dataKey="moodScaled" name="Mood (x20)" stroke="#16A34A" strokeWidth={2} connectNulls dot={{ r: 3.5 }} />
-                <Line type="monotone" dataKey="energyScaled" name="Energy (x20)" stroke="#D97706" strokeWidth={2} connectNulls dot={{ r: 3.5 }} />
+                <Line type="monotone" dataKey="score" name="Daily Score" stroke="#7D6DF0" strokeWidth={2.5} dot={{ r: 4 }} />
+                <Line type="monotone" dataKey="moodScaled" name="Mood (x20)" stroke="#22C55E" strokeWidth={2} connectNulls dot={{ r: 3.5 }} />
+                <Line type="monotone" dataKey="energyScaled" name="Energy (x20)" stroke="#F59E0B" strokeWidth={2} connectNulls dot={{ r: 3.5 }} />
               </LineChart>
             </ResponsiveContainer>
           </div>
@@ -273,8 +273,8 @@ export function WeekPage({ state, onCacheWeeklyInsight }: WeekPageProps) {
       </div>
 
       {/* Habit Streaks & Goals Progress */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <section className="bg-[var(--bg-surface)] rounded-[16px] border border-[var(--border-hairline)] p-5 sm:p-6 space-y-3.5">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <section className="bento-panel p-5 sm:p-6 space-y-3.5">
           <div className="flex items-center gap-2">
             <Flame size={17} className="text-amber-500" />
             <h2 className="text-base font-bold text-[var(--ink-primary)]">Forgiving Habit Streaks</h2>
@@ -286,10 +286,10 @@ export function WeekPage({ state, onCacheWeeklyInsight }: WeekPageProps) {
               {state.habits.map((h) => (
                 <div
                   key={h.id}
-                  className="flex items-center justify-between p-3 rounded-xl bg-[var(--bg-subtle)] border border-[var(--border-hairline)] text-xs"
+                  className="flex items-center justify-between p-3.5 rounded-[16px] bg-[var(--bg-subtle)] border border-[var(--border-hairline)] text-xs"
                 >
                   <span className="font-semibold text-[var(--ink-primary)]">{h.name}</span>
-                  <span className="font-bold text-amber-600 dark:text-amber-400 tabular-nums">
+                  <span className="font-bold text-[var(--q3-ink)] tabular-nums">
                     {calculateForgivingStreak(h, state.habitLogs)}d streak
                   </span>
                 </div>
@@ -298,9 +298,9 @@ export function WeekPage({ state, onCacheWeeklyInsight }: WeekPageProps) {
           )}
         </section>
 
-        <section className="bg-[var(--bg-surface)] rounded-[16px] border border-[var(--border-hairline)] p-5 sm:p-6 space-y-3.5">
+        <section className="bento-panel p-5 sm:p-6 space-y-3.5">
           <div className="flex items-center gap-2">
-            <Target size={17} className="text-[var(--brand-primary)]" />
+            <Target size={17} className="text-[var(--brand-accent-ink)]" />
             <h2 className="text-base font-bold text-[var(--ink-primary)]">Goals Progress</h2>
           </div>
           {state.goals.length === 0 ? (

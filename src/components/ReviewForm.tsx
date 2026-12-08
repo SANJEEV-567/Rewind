@@ -75,10 +75,10 @@ export function ReviewForm({ dateKey, existingReview, q2Tasks, onSubmit }: Revie
   return (
     <form
       onSubmit={handleSubmit}
-      className="bg-[var(--bg-surface)] rounded-[16px] border border-[var(--border-hairline)] p-5 sm:p-7 space-y-5"
+      className="bento-panel p-5 sm:p-7 space-y-5"
     >
       <div>
-        <span className="text-xs font-semibold text-[var(--brand-primary)] tabular-nums">
+        <span className="inline-flex px-2.5 py-0.5 rounded-full bg-[var(--pill-todo-bg)] text-[var(--pill-todo-ink)] text-xs font-semibold tabular-nums">
           30-Second Night Review · {dateKey}
         </span>
         <h1 className="text-xl font-bold text-[var(--ink-primary)] mt-1">
@@ -215,7 +215,7 @@ export function ReviewForm({ dateKey, existingReview, q2Tasks, onSubmit }: Revie
       <div className="flex flex-wrap items-center gap-3 pt-1">
         <button
           type="submit"
-          className="px-6 py-3 rounded-xl bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-white text-sm font-semibold transition-colors min-h-[44px]"
+          className="px-6 py-3 rounded-[14px] bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-ink)] text-sm font-semibold transition-colors min-h-[44px]"
         >
           {existingReview ? 'Update Night Review' : 'Save Night Review'}
         </button>

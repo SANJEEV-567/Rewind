@@ -8,18 +8,18 @@ interface PrivacyPageProps {
 export function PrivacyPage({ onNavigate }: PrivacyPageProps) {
   return (
     <div className="min-h-dvh bg-[var(--bg-canvas)] text-[var(--ink-primary)] py-10 px-4 sm:px-6">
-      <div className="max-w-3xl mx-auto bg-[var(--bg-surface)] rounded-[16px] border border-[var(--border-hairline)] p-6 sm:p-8 space-y-6">
+      <div className="max-w-3xl mx-auto bento-panel p-6 sm:p-8 space-y-6">
         <button
           type="button"
           onClick={() => onNavigate('/today')}
-          className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--brand-primary)] hover:underline min-h-[44px]"
+          className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--brand-accent-ink)] hover:underline min-h-[44px]"
         >
           <ArrowLeft size={15} />
           Back to Workspace
         </button>
 
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-[var(--brand-primary-soft)] text-[var(--brand-primary)] flex items-center justify-center">
+          <div className="w-10 h-10 rounded-[14px] bg-[var(--brand-primary-soft)] text-[var(--brand-accent-ink)] flex items-center justify-center">
             <ShieldCheck size={20} />
           </div>
           <div>

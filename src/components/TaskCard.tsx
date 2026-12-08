@@ -103,10 +103,10 @@ export function TaskCard({
       onDragStart={(e) => onDragStart?.(e, task.id)}
       onTouchStart={handleTouchStart}
       onTouchEnd={handleTouchEnd}
-      className={`@container group relative rounded-[14px] border p-3.5 transition-all ${
+      className={`@container group relative rounded-[18px] border p-3.5 transition-all ${
         isFocusing
-          ? 'border-[var(--brand-primary)] bg-[var(--brand-primary-soft)]/40'
-          : 'border-[var(--border-hairline)] bg-[var(--bg-surface)] hover:border-[var(--brand-primary)]/40'
+          ? 'border-[var(--brand-accent-ink)] bg-[var(--brand-primary-soft)]/50'
+          : 'border-[var(--border-hairline)] bg-[var(--bg-subtle)]/55 hover:bg-[var(--bg-surface)] hover:border-[var(--ink-muted)]/35'
       }`}
     >
       <div className="flex flex-col @[420px]:flex-row @[420px]:items-start gap-2.5 @[420px]:gap-3">
@@ -122,8 +122,8 @@ export function TaskCard({
             <span
               className={`w-6 h-6 rounded-full flex items-center justify-center transition-colors ${
                 isDone
-                  ? 'bg-[var(--brand-primary)] text-white'
-                  : 'border-2 border-[var(--ink-muted)]/50 bg-transparent group-hover:border-[var(--brand-primary)]'
+                  ? 'bg-[var(--brand-primary)] text-[var(--brand-primary-ink)]'
+                  : 'border-2 border-[var(--ink-muted)]/45 bg-[var(--bg-surface)] group-hover:border-[var(--brand-primary)]'
               }`}
             >
               {isDone && <Check size={14} strokeWidth={3} />}
@@ -134,7 +134,7 @@ export function TaskCard({
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
               <h3
-                className={`text-sm font-semibold leading-snug line-clamp-2 break-words ${
+                className={`text-[15px] font-semibold leading-snug line-clamp-2 break-words ${
                   isDone
                     ? 'line-through text-[var(--ink-muted)]'
                     : 'text-[var(--ink-primary)]'
@@ -148,10 +148,10 @@ export function TaskCard({
               <p className="text-xs text-[var(--ink-secondary)] mt-1 line-clamp-2 break-words">{task.notes}</p>
             )}
 
-            {/* Clean Metadata Row (No emoji, accessible labels) */}
-            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 mt-2 text-xs text-[var(--ink-muted)] tabular-nums">
+            {/* Clean Metadata Row with reference pill badges */}
+            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 mt-2 text-xs text-[var(--ink-muted)] tabular-nums">
               <span
-                className={`inline-flex items-center px-2 py-0.5 rounded-md border text-[11px] font-semibold ${QUADRANT_BADGE_STYLE[task.quadrant]}`}
+                className={`inline-flex items-center px-2.5 py-0.5 rounded-full border text-[11px] font-semibold ${QUADRANT_BADGE_STYLE[task.quadrant]}`}
               >
                 {task.quadrant} · {QUADRANT_META[task.quadrant].label}
               </span>
@@ -167,7 +167,7 @@ export function TaskCard({
               {isCarried && (
                 <>
                   <span aria-hidden="true">·</span>
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md font-medium bg-[var(--brand-primary-soft)] text-[var(--brand-primary)]">
+                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full font-semibold bg-[var(--pill-progress-bg)] text-[var(--pill-progress-ink)]">
                     <RotateCcw size={11} />
                     Fresh start{task.carriedCount > 1 ? ` (${task.carriedCount}x)` : ''}
                   </span>
@@ -177,7 +177,7 @@ export function TaskCard({
               {task.autoUrgent && !isDone && (
                 <>
                   <span aria-hidden="true">·</span>
-                  <span className="font-medium text-[var(--q1-ink)]">Due &lt;48h</span>
+                  <span className="font-semibold text-[var(--q1-ink)]">Due &lt;48h</span>
                 </>
               )}
             </div>
@@ -193,10 +193,10 @@ export function TaskCard({
               aria-label={isTop3 ? `Remove "${task.title}" from Top 3` : `Pin "${task.title}" to Top 3`}
               aria-pressed={isTop3}
               title="Pin as Top 3 priority"
-              className={`min-w-[44px] min-h-[44px] rounded-xl flex items-center justify-center transition-colors focus-visible:outline-2 focus-visible:outline-[var(--brand-primary)] ${
+              className={`min-w-[44px] min-h-[44px] rounded-[12px] flex items-center justify-center transition-colors focus-visible:outline-2 focus-visible:outline-[var(--brand-primary)] ${
                 isTop3
-                  ? 'text-[var(--q3-accent)] bg-[var(--q3-bg)]'
-                  : 'text-[var(--ink-muted)] hover:text-[var(--brand-primary)] hover:bg-[var(--bg-subtle)]'
+                  ? 'text-[var(--q3-ink)] bg-[var(--q3-bg)]'
+                  : 'text-[var(--ink-muted)] hover:text-[var(--ink-primary)] hover:bg-[var(--bg-surface)]'
               }`}
             >
               <Star size={15} fill={isTop3 ? 'currentColor' : 'none'} />
@@ -209,7 +209,7 @@ export function TaskCard({
               onClick={() => downloadTaskIcs(task)}
               aria-label={`Schedule ${task.title} on calendar`}
               title="Download .ics calendar invite"
-              className="min-w-[44px] min-h-[44px] rounded-xl flex items-center justify-center text-[var(--q2-ink)] hover:bg-[var(--q2-bg)] transition-colors focus-visible:outline-2 focus-visible:outline-[var(--brand-primary)]"
+              className="min-w-[44px] min-h-[44px] rounded-[12px] flex items-center justify-center text-[var(--brand-accent-ink)] hover:bg-[var(--q2-bg)] transition-colors focus-visible:outline-2 focus-visible:outline-[var(--brand-primary)]"
             >
               <CalendarPlus size={15} />
             </button>
@@ -220,10 +220,10 @@ export function TaskCard({
               type="button"
               onClick={() => onStartFocus(task)}
               aria-label={`Start focus timer for ${task.title}`}
-              className={`min-w-[44px] min-h-[44px] rounded-xl flex items-center justify-center transition-colors focus-visible:outline-2 focus-visible:outline-[var(--brand-primary)] ${
+              className={`min-w-[44px] min-h-[44px] rounded-[12px] flex items-center justify-center transition-colors focus-visible:outline-2 focus-visible:outline-[var(--brand-primary)] ${
                 isFocusing
-                  ? 'bg-[var(--brand-primary)] text-white'
-                  : 'text-[var(--ink-muted)] hover:text-[var(--brand-primary)] hover:bg-[var(--bg-subtle)]'
+                  ? 'bg-[var(--brand-primary)] text-[var(--brand-primary-ink)]'
+                  : 'text-[var(--ink-muted)] hover:text-[var(--ink-primary)] hover:bg-[var(--bg-surface)]'
               }`}
             >
               <Play size={15} />
@@ -235,13 +235,13 @@ export function TaskCard({
               type="button"
               onClick={() => setShowMoveMenu((prev) => !prev)}
               aria-label={`Move ${task.title} to another quadrant`}
-              className="min-w-[44px] min-h-[44px] rounded-xl flex items-center justify-center text-[var(--ink-muted)] hover:text-[var(--ink-primary)] hover:bg-[var(--bg-subtle)] transition-colors focus-visible:outline-2 focus-visible:outline-[var(--brand-primary)]"
+              className="min-w-[44px] min-h-[44px] rounded-[12px] flex items-center justify-center text-[var(--ink-muted)] hover:text-[var(--ink-primary)] hover:bg-[var(--bg-surface)] transition-colors focus-visible:outline-2 focus-visible:outline-[var(--brand-primary)]"
             >
               <ArrowRightLeft size={15} />
             </button>
 
             {showMoveMenu && (
-              <div className="absolute right-0 top-11 z-20 w-44 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-hairline)] shadow-lg p-1.5 space-y-0.5">
+              <div className="absolute right-0 top-11 z-[var(--z-dropdown)] w-44 rounded-[16px] bg-[var(--bg-surface)] border border-[var(--border-hairline)] shadow-lg p-1.5 space-y-0.5">
                 {(['Q1', 'Q2', 'Q3', 'Q4'] as Quadrant[]).map((q) => (
                   <button
                     key={q}
@@ -250,9 +250,9 @@ export function TaskCard({
                       onMoveQuadrant(task.id, q);
                       setShowMoveMenu(false);
                     }}
-                    className={`w-full text-left px-3 py-2.5 rounded-lg text-xs font-medium flex items-center justify-between transition-colors min-h-[44px] ${
+                    className={`w-full text-left px-3 py-2.5 rounded-[12px] text-xs font-medium flex items-center justify-between transition-colors min-h-[44px] ${
                       task.quadrant === q
-                        ? 'bg-[var(--brand-primary-soft)] text-[var(--brand-primary)] font-semibold'
+                        ? 'bg-[var(--brand-primary-soft)] text-[var(--brand-accent-ink)] font-semibold'
                         : 'text-[var(--ink-primary)] hover:bg-[var(--bg-subtle)]'
                     }`}
                   >
@@ -270,7 +270,7 @@ export function TaskCard({
             type="button"
             onClick={() => onDelete(task.id)}
             aria-label={`Delete ${task.title}`}
-            className="min-w-[44px] min-h-[44px] rounded-xl flex items-center justify-center text-[var(--ink-muted)] hover:text-red-600 hover:bg-[var(--q1-bg)] transition-colors focus-visible:outline-2 focus-visible:outline-[var(--brand-primary)]"
+            className="min-w-[44px] min-h-[44px] rounded-[12px] flex items-center justify-center text-[var(--ink-muted)] hover:text-red-600 hover:bg-[var(--q1-bg)] transition-colors focus-visible:outline-2 focus-visible:outline-[var(--brand-primary)]"
           >
             <Trash2 size={15} />
           </button>
