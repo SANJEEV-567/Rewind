@@ -40,7 +40,7 @@ function AuthShell({ title, subtitle, onNavigate, children }: AuthShellProps) {
     <div className="min-h-dvh bg-[var(--bg-canvas)] text-[var(--ink-primary)] flex items-center justify-center p-4 sm:p-6">
       <div className="w-full max-w-4xl grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
         {/* Desktop value statement */}
-        <aside className="hidden lg:flex lg:col-span-5 flex-col justify-between bg-[var(--bg-surface)] rounded-[16px] border border-[var(--border-hairline)] p-7 space-y-6">
+        <aside className="hidden lg:flex lg:col-span-5 flex-col justify-between bento-panel p-7 space-y-6">
           <div className="space-y-4">
             <Logo variant="lockup" size="md" onNavigate={onNavigate} />
             <h2 className="text-2xl font-extrabold tracking-tight text-[var(--ink-primary)] leading-snug">
@@ -54,22 +54,22 @@ function AuthShell({ title, subtitle, onNavigate, children }: AuthShellProps) {
 
           <ul className="space-y-2.5 text-xs text-[var(--ink-secondary)]">
             <li className="flex items-start gap-2">
-              <CheckCircle2 size={15} className="text-[var(--brand-primary)] shrink-0 mt-0.5" />
+              <CheckCircle2 size={15} className="text-[var(--brand-accent-ink)] shrink-0 mt-0.5" />
               <span>Overdue items roll forward gently — never labeled failed.</span>
             </li>
             <li className="flex items-start gap-2">
-              <CheckCircle2 size={15} className="text-[var(--brand-primary)] shrink-0 mt-0.5" />
+              <CheckCircle2 size={15} className="text-[var(--brand-accent-ink)] shrink-0 mt-0.5" />
               <span>Forgiving habit streaks pause on one missed day instead of zeroing.</span>
             </li>
             <li className="flex items-start gap-2">
-              <CheckCircle2 size={15} className="text-[var(--brand-primary)] shrink-0 mt-0.5" />
+              <CheckCircle2 size={15} className="text-[var(--brand-accent-ink)] shrink-0 mt-0.5" />
               <span>Only you can see your data.</span>
             </li>
           </ul>
         </aside>
 
         {/* Auth Card */}
-        <section className="lg:col-span-7 w-full max-w-md mx-auto bg-[var(--bg-surface)] rounded-[16px] border border-[var(--border-hairline)] p-6 sm:p-8 shadow-sm space-y-5">
+        <section className="lg:col-span-7 w-full max-w-md mx-auto bento-panel p-6 sm:p-8 space-y-5">
           <div className="flex items-center justify-between">
             <button
               type="button"
@@ -378,7 +378,7 @@ export function LoginPage({
           type="button"
           disabled={cooldown > 0 || resending}
           onClick={() => void handleResendConfirmation()}
-          className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-xs font-semibold text-[var(--brand-primary)] min-h-[44px] disabled:opacity-60"
+          className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-xs font-semibold text-[var(--brand-accent-ink)] min-h-[44px] disabled:opacity-60"
         >
           <RefreshCw size={14} aria-hidden="true" />
           {cooldown > 0
@@ -426,7 +426,7 @@ export function LoginPage({
           <button
             type="button"
             onClick={() => onNavigate('/forgot-password')}
-            className="font-semibold text-[var(--brand-primary)] hover:underline min-w-[44px] min-h-[44px] px-1 inline-flex items-center justify-center"
+            className="font-semibold text-[var(--brand-accent-ink)] hover:underline min-w-[44px] min-h-[44px] px-1 inline-flex items-center justify-center"
           >
             Forgot password?
           </button>
@@ -442,7 +442,7 @@ export function LoginPage({
         <button
           type="submit"
           disabled={loading}
-          className="w-full py-3 rounded-xl bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] disabled:opacity-60 text-white text-sm font-semibold min-h-[46px]"
+          className="w-full py-3 rounded-full bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] disabled:opacity-60 text-[var(--brand-primary-ink)] text-sm font-semibold min-h-[46px]"
         >
           {loading ? 'Logging in...' : 'Log In'}
         </button>
@@ -592,7 +592,7 @@ export function SignupPage({ onAuthComplete, onNavigate }: SignupPageProps) {
           <button
             type="button"
             onClick={() => onNavigate('/login')}
-            className="w-full py-3 rounded-xl bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-white text-sm font-semibold min-h-[44px]"
+            className="w-full py-3 rounded-full bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-ink)] text-sm font-semibold min-h-[44px]"
           >
             Already confirmed? Log in
           </button>
@@ -683,7 +683,7 @@ export function SignupPage({ onAuthComplete, onNavigate }: SignupPageProps) {
         <button
           type="submit"
           disabled={loading}
-          className="w-full py-3 rounded-xl bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] disabled:opacity-60 text-white text-sm font-semibold min-h-[46px]"
+          className="w-full py-3 rounded-full bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] disabled:opacity-60 text-[var(--brand-primary-ink)] text-sm font-semibold min-h-[46px]"
         >
           {loading ? 'Creating account...' : 'Create Account'}
         </button>
@@ -693,7 +693,7 @@ export function SignupPage({ onAuthComplete, onNavigate }: SignupPageProps) {
           <button
             type="button"
             onClick={() => onNavigate('/login')}
-            className="font-semibold text-[var(--brand-primary)] hover:underline min-w-[44px] min-h-[44px] px-1 inline-flex items-center justify-center"
+            className="font-semibold text-[var(--brand-accent-ink)] hover:underline min-w-[44px] min-h-[44px] px-1 inline-flex items-center justify-center"
           >
             Log in
           </button>
@@ -789,7 +789,7 @@ export function ForgotPasswordPage({ onNavigate }: { onNavigate: (route: RoutePa
         <button
           type="submit"
           disabled={loading || cooldown > 0}
-          className="w-full py-3 rounded-xl bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] disabled:opacity-60 text-white text-sm font-semibold min-h-[46px]"
+          className="w-full py-3 rounded-full bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] disabled:opacity-60 text-[var(--brand-primary-ink)] text-sm font-semibold min-h-[46px]"
         >
           {loading
             ? 'Sending reset link...'
@@ -940,7 +940,7 @@ export function ResetPasswordPage({
           <button
             type="button"
             onClick={() => onNavigate('/forgot-password')}
-            className="w-full py-3 rounded-xl bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-white text-sm font-semibold min-h-[46px]"
+            className="w-full py-3 rounded-full bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-ink)] text-sm font-semibold min-h-[46px]"
           >
             Request a New Reset Link
           </button>
@@ -982,7 +982,7 @@ export function ResetPasswordPage({
           <button
             type="submit"
             disabled={loading}
-            className="w-full py-3 rounded-xl bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] disabled:opacity-60 text-white text-sm font-semibold min-h-[46px]"
+            className="w-full py-3 rounded-full bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] disabled:opacity-60 text-[var(--brand-primary-ink)] text-sm font-semibold min-h-[46px]"
           >
             {loading ? 'Updating password...' : 'Save New Password & Log In'}
           </button>
@@ -1101,7 +1101,7 @@ export function AuthCallbackPage({
             <button
               type="button"
               onClick={() => onNavigate('/forgot-password')}
-              className="py-3 px-4 rounded-xl bg-[var(--brand-primary)] text-white text-xs font-semibold min-h-[44px]"
+              className="py-3 px-4 rounded-full bg-[var(--brand-primary)] text-[var(--brand-primary-ink)] text-xs font-semibold min-h-[44px]"
             >
               Reset Password
             </button>

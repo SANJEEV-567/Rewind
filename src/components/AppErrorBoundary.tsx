@@ -24,7 +24,7 @@ export class AppErrorBoundary extends React.Component<{ children: React.ReactNod
     if (this.state.hasError) {
       return (
         <div className="min-h-screen bg-[var(--bg-canvas)] text-[var(--ink-primary)] flex items-center justify-center p-4">
-          <div className="max-w-md w-full bg-[var(--bg-surface)] rounded-[16px] border border-[var(--border-hairline)] p-6 sm:p-8 text-center space-y-4">
+          <div className="max-w-md w-full bento-panel p-6 sm:p-8 text-center space-y-4">
             <div className="flex justify-center">
               <Logo variant="mark" size="lg" decorative />
             </div>
@@ -39,7 +39,7 @@ export class AppErrorBoundary extends React.Component<{ children: React.ReactNod
                   this.setState({ hasError: false });
                   window.location.assign('/today');
                 }}
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[var(--brand-primary)] text-white text-sm font-semibold min-h-[44px]"
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-[14px] bg-[var(--brand-primary)] text-[var(--brand-primary-ink)] text-sm font-semibold min-h-[44px]"
               >
                 <RotateCcw size={15} />
                 Reload Workspace

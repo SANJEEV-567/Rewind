@@ -38,10 +38,10 @@ const RELEASES = [
 
 export function ChangelogPage({ onNavigate }: ChangelogPageProps) {
   return (
-    <div className="space-y-6">
-      <section className="bg-[var(--bg-surface)] rounded-[16px] border border-[var(--border-hairline)] p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4">
+    <div className="space-y-5">
+      <section className="bento-panel p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-[var(--ink-primary)]">Changelog</h1>
+          <h1 className="fluid-h1 font-bold text-[var(--ink-primary)]">Changelog</h1>
           <p className="text-sm text-[var(--ink-secondary)] mt-1">
             Recent improvements across reliability, privacy, and student planning workflows.
           </p>
@@ -49,7 +49,7 @@ export function ChangelogPage({ onNavigate }: ChangelogPageProps) {
         <button
           type="button"
           onClick={() => onNavigate('/today')}
-          className="px-4 py-2.5 rounded-xl border border-[var(--border-hairline)] text-xs font-semibold min-h-[44px]"
+          className="px-4 py-2.5 rounded-full border border-[var(--border-hairline)] text-xs font-semibold min-h-[44px]"
         >
           Back to Today
         </button>
@@ -59,10 +59,10 @@ export function ChangelogPage({ onNavigate }: ChangelogPageProps) {
         {RELEASES.map((rel) => (
           <article
             key={rel.version}
-            className="bg-[var(--bg-surface)] rounded-[16px] border border-[var(--border-hairline)] p-5 sm:p-6 space-y-3"
+            className="bento-panel p-5 sm:p-6 space-y-3"
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[var(--brand-primary)]">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[var(--pill-todo-bg)] text-[var(--pill-todo-ink)] text-xs font-bold">
                 <Sparkles size={14} />
                 {rel.version} · {rel.title}
               </span>

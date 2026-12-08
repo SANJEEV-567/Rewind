@@ -28,7 +28,7 @@ test.describe('Rewind Brand Assets & Adjustable Pomodoro Timer', () => {
     };
     expect(manifest.name).toBe('Rewind');
     expect(manifest.short_name).toBe('Rewind');
-    expect(manifest.theme_color).toBe('#3347D9');
+    expect(manifest.theme_color).toBe('#1C1D21');
   });
 
   test('renders logo and persists adjustable timer settings, refresh recovery, +5m adjustment, and focus log across re-login', async ({

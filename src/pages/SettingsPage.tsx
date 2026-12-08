@@ -297,11 +297,11 @@ export function SettingsPage({
   };
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+    <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
       {/* Left: Profile, Timezone, Theme, Reminders & Quiet Hours */}
-      <section className="lg:col-span-7 print:hidden bg-[var(--bg-surface)] rounded-[16px] border border-[var(--border-hairline)] p-5 sm:p-6 space-y-6">
+      <section className="lg:col-span-7 print:hidden bento-panel p-5 sm:p-6 space-y-6">
         <div>
-          <h1 className="text-2xl font-bold text-[var(--ink-primary)]">Settings &amp; Privacy</h1>
+          <h1 className="fluid-h1 font-bold text-[var(--ink-primary)]">Settings &amp; Privacy</h1>
           <p className="text-sm text-[var(--ink-secondary)] mt-1">
             Profile, timezone, theme, reminders, quiet hours, exports, and account deletion.
           </p>
@@ -317,7 +317,7 @@ export function SettingsPage({
               type="text"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              className="w-full min-h-[44px] px-4 py-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-base focus:outline-none focus:border-[var(--brand-primary)]"
+              className="w-full min-h-[44px] px-4 py-3 rounded-[14px] border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-base focus:outline-none focus:border-[var(--brand-primary)]"
             />
           </div>
 
@@ -330,9 +330,9 @@ export function SettingsPage({
                     key={t}
                     type="button"
                     onClick={() => onUpdateProfile({ theme: t })}
-                    className={`py-2.5 rounded-xl border text-xs font-semibold capitalize min-h-[44px] ${
+                    className={`py-2.5 rounded-full border text-xs font-semibold capitalize min-h-[44px] transition-colors ${
                       state.profile.theme === t
-                        ? 'border-[var(--brand-primary)] bg-[var(--brand-primary-soft)] text-[var(--brand-primary)]'
+                        ? 'border-[var(--brand-primary)] bg-[var(--brand-primary)] text-[var(--brand-primary-ink)]'
                         : 'border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-[var(--ink-secondary)]'
                     }`}
                   >
@@ -403,7 +403,7 @@ export function SettingsPage({
           <div className="flex items-center gap-3 pt-1">
             <button
               type="submit"
-              className="px-5 py-2.5 rounded-xl bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-white text-sm font-semibold min-h-[44px]"
+              className="px-5 py-2.5 rounded-[14px] bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-ink)] text-sm font-semibold min-h-[44px]"
             >
               Save Profile
             </button>
@@ -427,7 +427,7 @@ export function SettingsPage({
             <button
               type="button"
               onClick={handleTogglePush}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-xs font-semibold min-h-[44px] shrink-0"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-xs font-semibold min-h-[44px] shrink-0"
             >
               <Bell size={14} />
               {state.profile.pushEnabled ? 'Enabled' : 'Enable Notifications'}
@@ -438,14 +438,14 @@ export function SettingsPage({
       </section>
 
       {/* Right: Export, Install-as-App Help & Account Deletion */}
-      <aside className="lg:col-span-5 print:hidden bg-[var(--bg-surface)] rounded-[16px] border border-[var(--border-hairline)] p-5 sm:p-6 space-y-5">
+      <aside className="lg:col-span-5 print:hidden bento-panel p-5 sm:p-6 space-y-5">
         <h2 className="text-base font-bold text-[var(--ink-primary)]">Export &amp; App Install</h2>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
           <button
             type="button"
             onClick={handleExportCsv}
-            className="flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-xs font-semibold min-h-[44px] hover:border-[var(--brand-primary)]"
+            className="flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-[14px] border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-xs font-semibold min-h-[44px] hover:border-[var(--brand-primary)]"
           >
             <FileSpreadsheet size={15} />
             Export CSV
@@ -454,7 +454,7 @@ export function SettingsPage({
           <button
             type="button"
             onClick={() => window.print()}
-            className="flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-xs font-semibold min-h-[44px] hover:border-[var(--brand-primary)]"
+            className="flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-[14px] border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-xs font-semibold min-h-[44px] hover:border-[var(--brand-primary)]"
           >
             <Printer size={15} />
             Export PDF
@@ -462,9 +462,9 @@ export function SettingsPage({
         </div>
 
         {/* Install-as-App Help */}
-        <div className="rounded-xl bg-[var(--bg-subtle)] border border-[var(--border-hairline)] p-4 space-y-2">
+        <div className="rounded-[18px] bg-[var(--bg-subtle)] border border-[var(--border-hairline)] p-4 space-y-2">
           <div className="flex items-center gap-2 text-xs font-bold text-[var(--ink-primary)]">
-            <Smartphone size={15} className="text-[var(--brand-primary)]" />
+            <Smartphone size={15} className="text-[var(--brand-accent-ink)]" />
             Install REWIND as an App (PWA)
           </div>
           <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">
@@ -475,7 +475,7 @@ export function SettingsPage({
             <button
               type="button"
               onClick={handleInstallPwa}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[var(--brand-primary-soft)] text-[var(--brand-primary)] text-xs font-semibold min-h-[44px]"
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[var(--brand-primary-soft)] text-[var(--brand-accent-ink)] text-xs font-semibold min-h-[44px]"
             >
               Install Now
             </button>
@@ -486,7 +486,7 @@ export function SettingsPage({
           <button
             type="button"
             onClick={() => onNavigate('/privacy')}
-            className="inline-flex items-center gap-1 font-semibold text-[var(--brand-primary)] hover:underline"
+            className="inline-flex items-center gap-1 font-semibold text-[var(--brand-accent-ink)] hover:underline"
           >
             <Shield size={13} />
             Privacy (DPDP)
@@ -514,9 +514,9 @@ export function SettingsPage({
           </div>
 
           {/* Change Password */}
-          <form onSubmit={handleChangePassword} className="space-y-3 p-4 rounded-xl bg-[var(--bg-subtle)] border border-[var(--border-hairline)]">
+          <form onSubmit={handleChangePassword} className="space-y-3 p-4 rounded-[18px] bg-[var(--bg-subtle)] border border-[var(--border-hairline)]">
             <div className="flex items-center gap-2 text-xs font-bold text-[var(--ink-primary)]">
-              <KeyRound size={14} className="text-[var(--brand-primary)]" />
+              <KeyRound size={14} className="text-[var(--brand-accent-ink)]" />
               Change Password
             </div>
             <PasswordField
@@ -560,16 +560,16 @@ export function SettingsPage({
             <button
               type="submit"
               disabled={pwdSaving}
-              className="px-4 py-2.5 rounded-xl bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] disabled:opacity-60 text-white text-xs font-semibold min-h-[44px]"
+              className="px-4 py-2.5 rounded-[14px] bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] disabled:opacity-60 text-[var(--brand-primary-ink)] text-xs font-semibold min-h-[44px]"
             >
               {pwdSaving ? 'Updating...' : 'Update Password'}
             </button>
           </form>
 
           {/* Change Email */}
-          <form onSubmit={handleChangeEmail} className="space-y-3 p-4 rounded-xl bg-[var(--bg-subtle)] border border-[var(--border-hairline)]">
+          <form onSubmit={handleChangeEmail} className="space-y-3 p-4 rounded-[18px] bg-[var(--bg-subtle)] border border-[var(--border-hairline)]">
             <div className="flex items-center gap-2 text-xs font-bold text-[var(--ink-primary)]">
-              <Mail size={14} className="text-[var(--brand-primary)]" />
+              <Mail size={14} className="text-[var(--brand-accent-ink)]" />
               Change Email Address
             </div>
             <div>

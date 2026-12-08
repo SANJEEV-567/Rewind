@@ -145,7 +145,7 @@ export function GlobalQuickAddBar({
   };
 
   return (
-    <div className="mb-5 bg-[var(--bg-surface)] rounded-[14px] border border-[var(--border-hairline)] p-2.5 sm:p-3 space-y-2.5 print:hidden">
+    <div className="mb-4 sm:mb-5 bento-panel p-2.5 sm:p-3 space-y-2.5 print:hidden">
       <form
         onSubmit={(e) => {
           e.preventDefault();
@@ -160,16 +160,16 @@ export function GlobalQuickAddBar({
             onChange={(e) => setInput(e.target.value)}
             aria-label="Global quick-add bar"
             placeholder='Type naturally: "gym at 6, call mom, finish report" (or press N)'
-            className="w-full pl-3.5 pr-12 py-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-base text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:outline-none focus:border-[var(--brand-primary)] min-h-[44px]"
+            className="w-full pl-3.5 pr-12 py-2 rounded-[14px] border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-base text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:outline-none focus:border-[var(--brand-primary)] min-h-[44px]"
           />
           <button
             type="button"
             onClick={handleVoice}
             aria-label={listening ? 'Stop voice capture' : 'Voice quick add'}
-            className={`absolute right-0.5 top-1/2 -translate-y-1/2 w-11 h-11 rounded-lg flex items-center justify-center ${
+            className={`absolute right-0.5 top-1/2 -translate-y-1/2 w-11 h-11 rounded-[12px] flex items-center justify-center ${
               listening
                 ? 'bg-red-600 text-white'
-                : 'text-[var(--ink-muted)] hover:text-[var(--brand-primary)]'
+                : 'text-[var(--ink-muted)] hover:text-[var(--ink-primary)]'
             }`}
           >
             {listening ? <MicOff size={16} /> : <Mic size={16} />}
@@ -179,7 +179,7 @@ export function GlobalQuickAddBar({
         <div className="flex w-full sm:w-auto items-center gap-2 shrink-0">
           <button
             type="submit"
-            className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1 px-3.5 py-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] hover:border-[var(--brand-primary)] text-xs font-semibold text-[var(--ink-primary)] min-h-[44px]"
+            className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1 px-4 py-2 rounded-[14px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] hover:bg-[var(--bg-subtle)] text-xs font-semibold text-[var(--ink-primary)] min-h-[44px] transition-colors"
           >
             <Plus size={14} />
             Add
@@ -188,7 +188,7 @@ export function GlobalQuickAddBar({
             type="button"
             disabled={loading}
             onClick={() => void handleFastSplitOrAdd(true)}
-            className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1 px-3.5 py-2 rounded-xl bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] disabled:opacity-60 text-white text-xs font-semibold min-h-[44px]"
+            className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1 px-4 py-2 rounded-[14px] bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] disabled:opacity-60 text-[var(--brand-primary-ink)] text-xs font-semibold min-h-[44px] transition-colors"
           >
             <Sparkles size={13} />
             {loading ? 'Splitting...' : 'AI Split'}
@@ -274,7 +274,7 @@ export function GlobalQuickAddBar({
             <button
               type="button"
               onClick={handleConfirm}
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-white text-xs font-semibold min-h-[44px]"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-ink)] text-xs font-semibold min-h-[44px]"
             >
               <Check size={14} />
               Confirm &amp; Save

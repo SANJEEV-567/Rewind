@@ -36,9 +36,9 @@ export function HelpPage({ onNavigate, onOpenFeedback }: HelpPageProps) {
 
   return (
     <div className="space-y-6">
-      <section className="bg-[var(--bg-surface)] rounded-[16px] border border-[var(--border-hairline)] p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4">
+      <section className="bento-panel p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-[var(--ink-primary)]">Help &amp; FAQ</h1>
+          <h1 className="fluid-h1 font-bold text-[var(--ink-primary)]">Help &amp; FAQ</h1>
           <p className="text-sm text-[var(--ink-secondary)] mt-1">
             Learn the Eisenhower workflow, keyboard shortcuts, and offline sync behavior.
           </p>
@@ -48,7 +48,7 @@ export function HelpPage({ onNavigate, onOpenFeedback }: HelpPageProps) {
           <button
             type="button"
             onClick={() => setExplainerOpen(true)}
-            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-xs font-semibold text-[var(--brand-primary)] min-h-[44px]"
+            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-xs font-semibold text-[var(--brand-accent-ink)] min-h-[44px]"
           >
             <HelpCircle size={15} />
             Interactive Quadrant Guide
@@ -56,7 +56,7 @@ export function HelpPage({ onNavigate, onOpenFeedback }: HelpPageProps) {
           <button
             type="button"
             onClick={onOpenFeedback}
-            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[var(--brand-primary)] text-white text-xs font-semibold min-h-[44px]"
+            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-[var(--brand-primary)] text-[var(--brand-primary-ink)] text-xs font-semibold min-h-[44px]"
           >
             <MessageSquarePlus size={15} />
             Report Bug / Feedback
@@ -64,14 +64,14 @@ export function HelpPage({ onNavigate, onOpenFeedback }: HelpPageProps) {
         </div>
       </section>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        <section className="lg:col-span-8 bg-[var(--bg-surface)] rounded-[16px] border border-[var(--border-hairline)] p-5 sm:p-6 space-y-4">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        <section className="lg:col-span-8 bento-panel p-5 sm:p-6 space-y-4">
           <h2 className="text-base font-bold text-[var(--ink-primary)]">Frequently Asked Questions</h2>
           <div className="space-y-3">
             {FAQS.map((item) => (
               <div
                 key={item.q}
-                className="p-4 rounded-xl bg-[var(--bg-subtle)] border border-[var(--border-hairline)] space-y-1.5"
+                className="p-4 rounded-[18px] bg-[var(--bg-subtle)] border border-[var(--border-hairline)] space-y-1.5"
               >
                 <h3 className="text-sm font-bold text-[var(--ink-primary)]">{item.q}</h3>
                 <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">{item.a}</p>
@@ -80,7 +80,7 @@ export function HelpPage({ onNavigate, onOpenFeedback }: HelpPageProps) {
           </div>
         </section>
 
-        <aside className="lg:col-span-4 bg-[var(--bg-surface)] rounded-[16px] border border-[var(--border-hairline)] p-5 sm:p-6 space-y-4">
+        <aside className="lg:col-span-4 bento-panel p-5 sm:p-6 space-y-4">
           <h2 className="text-base font-bold text-[var(--ink-primary)]">Shortcuts &amp; Support</h2>
           <ul className="text-xs text-[var(--ink-secondary)] space-y-2">
             <li><strong className="text-[var(--ink-primary)]">N</strong> — Open Quick Add anywhere</li>
@@ -92,7 +92,7 @@ export function HelpPage({ onNavigate, onOpenFeedback }: HelpPageProps) {
           <div className="pt-3 border-t border-[var(--border-hairline)] space-y-2 text-xs">
             <a
               href="mailto:support@rewindplanner.app"
-              className="inline-flex items-center gap-1.5 font-semibold text-[var(--brand-primary)] hover:underline min-h-[44px]"
+              className="inline-flex items-center gap-1.5 font-semibold text-[var(--brand-accent-ink)] hover:underline min-h-[44px]"
             >
               <Mail size={14} />
               support@rewindplanner.app

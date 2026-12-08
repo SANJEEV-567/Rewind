@@ -96,18 +96,18 @@ export function OnboardingModal({
 
   return (
     <div
-      className="fixed inset-0 z-[var(--z-modal)] flex items-end sm:items-center justify-center bg-[#101828]/55 backdrop-blur-xs p-0 sm:p-4"
+      className="fixed inset-0 z-[var(--z-modal)] flex items-end sm:items-center justify-center bg-[#18191D]/55 backdrop-blur-xs p-0 sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="onboarding-title"
     >
-      <div className="w-full sm:max-w-xl bg-[var(--bg-surface)] rounded-t-[20px] sm:rounded-[16px] border border-[var(--border-hairline)] shadow-2xl max-h-[90dvh] overflow-y-auto p-5 pb-[max(1.25rem,env(safe-area-inset-bottom,0px))] sm:p-7 space-y-6">
+      <div className="w-full sm:max-w-xl bg-[var(--bg-surface)] rounded-t-[24px] sm:rounded-[24px] border border-[var(--border-hairline)] shadow-2xl max-h-[90dvh] overflow-y-auto p-5 pb-[max(1.25rem,env(safe-area-inset-bottom,0px))] sm:p-7 space-y-6">
         <div className="flex items-center justify-between gap-3">
           <div>
             <div className="mb-2">
               <Logo variant="lockup" size="sm" decorative />
             </div>
-            <span className="text-xs font-bold text-[var(--brand-primary)] tabular-nums">
+            <span className="text-xs font-bold text-[var(--brand-accent-ink)] tabular-nums">
               Step {step} of 3 · Quick Setup
             </span>
             <h2 id="onboarding-title" className="text-xl font-bold text-[var(--ink-primary)] mt-0.5">
@@ -306,7 +306,7 @@ export function OnboardingModal({
             <button
               type="button"
               onClick={() => setStep((s) => (s === 1 ? 2 : 3))}
-              className="px-5 py-2.5 rounded-xl bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-white text-sm font-semibold min-h-[44px]"
+              className="px-5 py-2.5 rounded-[14px] bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-ink)] text-sm font-semibold min-h-[44px]"
             >
               Continue
             </button>
@@ -315,7 +315,7 @@ export function OnboardingModal({
               type="button"
               disabled={saving}
               onClick={() => void handleFinish()}
-              className="px-5 py-2.5 rounded-xl bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] disabled:opacity-60 text-white text-sm font-semibold inline-flex items-center gap-1.5 min-h-[44px]"
+              className="px-5 py-2.5 rounded-[14px] bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] disabled:opacity-60 text-[var(--brand-primary-ink)] text-sm font-semibold inline-flex items-center gap-1.5 min-h-[44px]"
             >
               <Check size={16} />
               {saving ? 'Setting up...' : 'Launch Today'}

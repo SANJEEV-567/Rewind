@@ -41,9 +41,9 @@ export function ReviewPage({ state, onSaveReview, onNavigate }: ReviewPageProps)
         />
       </div>
 
-      <aside className="lg:col-span-5 space-y-6">
+      <aside className="lg:col-span-5 space-y-5">
         {/* Carry-Over List + One-Tap Plan Tomorrow */}
-        <section className="bg-[var(--bg-surface)] rounded-[16px] border border-[var(--border-hairline)] p-5 sm:p-6 space-y-3.5">
+        <section className="bento-panel p-5 sm:p-6 space-y-3.5">
           <div className="flex items-center justify-between gap-2">
             <h2 className="text-base font-bold text-[var(--ink-primary)]">
               Fresh-Start Carry-Over ({carryOverList.length})
@@ -51,7 +51,7 @@ export function ReviewPage({ state, onSaveReview, onNavigate }: ReviewPageProps)
             <button
               type="button"
               onClick={() => onNavigate('/plan')}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-white text-xs font-semibold min-h-[44px] shrink-0"
+              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-ink)] text-xs font-semibold min-h-[44px] shrink-0"
             >
               Plan tomorrow
               <ArrowRight size={13} />
@@ -67,12 +67,12 @@ export function ReviewPage({ state, onSaveReview, onNavigate }: ReviewPageProps)
               {carryOverList.map((task) => (
                 <li
                   key={task.id}
-                  className="p-3 rounded-xl bg-[var(--bg-subtle)] border border-[var(--border-hairline)] flex items-center justify-between gap-2 text-xs"
+                  className="p-3.5 rounded-[16px] bg-[var(--bg-subtle)] border border-[var(--border-hairline)] flex items-center justify-between gap-2 text-xs"
                 >
                   <span className="font-semibold text-[var(--ink-primary)] truncate">
                     {task.title}
                   </span>
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-[var(--brand-primary-soft)] text-[var(--brand-primary)] font-semibold shrink-0">
+                  <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[var(--pill-progress-bg)] text-[var(--pill-progress-ink)] font-semibold shrink-0">
                     <RotateCcw size={11} />
                     Fresh start
                   </span>
@@ -83,7 +83,7 @@ export function ReviewPage({ state, onSaveReview, onNavigate }: ReviewPageProps)
         </section>
 
         {/* Recent Night Reviews */}
-        <section className="bg-[var(--bg-surface)] rounded-[16px] border border-[var(--border-hairline)] p-5 sm:p-6 space-y-4">
+        <section className="bento-panel p-5 sm:p-6 space-y-4">
           <div className="flex items-center justify-between">
             <h2 className="text-base font-bold text-[var(--ink-primary)]">Recent Night Reviews</h2>
             <span className="text-xs text-[var(--ink-muted)] tabular-nums">
@@ -92,7 +92,7 @@ export function ReviewPage({ state, onSaveReview, onNavigate }: ReviewPageProps)
           </div>
 
           {pastReviews.length === 0 ? (
-            <p className="text-sm text-[var(--ink-muted)] py-6 text-center border border-dashed border-[var(--border-hairline)] rounded-xl">
+            <p className="text-sm text-[var(--ink-muted)] py-6 text-center border border-dashed border-[var(--border-hairline)] bg-[var(--bg-subtle)]/40 rounded-[18px]">
               Your saved nightly reflections will appear here.
             </p>
           ) : (
@@ -100,7 +100,7 @@ export function ReviewPage({ state, onSaveReview, onNavigate }: ReviewPageProps)
               {pastReviews.map((rev) => (
                 <article
                   key={rev.id}
-                  className="p-4 rounded-xl bg-[var(--bg-subtle)] border border-[var(--border-hairline)] space-y-2"
+                  className="p-4 rounded-[18px] bg-[var(--bg-subtle)] border border-[var(--border-hairline)] space-y-2"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                     <span className="inline-flex items-center gap-1.5 font-semibold text-[var(--ink-primary)] tabular-nums">
@@ -108,7 +108,7 @@ export function ReviewPage({ state, onSaveReview, onNavigate }: ReviewPageProps)
                       {rev.date}
                     </span>
                     <div className="flex items-center gap-3 tabular-nums">
-                      <span className="inline-flex items-center gap-1 font-semibold text-[var(--brand-primary)]">
+                      <span className="inline-flex items-center gap-1 font-semibold text-[var(--brand-accent-ink)]">
                         <Smile size={13} />
                         Mood {rev.mood}/5
                       </span>
@@ -131,7 +131,7 @@ export function ReviewPage({ state, onSaveReview, onNavigate }: ReviewPageProps)
                   )}
                   {rev.fix && (
                     <p className="text-xs text-[var(--ink-secondary)]">
-                      <span className="font-semibold text-[var(--brand-primary)]">Tomorrow:</span>{' '}
+                      <span className="font-semibold text-[var(--brand-accent-ink)]">Tomorrow:</span>{' '}
                       {rev.fix}
                     </p>
                   )}

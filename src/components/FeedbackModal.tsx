@@ -57,12 +57,12 @@ export function FeedbackModal({ isOpen, currentRoute, onClose }: FeedbackModalPr
 
   return (
     <div
-      className="fixed inset-0 z-[var(--z-modal)] flex items-end sm:items-center justify-center bg-[#101828]/50 backdrop-blur-xs p-0 sm:p-4"
+      className="fixed inset-0 z-[var(--z-modal)] flex items-end sm:items-center justify-center bg-[#18191D]/50 backdrop-blur-xs p-0 sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="feedback-heading"
     >
-      <div className="w-full sm:max-w-md bg-[var(--bg-surface)] rounded-t-[20px] sm:rounded-[16px] border border-[var(--border-hairline)] shadow-2xl max-h-[90dvh] overflow-y-auto p-5 pb-[max(1.25rem,env(safe-area-inset-bottom,0px))] sm:p-6 space-y-4">
+      <div className="w-full sm:max-w-md bg-[var(--bg-surface)] rounded-t-[24px] sm:rounded-[24px] border border-[var(--border-hairline)] shadow-2xl max-h-[90dvh] overflow-y-auto p-5 pb-[max(1.25rem,env(safe-area-inset-bottom,0px))] sm:p-6 space-y-4">
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-2">
             <MessageSquarePlus size={18} className="text-[var(--brand-primary)]" />
@@ -93,7 +93,7 @@ export function FeedbackModal({ isOpen, currentRoute, onClose }: FeedbackModalPr
                 setSubmitted(false);
                 onClose();
               }}
-              className="px-5 py-2.5 rounded-xl bg-[var(--brand-primary)] text-white text-xs font-semibold min-h-[44px]"
+              className="px-5 py-2.5 rounded-full bg-[var(--brand-primary)] text-[var(--brand-primary-ink)] text-xs font-semibold min-h-[44px]"
             >
               Done
             </button>
@@ -142,7 +142,7 @@ export function FeedbackModal({ isOpen, currentRoute, onClose }: FeedbackModalPr
             <button
               type="submit"
               disabled={submitting}
-              className="w-full py-3 rounded-xl bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] disabled:opacity-60 text-white text-sm font-semibold min-h-[44px]"
+              className="w-full py-3 rounded-[14px] bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] disabled:opacity-60 text-[var(--brand-primary-ink)] text-sm font-semibold min-h-[44px]"
             >
               {submitting ? 'Sending...' : 'Submit Report'}
             </button>

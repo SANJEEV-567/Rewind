@@ -30,12 +30,14 @@ export function Logo({
   className = '',
 }: LogoProps) {
   const iconPx = MARK_SIZES[size];
-  const strokeColor = variant === 'mono' ? 'currentColor' : 'var(--brand-primary)';
+  const isMono = variant === 'mono';
+  const strokeColor = isMono ? 'currentColor' : '#93EA9A';
+  const boxSize = size === 'sm' ? 'w-7 h-7 rounded-[9px]' : size === 'lg' ? 'w-10 h-10 rounded-[12px]' : 'w-8 h-8 rounded-[10px]';
 
   const svgMark = (
     <svg
-      width={iconPx}
-      height={iconPx}
+      width={Math.round(iconPx * 0.78)}
+      height={Math.round(iconPx * 0.78)}
       viewBox="0 0 32 32"
       fill="none"
       aria-hidden="true"
@@ -44,39 +46,49 @@ export function Logo({
       <path
         d="M8.6 23.4A10.5 10.5 0 1 0 8.6 8.6"
         stroke={strokeColor}
-        strokeWidth="3.2"
+        strokeWidth="3.4"
         strokeLinecap="round"
       />
       <path
         d="M7.8 4.9L7.6 9.6L12.3 9.2"
         stroke={strokeColor}
-        strokeWidth="3.0"
+        strokeWidth="3.2"
         strokeLinecap="round"
         strokeLinejoin="round"
       />
       <path
         d="M12.2 16.4L15.1 19.3L20.8 12.6"
         stroke={strokeColor}
-        strokeWidth="3.0"
+        strokeWidth="3.2"
         strokeLinecap="round"
         strokeLinejoin="round"
       />
     </svg>
   );
 
+  const framedMark = isMono ? (
+    svgMark
+  ) : (
+    <span
+      className={`${boxSize} bg-[#1C1D21] dark:bg-[#25204A] border border-transparent dark:border-[var(--lavender-border)] inline-flex items-center justify-center shrink-0 shadow-xs`}
+    >
+      {svgMark}
+    </span>
+  );
+
   const content =
     variant === 'mark' ? (
       <span className={`inline-flex items-center justify-center min-w-[16px] min-h-[16px] ${className}`}>
-        {svgMark}
+        {framedMark}
       </span>
     ) : (
       <span
-        className={`inline-flex items-center gap-2 min-w-[96px] select-none ${className}`}
+        className={`inline-flex items-center gap-2.5 min-w-[96px] select-none ${className}`}
       >
-        {svgMark}
+        {framedMark}
         <span
           className={`font-bold tracking-[-0.03em] leading-none ${TEXT_CLASSES[size]} ${
-            variant === 'mono' ? 'text-current' : 'text-[var(--ink-primary)]'
+            isMono ? 'text-current' : 'text-[var(--ink-primary)]'
           }`}
         >
           Rewind

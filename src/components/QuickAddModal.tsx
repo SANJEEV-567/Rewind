@@ -237,12 +237,12 @@ export function QuickAddModal({
 
   return (
     <div
-      className="fixed inset-0 z-[var(--z-modal)] flex items-end sm:items-center justify-center bg-[#101828]/50 backdrop-blur-xs p-0 sm:p-4"
+      className="fixed inset-0 z-[var(--z-modal)] flex items-end sm:items-center justify-center bg-[#18191D]/50 backdrop-blur-xs p-0 sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="quick-add-heading"
     >
-      <div className="w-full sm:max-w-lg bg-[var(--bg-surface)] rounded-t-[20px] sm:rounded-[16px] border border-[var(--border-hairline)] shadow-2xl max-h-[90dvh] overflow-y-auto">
+      <div className="w-full sm:max-w-lg bg-[var(--bg-surface)] rounded-t-[24px] sm:rounded-[24px] border border-[var(--border-hairline)] shadow-2xl max-h-[90dvh] overflow-y-auto">
         <div className="p-5 pb-[max(1.25rem,env(safe-area-inset-bottom,0px))] sm:p-6 space-y-5">
           {/* Header */}
           <div className="flex items-center justify-between gap-3">
@@ -258,20 +258,20 @@ export function QuickAddModal({
               type="button"
               onClick={onClose}
               aria-label="Close modal"
-              className="min-w-[44px] min-h-[44px] rounded-xl flex items-center justify-center text-[var(--ink-muted)] hover:bg-[var(--bg-subtle)]"
+              className="min-w-[44px] min-h-[44px] rounded-[14px] flex items-center justify-center text-[var(--ink-muted)] hover:bg-[var(--bg-subtle)]"
             >
               <X size={18} />
             </button>
           </div>
 
           {/* Mode Tabs */}
-          <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-[var(--bg-subtle)] border border-[var(--border-hairline)]">
+          <div className="grid grid-cols-2 gap-1.5 p-1 rounded-full bg-[var(--bg-subtle)] border border-[var(--border-hairline)]">
             <button
               type="button"
               onClick={() => setMode('fast')}
-              className={`min-h-[44px] py-2 px-3 rounded-lg text-xs font-semibold transition-all ${
+              className={`min-h-[44px] py-2 px-3 rounded-full text-xs font-semibold transition-all ${
                 mode === 'fast'
-                  ? 'bg-[var(--brand-primary)] text-white'
+                  ? 'bg-[var(--brand-primary)] text-[var(--brand-primary-ink)]'
                   : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
               }`}
             >
@@ -280,9 +280,9 @@ export function QuickAddModal({
             <button
               type="button"
               onClick={() => setMode('ai')}
-              className={`min-h-[44px] py-2 px-3 rounded-lg text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-all ${
+              className={`min-h-[44px] py-2 px-3 rounded-full text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-all ${
                 mode === 'ai'
-                  ? 'bg-[var(--brand-primary)] text-white'
+                  ? 'bg-[var(--brand-primary)] text-[var(--brand-primary-ink)]'
                   : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
               }`}
             >
@@ -424,7 +424,7 @@ export function QuickAddModal({
 
               <button
                 type="submit"
-                className="w-full py-3 rounded-xl bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-white text-sm font-semibold min-h-[46px] transition-colors"
+                className="w-full py-3 rounded-[14px] bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-ink)] text-sm font-semibold min-h-[46px] transition-colors"
               >
                 Save to {qMeta.code} · {qMeta.label}
               </button>
@@ -485,7 +485,7 @@ export function QuickAddModal({
                     type="button"
                     onClick={handleAiParse}
                     disabled={aiLoading}
-                    className="w-full py-3 rounded-xl bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] disabled:opacity-60 text-white text-sm font-semibold min-h-[46px] transition-colors"
+                    className="w-full py-3 rounded-[14px] bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] disabled:opacity-60 text-[var(--brand-primary-ink)] text-sm font-semibold min-h-[46px] transition-colors"
                   >
                     {aiLoading ? 'Parsing into quadrants...' : 'Parse Tasks (Preview Before Saving)'}
                   </button>
@@ -591,7 +591,7 @@ export function QuickAddModal({
                     <button
                       type="button"
                       onClick={handleConfirmCandidates}
-                      className="flex-1 py-3 rounded-xl bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-white text-sm font-semibold inline-flex items-center justify-center gap-1.5 min-h-[44px]"
+                      className="flex-1 py-3 rounded-[14px] bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-ink)] text-sm font-semibold inline-flex items-center justify-center gap-1.5 min-h-[44px]"
                     >
                       <Check size={16} />
                       Confirm &amp; Save Tasks

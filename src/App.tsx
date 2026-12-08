@@ -979,9 +979,9 @@ function RewindApp() {
     storeState?.tasks.find((t) => t.id === activeTimerTaskId) ?? null;
 
   const loadingSkeleton = (
-    <div className="bg-[var(--bg-surface)] rounded-[16px] border border-[var(--border-hairline)] p-6 space-y-3 animate-pulse">
-      <div className="h-6 w-48 rounded bg-[var(--bg-subtle)]" />
-      <div className="h-24 w-full rounded-xl bg-[var(--bg-subtle)]" />
+    <div className="bento-panel p-6 space-y-3 animate-pulse">
+      <div className="h-6 w-48 rounded-full bg-[var(--bg-subtle)]" />
+      <div className="h-24 w-full rounded-[18px] bg-[var(--bg-subtle)]" />
     </div>
   );
 
@@ -997,6 +997,10 @@ function RewindApp() {
       isOnline={isOnline}
       syncStatus={syncStatus}
       pendingSyncCount={pendingSyncCount}
+      userName={storeState?.profile.name}
+      activeTaskCount={
+        storeState?.tasks.filter((t) => t.status === 'todo' || t.status === 'carried').length ?? 0
+      }
       onNavigate={navigate}
       onSearchChange={setSearchQuery}
       onToggleTheme={() => {
@@ -1013,9 +1017,10 @@ function RewindApp() {
       }}
       onCreateTasks={(items) => void createTasksMutation.mutateAsync(items)}
       onOpenFeedback={() => setFeedbackOpen(true)}
+      onLogout={() => void handleLogout(false)}
     >
       {toastNotice && (
-        <div className="mb-4 rounded-xl bg-[var(--success-bg)] border border-emerald-300/60 dark:border-emerald-800/60 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-[var(--success-ink)]">
+        <div className="mb-4 rounded-[18px] bg-[var(--mint-bg)] border border-[var(--mint-border)] px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-[var(--mint-ink)]">
           <span className="min-w-0 break-words">{toastNotice.message}</span>
           <div className="flex items-center gap-2 shrink-0">
             {toastNotice.undoAction && (
@@ -1053,14 +1058,14 @@ function RewindApp() {
 
       {workspaceQuery.isLoading || !storeState ? (
         workspaceQuery.isError ? (
-          <div className="bg-[var(--bg-surface)] rounded-[16px] border border-[var(--border-hairline)] p-6 text-center space-y-3">
+          <div className="bento-panel p-6 text-center space-y-3">
             <p className="text-sm font-semibold text-[var(--q1-ink)]">
               {(workspaceQuery.error as Error)?.message || 'Unable to load workspace.'}
             </p>
             <button
               type="button"
               onClick={() => void workspaceQuery.refetch()}
-              className="px-4 py-2 rounded-xl bg-[var(--brand-primary)] text-white text-xs font-semibold min-h-[40px]"
+              className="px-4 py-2 rounded-full bg-[var(--brand-primary)] text-[var(--brand-primary-ink)] text-xs font-semibold min-h-[44px]"
             >
               Retry
             </button>
