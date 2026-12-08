@@ -6,8 +6,14 @@ import './index.css';
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
-      staleTime: 60_000,
+      staleTime: 30_000,
+      refetchOnWindowFocus: true,
+      refetchOnReconnect: true,
+      networkMode: 'offlineFirst',
       retry: 1,
+    },
+    mutations: {
+      networkMode: 'always',
     },
   },
 });

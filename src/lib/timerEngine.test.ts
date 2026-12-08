@@ -3,13 +3,18 @@ import {
   adjustRunningSessionMinutes,
   clampPhaseMinutes,
   clampSessionsBeforeLong,
+  clearUserTimerStorage,
   computeActualElapsedMs,
   computeRemainingMs,
   createIdleSession,
   DEFAULT_POMODORO_SETTINGS,
   detectTimerPreset,
   getNextPhaseTransition,
+  loadCachedPomodoroSettings,
+  loadPersistedTimerSession,
   pauseSession,
+  saveCachedPomodoroSettings,
+  savePersistedTimerSession,
   startOrResumeSession,
   stepPhaseMinutes,
   suggestFocusMinutesFromLogs,
@@ -146,5 +151,61 @@ describe('Pomodoro Timer Engine', () => {
       },
     ]);
     expect(suggestion).toEqual({ suggestedMin: 40, sampleCount: 3 });
+  });
+
+  it('scopes timer settings and active session strictly by userId and clears cleanly on logout', () => {
+    const store = new Map<string, string>();
+    const fakeWindow = {
+      localStorage: {
+        get length() {
+          return store.size;
+        },
+        key(index: number) {
+          return Array.from(store.keys())[index] ?? null;
+        },
+        getItem(k: string) {
+          return store.get(k) ?? null;
+        },
+        setItem(k: string, v: string) {
+          store.set(k, v);
+        },
+        removeItem(k: string) {
+          store.delete(k);
+        },
+      },
+    };
+    const originalWindow = (globalThis as { window?: unknown }).window;
+    (globalThis as { window?: unknown }).window = fakeWindow;
+
+    try {
+      const settingsA = { ...DEFAULT_POMODORO_SETTINGS, pomodoroFocusMin: 50 };
+      const settingsB = { ...DEFAULT_POMODORO_SETTINGS, pomodoroFocusMin: 15 };
+      saveCachedPomodoroSettings(settingsA, 'user-a');
+      saveCachedPomodoroSettings(settingsB, 'user-b');
+
+      const sessA = startOrResumeSession(
+        createIdleSession('focus', settingsA, 'task-a', 0),
+        'task-a',
+        1_000_000
+      );
+      savePersistedTimerSession(sessA, 'user-a');
+
+      expect(loadCachedPomodoroSettings('user-a')?.pomodoroFocusMin).toBe(50);
+      expect(loadCachedPomodoroSettings('user-b')?.pomodoroFocusMin).toBe(15);
+      expect(loadPersistedTimerSession('user-a')?.taskId).toBe('task-a');
+      expect(loadPersistedTimerSession('user-b')).toBeNull();
+      expect(loadPersistedTimerSession(null)).toBeNull();
+
+      clearUserTimerStorage('user-a');
+      expect(loadPersistedTimerSession('user-a')).toBeNull();
+      expect(loadCachedPomodoroSettings('user-a')).toBeNull();
+      expect(loadCachedPomodoroSettings('user-b')?.pomodoroFocusMin).toBe(15);
+    } finally {
+      if (originalWindow === undefined) {
+        delete (globalThis as { window?: unknown }).window;
+      } else {
+        (globalThis as { window?: unknown }).window = originalWindow;
+      }
+    }
   });
 });

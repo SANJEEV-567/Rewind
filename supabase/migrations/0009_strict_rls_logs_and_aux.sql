@@ -1,4 +1,3 @@
--- Migration 0009: Strict TO authenticated policies with parent ownership checks (logs & aux tables)
 drop policy if exists "time_logs_own_all" on public.time_logs;
 create policy "time_logs_own_select" on public.time_logs for select to authenticated using ((select auth.uid()) = user_id and exists (select 1 from public.tasks t where t.id = task_id and t.user_id = (select auth.uid())));
 create policy "time_logs_own_insert" on public.time_logs for insert to authenticated with check ((select auth.uid()) = user_id and exists (select 1 from public.tasks t where t.id = task_id and t.user_id = (select auth.uid())));

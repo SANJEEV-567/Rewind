@@ -627,7 +627,7 @@ export function SignupPage({ onAuthComplete, onNavigate }: SignupPageProps) {
               required
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="Your name"
+              placeholder="Your full name"
               className="w-full pl-10 pr-4 py-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-base min-h-[44px] focus:outline-none focus:border-[var(--brand-primary)]"
             />
           </div>

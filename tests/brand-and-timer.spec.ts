@@ -56,8 +56,15 @@ test.describe('Rewind Brand Assets & Adjustable Pomodoro Timer', () => {
     // Logo visible in sidebar/header
     await expect(page.getByRole('button', { name: 'Rewind' }).first()).toBeVisible();
 
-    // Link a task to timer
-    const taskTitle = `Submit DBMS assignment`;
+    // Brand-new account starts empty (zero sample tasks); create one real task first
+    const taskTitle = `Real Focus Task ${unique}`;
+    await expect(page.getByText('Your active queue is clear.')).toBeVisible();
+    await page.getByLabel('Global quick-add bar').fill(taskTitle);
+    await page.getByRole('button', { name: 'Add', exact: true }).click();
+    await page.getByRole('button', { name: 'Confirm & Save' }).click();
+    await expect(page.getByRole('heading', { name: taskTitle })).toBeVisible();
+
+    // Link that task to the Pomodoro timer
     await page.getByRole('button', { name: `Start focus timer for ${taskTitle}` }).click();
 
     // Adjust focus duration with + and - steppers (25 -> 30 -> 25 -> 30)
@@ -81,7 +88,7 @@ test.describe('Rewind Brand Assets & Adjustable Pomodoro Timer', () => {
     await page.getByRole('button', { name: 'Increase remaining time by 5 minutes' }).click();
     await expect(page.getByText(/34:|35:/)).toBeVisible();
     await page.getByRole('button', { name: 'Stop and log focus session' }).click();
-    await expect(page.getByText(/Logged .* to "Submit DBMS assignment"/)).toBeVisible();
+    await expect(page.getByText(new RegExp(`Logged .* to "${taskTitle}"`))).toBeVisible();
 
     // Log out & log back in -> confirm saved 30m focus setting persists per account
     await page.goto('/settings');

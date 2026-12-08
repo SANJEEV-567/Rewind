@@ -1,4 +1,3 @@
--- Migration 0007: Enable & FORCE RLS on all 12 public tables and revoke RPC execution on rls_auto_enable
 alter table public.profiles enable row level security;
 alter table public.profiles force row level security;
 alter table public.tasks enable row level security;

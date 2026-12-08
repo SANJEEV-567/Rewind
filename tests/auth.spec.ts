@@ -82,8 +82,13 @@ test.describe('REWIND Email + Password Authentication Flows', () => {
     const consoleErrors: string[] = [];
     page.on('console', (msg) => {
       const text = msg.text();
-      if (msg.type() === 'error' && !text.includes('fonts.googleapis.com')) {
-        consoleErrors.push(text);
+      const locUrl = msg.location()?.url || '';
+      const isExternalFont =
+        locUrl.includes('fonts.googleapis.com') ||
+        locUrl.includes('fonts.gstatic.com') ||
+        text.includes('fonts.googleapis.com');
+      if (msg.type() === 'error' && !isExternalFont) {
+        consoleErrors.push(`${text}${locUrl ? ` (${locUrl})` : ''}`);
       }
     });
     page.on('pageerror', (err) => consoleErrors.push(err.message));

@@ -109,15 +109,23 @@ export function usePomodoroController({
     const userChanged = prevUserIdRef.current !== profile.id;
     prevUserIdRef.current = profile.id;
 
+    const prevHadCloudSession = lastCloudSessionJsonRef.current !== 'null';
     const cloudSession = profile.activeTimerSession ?? null;
     const cloudJson = JSON.stringify(cloudSession);
     if (userChanged || cloudJson !== lastCloudSessionJsonRef.current) {
       lastCloudSessionJsonRef.current = cloudJson;
       if (cloudSession && cloudSession.status !== 'idle') {
         setSession(cloudSession as PersistedTimerSession);
+        savePersistedTimerSession(cloudSession as PersistedTimerSession, profile.id);
       } else if (userChanged) {
         const localForUser = loadPersistedTimerSession(profile.id);
         setSession(localForUser ?? createIdleSession('focus', synced, null, 0));
+      } else if (prevHadCloudSession) {
+        // Another device stopped or reset the active session in the cloud
+        const resetIdle = createIdleSession('focus', synced, null, 0);
+        setSession(resetIdle);
+        savePersistedTimerSession(null, profile.id);
+        document.title = DEFAULT_DOCUMENT_TITLE;
       }
     }
   }, [
