@@ -13,11 +13,36 @@ interface DraftTask {
   estimateMin: number;
 }
 
-const EMPTY_STARTER_TASKS: DraftTask[] = [
-  { title: '', urgent: true, important: true, estimateMin: 45 },
-  { title: '', urgent: false, important: true, estimateMin: 30 },
-  { title: '', urgent: false, important: true, estimateMin: 25 },
-];
+const GOAL_PLACEHOLDERS: Record<GoalOption, string[]> = {
+  study: [
+    'e.g., Review lecture notes for upcoming quiz',
+    'e.g., Submit upcoming lab assignment',
+    'e.g., Block 30m Q2 deep-study session',
+  ],
+  fitness: [
+    'e.g., 45m strength or cardio session',
+    'e.g., Prep balanced lunch for tomorrow',
+    'e.g., Pack gym gear before evening',
+  ],
+  work: [
+    'e.g., Outline key project milestone',
+    'e.g., Finish deliverable before deadline',
+    'e.g., Batch inbox & chat replies at 5 PM',
+  ],
+  mix: [
+    'e.g., Top priority deadline for today',
+    'e.g., Deep Q2 work block (30–45m)',
+    'e.g., 30m movement or brisk evening walk',
+  ],
+};
+
+function createEmptyStarterTasks(): DraftTask[] {
+  return [
+    { title: '', urgent: false, important: true, estimateMin: 30 },
+    { title: '', urgent: true, important: true, estimateMin: 45 },
+    { title: '', urgent: false, important: true, estimateMin: 30 },
+  ];
+}
 
 interface OnboardingModalProps {
   isOpen: boolean;
@@ -41,7 +66,7 @@ export function OnboardingModal({
 }: OnboardingModalProps) {
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [goal, setGoal] = useState<GoalOption>(initialGoal);
-  const [tasks, setTasks] = useState<DraftTask[]>(EMPTY_STARTER_TASKS);
+  const [tasks, setTasks] = useState<DraftTask[]>(createEmptyStarterTasks);
   const [reminderTime, setReminderTime] = useState(initialReminderTime);
   const [analyticsConsent, setAnalyticsConsent] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -155,7 +180,7 @@ export function OnboardingModal({
         {step === 2 && (
           <div className="space-y-3">
             <p className="text-sm text-[var(--ink-secondary)]">
-              Add up to 3 of your own priorities for today (optional — leave blank to start empty).
+              Enter your own tasks below, or leave them blank to start with an empty Today queue.
             </p>
             <div className="space-y-2.5">
               {tasks.map((task, idx) => {
@@ -168,8 +193,8 @@ export function OnboardingModal({
                     <div className="flex items-center gap-2">
                       <input
                         type="text"
-                        aria-label={`Starter task ${idx + 1}`}
-                        placeholder={`Priority #${idx + 1} (optional)`}
+                        aria-label={`Your task ${idx + 1}`}
+                        placeholder={GOAL_PLACEHOLDERS[goal][idx]}
                         value={task.title}
                         onChange={(e) =>
                           setTasks((prev) =>

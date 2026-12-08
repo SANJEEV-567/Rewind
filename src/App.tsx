@@ -1,14 +1,14 @@
-import { Suspense, lazy, useEffect, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AppErrorBoundary } from './components/AppErrorBoundary';
 import { AppShell } from './components/AppShell';
 import { FeedbackModal } from './components/FeedbackModal';
+import { LocalMigrationModal } from './components/LocalMigrationModal';
 import { Logo } from './components/Logo';
 import { OnboardingModal } from './components/OnboardingModal';
 import { QuickAddModal } from './components/QuickAddModal';
 import { usePomodoroController } from './hooks/usePomodoroController';
 import {
-  clearSampleWorkspaceApi,
   createGoalApi,
   createHabitApi,
   createTaskApi,
@@ -20,11 +20,13 @@ import {
   fetchWorkspace,
   flushOfflineMutations,
   getAuthToken,
+  importLocalWorkspaceApi,
   logHabitApi,
   logTimeSessionApi,
   logoutAllSessionsApi,
   logoutSession,
   moveTaskQuadrantApi,
+  setActiveUserId,
   setAuthToken,
   setSessionExpiredHandler,
   updateSettingsApi,
@@ -33,7 +35,14 @@ import {
   upsertSleepLogApi,
   WorkspacePayload,
 } from './lib/apiClient';
-import { clearOfflineMutations, listOfflineMutations } from './lib/offlineQueue';
+import {
+  clearLegacyLocalBundle,
+  clearOfflineMutations,
+  LegacyLocalBundle,
+  listOfflineMutations,
+  readLegacyLocalBundle,
+} from './lib/offlineQueue';
+import { clearUserTimerStorage } from './lib/timerEngine';
 import { computeQuadrant, QUADRANT_META, toDateKey } from './lib/rewindLogic';
 import { getSupabaseBrowserClient } from './lib/supabaseClient';
 import { LandingPage } from './pages/LandingPage';
@@ -95,6 +104,35 @@ function parseRoute(pathname: string): RoutePath | null {
   return result.success ? result.data : null;
 }
 
+function newClientUuid(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+    const r = Math.floor(Math.random() * 16);
+    const v = c === 'x' ? r : (r & 0x3) | 0x8;
+    return v.toString(16);
+  });
+}
+
+function purgeBrowserSessionDrafts() {
+  if (typeof window === 'undefined') return;
+  try {
+    const toRemove: string[] = [];
+    for (let i = 0; i < window.sessionStorage.length; i += 1) {
+      const key = window.sessionStorage.key(i);
+      if (key && key.startsWith('rewind_')) {
+        toRemove.push(key);
+      }
+    }
+    for (const key of toRemove) {
+      window.sessionStorage.removeItem(key);
+    }
+  } catch {
+    // Ignore storage restrictions
+  }
+}
+
 export default function App() {
   return (
     <AppErrorBoundary>
@@ -109,12 +147,21 @@ function RewindApp() {
   const [redirectAfterLogin, setRedirectAfterLogin] = useState<RoutePath>('/today');
   const [authReady, setAuthReady] = useState(false);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [authUserId, setAuthUserId] = useState<string | null>(null);
+  const authUserIdRef = useRef<string | null>(null);
+  authUserIdRef.current = authUserId;
+
   const [authNotice, setAuthNotice] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const [isOnline, setIsOnline] = useState(() =>
     typeof navigator !== 'undefined' ? navigator.onLine : true
   );
+  const [syncStatus, setSyncStatus] = useState<'offline' | 'syncing' | 'synced'>(() =>
+    typeof navigator !== 'undefined' && !navigator.onLine ? 'offline' : 'synced'
+  );
   const [pendingSyncCount, setPendingSyncCount] = useState(0);
+  const [pendingMigration, setPendingMigration] = useState<LegacyLocalBundle | null>(null);
+  const [importingLocal, setImportingLocal] = useState(false);
   const [quickAddOpen, setQuickAddOpen] = useState(false);
   const [quickAddQuadrant, setQuickAddQuadrant] = useState<Quadrant>('Q2');
   const [feedbackOpen, setFeedbackOpen] = useState(false);
@@ -126,13 +173,34 @@ function RewindApp() {
     undoAction?: () => void;
   } | null>(null);
 
-  const navigate = (nextRoute: RoutePath) => {
+  const navigate = useCallback((nextRoute: RoutePath) => {
     if (window.location.pathname !== nextRoute) {
       window.history.pushState({}, '', nextRoute);
     }
     setRoute(nextRoute);
     window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
+  }, []);
+
+  const clearClientUserState = useCallback(
+    async (prevUserId?: string | null) => {
+      setAuthToken(null);
+      setActiveUserId(null);
+      clearUserTimerStorage(prevUserId ?? undefined);
+      purgeBrowserSessionDrafts();
+      await clearOfflineMutations(prevUserId ?? undefined);
+      if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+        navigator.serviceWorker.controller?.postMessage({ type: 'REWIND_PURGE_CACHE' });
+      }
+      document.title = 'Rewind — Stop firefighting. Start planning.';
+      queryClient.clear();
+      setActiveTimerTaskId(null);
+      setToastNotice(null);
+      setMutationBannerError('');
+      setPendingSyncCount(0);
+      setPendingMigration(null);
+    },
+    [queryClient]
+  );
 
   // Bootstrap auth session cleanly (Supabase Auth if configured, else server session)
   useEffect(() => {
@@ -140,6 +208,8 @@ function RewindApp() {
     const supabase = getSupabaseBrowserClient();
 
     setSessionExpiredHandler(() => {
+      void clearClientUserState(authUserIdRef.current);
+      setAuthUserId(null);
       setIsAuthenticated(false);
       setAuthNotice('Your session expired. Sign in to keep your unsaved work.');
       const parsedCurrent = parseRoute(window.location.pathname);
@@ -158,9 +228,13 @@ function RewindApp() {
         if (!active) return;
         if (sessionData.session?.access_token && userData.user) {
           setAuthToken(sessionData.session.access_token);
+          setActiveUserId(userData.user.id);
+          setAuthUserId(userData.user.id);
           setIsAuthenticated(true);
         } else {
           setAuthToken(null);
+          setActiveUserId(null);
+          setAuthUserId(null);
           setIsAuthenticated(false);
         }
         setAuthReady(true);
@@ -168,13 +242,15 @@ function RewindApp() {
       }
 
       if (active) {
-        if (getAuthToken()) {
+        const me = await fetchCurrentSessionApi();
+        if (active && me?.user) {
+          setActiveUserId(me.user.userId);
+          setAuthUserId(me.user.userId);
           setIsAuthenticated(true);
-        } else {
-          const me = await fetchCurrentSessionApi();
-          if (active) {
-            setIsAuthenticated(Boolean(me?.user));
-          }
+        } else if (active) {
+          setAuthUserId(null);
+          setActiveUserId(null);
+          setIsAuthenticated(Boolean(getAuthToken()));
         }
         if (active) {
           setAuthReady(true);
@@ -185,15 +261,22 @@ function RewindApp() {
     void initAuth();
 
     const sub = supabase?.auth.onAuthStateChange((event, session) => {
-      if (session?.access_token) {
+      if (session?.access_token && session.user?.id) {
+        const nextUid = session.user.id;
+        if (authUserIdRef.current && authUserIdRef.current !== nextUid) {
+          void clearClientUserState(authUserIdRef.current);
+        }
         setAuthToken(session.access_token);
+        setActiveUserId(nextUid);
+        setAuthUserId(nextUid);
         setIsAuthenticated(true);
-        void queryClient.invalidateQueries({ queryKey: ['workspace'] });
+        void queryClient.invalidateQueries({ queryKey: ['workspace', nextUid] });
         if (event === 'PASSWORD_RECOVERY') {
           navigate('/reset-password');
         }
       } else {
-        setAuthToken(null);
+        void clearClientUserState(authUserIdRef.current);
+        setAuthUserId(null);
         setIsAuthenticated(false);
       }
     });
@@ -203,7 +286,7 @@ function RewindApp() {
       sub?.data.subscription.unsubscribe();
       setSessionExpiredHandler(null);
     };
-  }, [queryClient]);
+  }, [clearClientUserState, navigate, queryClient]);
 
   // Listen to browser history navigation
   useEffect(() => {
@@ -229,56 +312,122 @@ function RewindApp() {
     }
   }, [authReady, route, isAuthenticated, redirectAfterLogin]);
 
-  // TanStack Query: fetch full workspace state from backend
+  const workspaceKey = ['workspace', authUserId] as const;
+
+  // TanStack Query: fetch full workspace state from backend scoped strictly per authenticated user
   const workspaceQuery = useQuery<WorkspacePayload>({
-    queryKey: ['workspace'],
-    queryFn: fetchWorkspace,
+    queryKey: workspaceKey,
+    queryFn: async () => {
+      const ws = await fetchWorkspace();
+      if (ws.profile?.id) {
+        setActiveUserId(ws.profile.id);
+      }
+      return ws;
+    },
     enabled: authReady && isAuthenticated,
     staleTime: 30_000,
   });
 
-  // Supabase Realtime subscription on `tasks` so changes sync across devices immediately
+  // One-time confirmed migration check for pre-account legacy localStorage timer state
+  useEffect(() => {
+    if (!authReady || !isAuthenticated || !workspaceQuery.data?.profile.id) return;
+    const legacy = readLegacyLocalBundle();
+    if (legacy) {
+      setPendingMigration(legacy);
+    }
+  }, [authReady, isAuthenticated, workspaceQuery.data?.profile.id]);
+
+  // Supabase Realtime subscription across user tables + visibility focus sync
   useEffect(() => {
     const supabase = getSupabaseBrowserClient();
     const userId = workspaceQuery.data?.profile.id;
-    if (!supabase || !userId || !isAuthenticated) return;
+    if (!userId || !isAuthenticated) return;
 
-    const channel = supabase
-      .channel(`rewind-tasks-${userId}`)
-      .on(
+    const refreshWorkspace = () => {
+      void queryClient.invalidateQueries({ queryKey: ['workspace', authUserIdRef.current] });
+    };
+
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible' && navigator.onLine) {
+        refreshWorkspace();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+
+    if (!supabase) {
+      return () => {
+        document.removeEventListener('visibilitychange', onVisibilityChange);
+      };
+    }
+
+    const userOwnedTables = [
+      'tasks',
+      'habits',
+      'habit_logs',
+      'sleep_logs',
+      'goals',
+      'time_logs',
+      'reviews',
+      'weekly_reports',
+    ];
+
+    let channel = supabase.channel(`rewind-sync-${userId}`);
+    for (const table of userOwnedTables) {
+      channel = channel.on(
         'postgres_changes',
         {
           event: '*',
           schema: 'public',
-          table: 'tasks',
+          table,
           filter: `user_id=eq.${userId}`,
         },
-        () => {
-          void queryClient.invalidateQueries({ queryKey: ['workspace'] });
-        }
+        refreshWorkspace
+      );
+    }
+    channel = channel
+      .on(
+        'postgres_changes',
+        {
+          event: 'UPDATE',
+          schema: 'public',
+          table: 'profiles',
+          filter: `id=eq.${userId}`,
+        },
+        refreshWorkspace
       )
       .subscribe();
 
     return () => {
+      document.removeEventListener('visibilitychange', onVisibilityChange);
       void supabase.removeChannel(channel);
     };
   }, [workspaceQuery.data?.profile.id, isAuthenticated, queryClient]);
 
-  // Online/offline detection & IndexedDB queue flush on reconnect
+  // Online/offline detection & user-scoped IndexedDB queue flush on reconnect
   useEffect(() => {
+    const currentUid = workspaceQuery.data?.profile.id ?? authUserId;
     const refreshQueueCount = async () => {
-      const items = await listOfflineMutations();
+      if (!currentUid) {
+        setPendingSyncCount(0);
+        return;
+      }
+      const items = await listOfflineMutations(currentUid);
       setPendingSyncCount(items.length);
     };
     void refreshQueueCount();
 
     const onOnline = async () => {
       setIsOnline(true);
-      await flushOfflineMutations();
+      setSyncStatus('syncing');
+      await flushOfflineMutations(currentUid);
       await refreshQueueCount();
-      void queryClient.invalidateQueries({ queryKey: ['workspace'] });
+      await queryClient.invalidateQueries({ queryKey: ['workspace', authUserIdRef.current] });
+      setSyncStatus('synced');
     };
-    const onOffline = () => setIsOnline(false);
+    const onOffline = () => {
+      setIsOnline(false);
+      setSyncStatus('offline');
+    };
 
     window.addEventListener('online', onOnline);
     window.addEventListener('offline', onOffline);
@@ -286,7 +435,7 @@ function RewindApp() {
       window.removeEventListener('online', onOnline);
       window.removeEventListener('offline', onOffline);
     };
-  }, [queryClient]);
+  }, [queryClient, authUserId, workspaceQuery.data?.profile.id]);
 
   // Sync dark mode class on <html>
   useEffect(() => {
@@ -299,31 +448,39 @@ function RewindApp() {
     updater: (prev: WorkspacePayload) => WorkspacePayload,
     action: () => Promise<T>
   ) => {
+    const key = ['workspace', authUserIdRef.current] as const;
     setMutationBannerError('');
-    await queryClient.cancelQueries({ queryKey: ['workspace'] });
-    const previous = queryClient.getQueryData<WorkspacePayload>(['workspace']);
+    await queryClient.cancelQueries({ queryKey: key });
+    const previous = queryClient.getQueryData<WorkspacePayload>(key);
     if (previous) {
-      queryClient.setQueryData<WorkspacePayload>(['workspace'], updater(previous));
+      queryClient.setQueryData<WorkspacePayload>(key, updater(previous));
+    }
+
+    if (typeof navigator === 'undefined' || navigator.onLine) {
+      setSyncStatus('syncing');
     }
 
     try {
       await action();
-      await queryClient.invalidateQueries({ queryKey: ['workspace'] });
+      await queryClient.invalidateQueries({ queryKey: key });
+      setSyncStatus(typeof navigator !== 'undefined' && !navigator.onLine ? 'offline' : 'synced');
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Sync failed';
       if (msg === 'OFFLINE_QUEUED') {
-        const items = await listOfflineMutations();
+        const items = await listOfflineMutations(workspaceQuery.data?.profile.id ?? authUserIdRef.current);
         setPendingSyncCount(items.length);
+        setSyncStatus('offline');
         return;
       }
       if (previous) {
-        queryClient.setQueryData<WorkspacePayload>(['workspace'], previous);
+        queryClient.setQueryData<WorkspacePayload>(key, previous);
       }
+      setSyncStatus(typeof navigator !== 'undefined' && !navigator.onLine ? 'offline' : 'synced');
       setMutationBannerError(msg);
     }
   };
 
-  // Mutations
+  // Mutations (client-generated UUIDs keep offline retries idempotent)
   const createTasksMutation = useMutation({
     mutationFn: async (
       items: {
@@ -337,9 +494,9 @@ function RewindApp() {
       }[]
     ) => {
       const nowIso = new Date().toISOString();
-      const tasksWithIds = items.map((item, idx) => ({
+      const tasksWithIds = items.map((item) => ({
         ...item,
-        id: `task-${Date.now()}-${idx}`,
+        id: newClientUuid(),
         createdAt: nowIso,
       }));
 
@@ -446,13 +603,14 @@ function RewindApp() {
     endedAt: string,
     distractedCount = 0
   ) => {
+    const id = newClientUuid();
     void runOptimistic(
       (prev) => ({
         ...prev,
         timeLogs: [
           ...prev.timeLogs,
           {
-            id: `tl-${Date.now()}`,
+            id,
             taskId,
             userId: prev.profile.id,
             startedAt,
@@ -461,7 +619,7 @@ function RewindApp() {
           },
         ],
       }),
-      () => logTimeSessionApi(taskId, startedAt, endedAt, distractedCount)
+      () => logTimeSessionApi(taskId, startedAt, endedAt, distractedCount, id)
     );
   };
 
@@ -533,13 +691,14 @@ function RewindApp() {
   };
 
   const handleCreateGoal = (title: string, category: GoalCategory, weeklyTargetHours: number) => {
+    const id = newClientUuid();
     void runOptimistic(
       (prev) => ({
         ...prev,
         goals: [
           ...prev.goals,
           {
-            id: `goal-${Date.now()}`,
+            id,
             userId: prev.profile.id,
             title,
             category,
@@ -548,7 +707,7 @@ function RewindApp() {
           },
         ],
       }),
-      () => createGoalApi(title, category, weeklyTargetHours)
+      () => createGoalApi(title, category, weeklyTargetHours, id)
     );
   };
 
@@ -622,13 +781,14 @@ function RewindApp() {
   };
 
   const handleCreateHabit = (name: string, targetPerDay: number) => {
+    const id = newClientUuid();
     void runOptimistic(
       (prev) => ({
         ...prev,
         habits: [
           ...prev.habits,
           {
-            id: `hab-${Date.now()}`,
+            id,
             userId: prev.profile.id,
             name,
             targetPerDay,
@@ -636,7 +796,7 @@ function RewindApp() {
           },
         ],
       }),
-      () => createHabitApi(name, targetPerDay)
+      () => createHabitApi(name, targetPerDay, id)
     );
   };
 
@@ -692,6 +852,7 @@ function RewindApp() {
   };
 
   const handleLogout = async (allDevices = false) => {
+    const prevUid = workspaceQuery.data?.profile.id ?? authUserIdRef.current;
     const supabase = getSupabaseBrowserClient();
     if (supabase) {
       await supabase.auth.signOut({ scope: allDevices ? 'global' : 'local' }).catch(() => undefined);
@@ -701,24 +862,34 @@ function RewindApp() {
     } else {
       await logoutSession();
     }
-    await clearOfflineMutations();
-    setPendingSyncCount(0);
+    await clearClientUserState(prevUid);
+    setAuthUserId(null);
     setIsAuthenticated(false);
-    queryClient.clear();
     navigate('/login');
   };
 
   const handleAuthComplete = async () => {
     setAuthNotice('');
-    setIsAuthenticated(true);
+    let nextUid: string | null = null;
     const supabase = getSupabaseBrowserClient();
     if (supabase) {
       const { data } = await supabase.auth.getSession();
       if (data.session?.access_token) {
         setAuthToken(data.session.access_token);
+        nextUid = data.session.user?.id ?? null;
       }
+    } else {
+      const me = await fetchCurrentSessionApi();
+      nextUid = me?.user?.userId ?? null;
     }
-    await queryClient.invalidateQueries({ queryKey: ['workspace'] });
+
+    if (authUserIdRef.current && nextUid && authUserIdRef.current !== nextUid) {
+      await clearClientUserState(authUserIdRef.current);
+    }
+    setActiveUserId(nextUid);
+    setAuthUserId(nextUid);
+    setIsAuthenticated(true);
+    await queryClient.invalidateQueries({ queryKey: ['workspace', nextUid] });
   };
 
   if (route === null) {
@@ -824,6 +995,7 @@ function RewindApp() {
       theme={storeState?.profile.theme ?? 'light'}
       searchQuery={searchQuery}
       isOnline={isOnline}
+      syncStatus={syncStatus}
       pendingSyncCount={pendingSyncCount}
       onNavigate={navigate}
       onSearchChange={setSearchQuery}
@@ -974,7 +1146,7 @@ function RewindApp() {
               <WeekPage
                 state={storeState}
                 onCacheWeeklyInsight={(weekStart, insightText) => {
-                  queryClient.setQueryData<WorkspacePayload>(['workspace'], (prev) =>
+                  queryClient.setQueryData<WorkspacePayload>(['workspace', authUserId], (prev) =>
                     prev ? { ...prev, cachedWeeklyInsight: { weekStart, insightText } } : prev
                   );
                 }}
@@ -1050,7 +1222,7 @@ function RewindApp() {
                 onLogout={() => void handleLogout(false)}
                 onLogoutAll={() => void handleLogout(true)}
                 onEmailUpdated={(email) => {
-                  queryClient.setQueryData<WorkspacePayload>(['workspace'], (prev) =>
+                  queryClient.setQueryData<WorkspacePayload>(['workspace', authUserId], (prev) =>
                     prev ? { ...prev, profile: { ...prev.profile, email } } : prev
                   );
                 }}
@@ -1101,12 +1273,7 @@ function RewindApp() {
               tasks,
               reviewReminderTime,
               analyticsConsent,
-              clearSampleFirst,
             }) => {
-              if (clearSampleFirst) {
-                const cleared = await clearSampleWorkspaceApi();
-                queryClient.setQueryData(['workspace'], cleared);
-              }
               if (tasks.length > 0) {
                 await createTasksMutation.mutateAsync(
                   tasks.map((t) => ({
@@ -1126,8 +1293,40 @@ function RewindApp() {
                 onboardingCompleted: true,
               });
               setForceOnboarding(false);
-              await queryClient.invalidateQueries({ queryKey: ['workspace'] });
+              await queryClient.invalidateQueries({ queryKey: ['workspace', authUserId] });
               navigate('/today');
+            }}
+          />
+
+          <LocalMigrationModal
+            bundle={pendingMigration}
+            email={storeState.profile.email}
+            importing={importingLocal}
+            onDiscard={() => {
+              clearLegacyLocalBundle();
+              setPendingMigration(null);
+            }}
+            onConfirmImport={async () => {
+              if (!pendingMigration) return;
+              setImportingLocal(true);
+              try {
+                const updated = await importLocalWorkspaceApi({
+                  pomodoroSettings: pendingMigration.pomodoroSettings,
+                  activeTimerSession: pendingMigration.activeTimerSession,
+                });
+                queryClient.setQueryData(['workspace', authUserId], updated);
+                clearLegacyLocalBundle();
+                setPendingMigration(null);
+                setToastNotice({
+                  message: 'Imported previous browser settings into your account.',
+                });
+              } catch (err) {
+                setMutationBannerError(
+                  err instanceof Error ? err.message : 'Unable to import local settings.'
+                );
+              } finally {
+                setImportingLocal(false);
+              }
             }}
           />
         </>

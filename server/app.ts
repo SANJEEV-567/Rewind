@@ -125,7 +125,11 @@ interface AuthedRequest extends Request {
 
 function getSupabaseForUser(user: AuthSessionUser): SupabaseClient | null {
   if (user.provider !== 'supabase') return null;
-  return createUserSupabaseClient(user.rawToken) ?? getSupabaseServiceClient();
+  const userClient = createUserSupabaseClient(user.rawToken);
+  if (!userClient) {
+    throw new Error('User-scoped Supabase client unavailable; refusing service-role fallback.');
+  }
+  return userClient;
 }
 
 function rejectClientSuppliedUserId(req: Request, res: Response, next: NextFunction) {

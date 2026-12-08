@@ -35,8 +35,6 @@ export function WeekPage({ state, onCacheWeeklyInsight }: WeekPageProps) {
 
   const completedTasks = state.tasks.filter((t) => t.status === 'done');
   const q2DoneCount = completedTasks.filter((t) => t.quadrant === 'Q2').length;
-  const hasRealActivity =
-    state.tasks.length > 0 || state.reviews.length > 0 || state.timeLogs.length > 0;
 
   const quadrantBars: { code: Quadrant; label: string; pct: number; color: string }[] = [
     { code: 'Q1', label: 'Q1 · Do now', pct: report.quadrantPct.Q1, color: 'var(--q1-accent)' },
@@ -67,6 +65,12 @@ export function WeekPage({ state, onCacheWeeklyInsight }: WeekPageProps) {
     }
   };
 
+  const hasAnyData =
+    state.tasks.length > 0 ||
+    state.habits.length > 0 ||
+    state.reviews.length > 0 ||
+    state.timeLogs.length > 0;
+
   return (
     <div className="space-y-6">
       {/* Celebrate Wins First */}
@@ -84,10 +88,12 @@ export function WeekPage({ state, onCacheWeeklyInsight }: WeekPageProps) {
           </div>
         </div>
 
-        {!hasRealActivity ? (
-          <div className="rounded-xl bg-[var(--bg-subtle)] border border-dashed border-[var(--border-hairline)] p-4 text-xs sm:text-sm text-[var(--ink-secondary)]">
-            Not enough data yet — add tasks, log focus time, or save a Night Review to calculate
-            your real weekly completion rate and best day.
+        {!hasAnyData ? (
+          <div className="rounded-xl bg-[var(--bg-subtle)] border border-dashed border-[var(--border-hairline)] p-5 text-center space-y-1.5">
+            <p className="text-sm font-bold text-[var(--ink-primary)]">Not enough data yet</p>
+            <p className="text-xs text-[var(--ink-secondary)] max-w-md mx-auto">
+              Complete a task, log a focus session, track a habit, or finish a Night Review to see your real weekly summary.
+            </p>
           </div>
         ) : (
           <>

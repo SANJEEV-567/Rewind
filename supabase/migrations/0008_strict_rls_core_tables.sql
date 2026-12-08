@@ -1,4 +1,3 @@
--- Migration 0008: Strict TO authenticated policies with parent ownership checks (core tables)
 drop policy if exists "profiles_own_select" on public.profiles;
 drop policy if exists "profiles_own_insert" on public.profiles;
 drop policy if exists "profiles_own_update" on public.profiles;

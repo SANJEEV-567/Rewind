@@ -144,9 +144,11 @@ export function TodayPage({
               <div className="flex flex-col items-start sm:items-end gap-1 shrink-0">
                 <ScoreRing score={scoreData.score} size={88} label="Daily" />
                 <p className="text-[11px] text-[var(--ink-muted)] text-left sm:text-right max-w-[190px]">
-                  {state.tasks.length === 0 && state.habits.length === 0 && state.reviews.length === 0
-                    ? 'Add your first task or habit to start scoring'
-                    : `Q1/Q2 tasks + ${scoreData.habitsMet}/${state.habits.length} habits + ${scoreData.reviewDone ? 'review done' : 'review pending'}`}
+                  {state.tasks.length === 0 && state.habits.length === 0 && !scoreData.reviewDone
+                    ? 'Add a task, habit, or review to track your score'
+                    : `Q1/Q2 tasks + ${scoreData.habitsMet}/${state.habits.length} habits + ${
+                        scoreData.reviewDone ? 'review done' : 'review pending'
+                      }`}
                 </p>
               </div>
             </div>
@@ -256,7 +258,7 @@ export function TodayPage({
             )}
 
             {/* Q2 Daily Prompt Banner */}
-            {activeTasks.length > 0 && q2Active.length === 0 && (
+            {q2Active.length === 0 && (
               <div className="rounded-xl bg-[var(--q2-bg)] border border-[var(--q2-border)] p-4 flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-3">
                   <CalendarClock size={20} className="text-[var(--q2-ink)] shrink-0" />
@@ -288,7 +290,7 @@ export function TodayPage({
                 <p className="text-sm font-semibold text-[var(--ink-primary)]">
                   {normalizedQuery
                     ? `No active tasks match "${searchQuery}".`
-                    : 'No tasks yet — start clean with your top priority.'}
+                    : 'Your active queue is clear.'}
                 </p>
                 <button
                   type="button"
@@ -296,7 +298,7 @@ export function TodayPage({
                   className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[var(--brand-primary)] text-white text-sm font-semibold min-h-[44px]"
                 >
                   <Plus size={16} />
-                  Add your first task
+                  Add Q2 Task
                 </button>
               </div>
             ) : (
@@ -559,18 +561,34 @@ export function TodayPage({
               </button>
             </div>
 
-            <div className="space-y-2.5">
-              {state.habits.map((habit) => (
-                <HabitChip
-                  key={habit.id}
-                  habit={habit}
-                  todayValue={getTodayHabitVal(habit.id)}
-                  streak={calculateForgivingStreak(habit, state.habitLogs)}
-                  onIncrement={onIncrementHabit}
-                  onResetToday={onResetHabitToday}
-                />
-              ))}
-            </div>
+            {state.habits.length === 0 ? (
+              <div className="py-6 px-4 text-center space-y-2.5 border border-dashed border-[var(--border-hairline)] rounded-xl">
+                <p className="text-xs text-[var(--ink-muted)]">
+                  No habits tracked yet. Missing one day pauses your streak instead of zeroing.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => onNavigate('/habits')}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[var(--brand-primary-soft)] text-[var(--brand-primary)] text-xs font-semibold min-h-[44px]"
+                >
+                  <Plus size={14} />
+                  Add your first habit
+                </button>
+              </div>
+            ) : (
+              <div className="space-y-2.5">
+                {state.habits.map((habit) => (
+                  <HabitChip
+                    key={habit.id}
+                    habit={habit}
+                    todayValue={getTodayHabitVal(habit.id)}
+                    streak={calculateForgivingStreak(habit, state.habitLogs)}
+                    onIncrement={onIncrementHabit}
+                    onResetToday={onResetHabitToday}
+                  />
+                ))}
+              </div>
+            )}
           </section>
         </aside>
       </div>

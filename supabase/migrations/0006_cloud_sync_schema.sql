@@ -1,4 +1,3 @@
--- Migration 0006: Complete cloud schema for profiles, goals, sleep_logs, tasks, reviews, and logs
 alter table public.profiles
   add column if not exists daily_available_hours integer not null default 6 check (daily_available_hours between 1 and 16),
   add column if not exists quiet_hours_start text not null default '22:30',

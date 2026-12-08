@@ -371,7 +371,7 @@ export function LandingPage({ isAuthenticated = false, onNavigate }: LandingPage
           </div>
         </section>
 
-        {/* Simple Free / Pro Placeholder */}
+        {/* Core Plans */}
         <section id="pricing" className="grid grid-cols-1 md:grid-cols-2 gap-5">
           <div className="bg-[var(--bg-surface)] rounded-[16px] border border-[var(--brand-primary)] p-6 space-y-3">
             <span className="text-xs font-bold uppercase tracking-wide text-[var(--brand-primary)]">

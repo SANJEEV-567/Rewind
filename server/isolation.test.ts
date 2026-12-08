@@ -429,26 +429,73 @@ describe('REWIND API Multi-User Isolation, Validation & Cron Auth', () => {
     expect(summaryText).not.toContain('User B Private Thesis Draft');
   });
 
-  it('clears sample workspace for User A without affecting User B', async () => {
-    const clearRes = await fetch(`${baseUrl}/api/workspace/clear-sample`, {
+  it('starts every new account completely empty and isolates import-local migration per user with deduplication', async () => {
+    // New User C signs up -> workspace must start with 0 tasks, 0 habits, 0 reviews, 0 goals, score 0
+    const resC = await fetch(`${baseUrl}/api/auth/signup`, {
       method: 'POST',
-      headers: { Authorization: `Bearer ${tokenA}` },
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        email: 'userc-empty@university.edu',
+        password: 'Password789!',
+        name: 'User C',
+      }),
     });
-    expect(clearRes.status).toBe(200);
-    const cleared = (await clearRes.json()) as {
+    expect(resC.status).toBe(201);
+    const { token: tokenC } = (await resC.json()) as { token: string };
+
+    const wsRes = await fetch(`${baseUrl}/api/workspace`, {
+      headers: { Authorization: `Bearer ${tokenC}` },
+    });
+    expect(wsRes.status).toBe(200);
+    const emptyWs = (await wsRes.json()) as {
       tasks: unknown[];
       habits: unknown[];
       reviews: unknown[];
+      goals: unknown[];
+      dailyScore: { score: number };
     };
-    expect(cleared.tasks).toHaveLength(0);
-    expect(cleared.habits).toHaveLength(0);
-    expect(cleared.reviews).toHaveLength(0);
+    expect(emptyWs.tasks).toHaveLength(0);
+    expect(emptyWs.habits).toHaveLength(0);
+    expect(emptyWs.reviews).toHaveLength(0);
+    expect(emptyWs.goals).toHaveLength(0);
+    expect(emptyWs.dailyScore.score).toBe(0);
 
+    // One-time local migration imports strictly into User C and deduplicates repeated calls
+    const localPayload = {
+      tasks: [
+        { title: 'Migrated Study Task', notes: '', urgent: false, important: true, dueAt: null, estimateMin: 30 },
+      ],
+      habits: [{ name: 'Migrated Stretch', targetPerDay: 1 }],
+      pomodoroSettings: { pomodoroFocusMin: 40 },
+    };
+    const imp1 = await fetch(`${baseUrl}/api/workspace/import-local`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tokenC}` },
+      body: JSON.stringify(localPayload),
+    });
+    expect(imp1.status).toBe(200);
+    const imp2 = await fetch(`${baseUrl}/api/workspace/import-local`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tokenC}` },
+      body: JSON.stringify(localPayload),
+    });
+    expect(imp2.status).toBe(200);
+    const afterDupImport = (await imp2.json()) as {
+      tasks: { title: string }[];
+      habits: { name: string }[];
+      profile: { pomodoroFocusMin: number };
+    };
+    expect(afterDupImport.tasks).toHaveLength(1);
+    expect(afterDupImport.habits).toHaveLength(1);
+    expect(afterDupImport.profile.pomodoroFocusMin).toBe(40);
+
+    // Verify User B remains completely unaffected
     const listBRes = await fetch(`${baseUrl}/api/tasks`, {
       headers: { Authorization: `Bearer ${tokenB}` },
     });
-    const listB = (await listBRes.json()) as { tasks: { id: string }[] };
+    const listB = (await listBRes.json()) as { tasks: { id: string; title: string }[] };
     expect(listB.tasks.some((t) => t.id === userBTaskId)).toBe(true);
+    expect(listB.tasks.some((t) => t.title === 'Migrated Study Task')).toBe(false);
   });
 
   it('enforces per-user daily AI rate limits on backend AI routes', async () => {

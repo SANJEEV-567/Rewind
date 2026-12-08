@@ -11,7 +11,7 @@ const RELEASES = [
     date: 'December 2026',
     title: 'Guided Onboarding, Offline Sync Queue & Full Portability',
     items: [
-      'Added 3-step first-time setup with goal selection, Night Review reminder time, and optional initial priorities.',
+      'Added 3-step first-time setup with goal focus, Night Review reminder time, and empty workspace defaults.',
       'Added IndexedDB offline mutation queue with conflict-free reconnect sync and Supabase Realtime updates.',
       'Added interactive 4-quadrant explainer, printable PDF summary export, and DPDP Privacy & Terms pages.',
     ],

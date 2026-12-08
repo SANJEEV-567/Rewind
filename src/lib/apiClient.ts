@@ -31,6 +31,10 @@ export function setActiveUserId(userId: string | null) {
   activeUserId = userId;
 }
 
+export function getActiveUserId(): string | null {
+  return activeUserId;
+}
+
 export function getAuthToken(): string | null {
   return inMemoryToken;
 }
@@ -87,7 +91,23 @@ async function apiFetch<T>(
     headers.Authorization = `Bearer ${inMemoryToken}`;
   }
 
-  const res = await fetch(path, { ...options, credentials: 'same-origin', headers });
+  let res: Response;
+  try {
+    res = await fetch(path, { ...options, credentials: 'same-origin', headers });
+  } catch (networkErr) {
+    if (queueIfOffline && options.method && options.method !== 'GET') {
+      await enqueueOfflineMutation(
+        {
+          method: options.method as 'POST' | 'PATCH' | 'DELETE',
+          path,
+          body: options.body ? (JSON.parse(String(options.body)) as Record<string, unknown>) : undefined,
+        },
+        activeUserId
+      );
+      throw new Error('OFFLINE_QUEUED');
+    }
+    throw networkErr;
+  }
 
   if (res.status === 401 && !path.startsWith('/api/auth/')) {
     onSessionExpiredHandler?.();
@@ -312,11 +332,12 @@ export function logTimeSessionApi(
   taskId: string,
   startedAt: string,
   endedAt: string,
-  distractedCount = 0
+  distractedCount = 0,
+  id?: string
 ): Promise<{ timeLog: TimeLog }> {
   return apiFetch(
     '/api/time-logs',
-    { method: 'POST', body: JSON.stringify({ taskId, startedAt, endedAt, distractedCount }) },
+    { method: 'POST', body: JSON.stringify({ id, taskId, startedAt, endedAt, distractedCount }) },
     true
   );
 }
