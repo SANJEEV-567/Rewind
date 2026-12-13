@@ -230,9 +230,10 @@ export function EditTaskModal({
                 <button
                   type="button"
                   onClick={() => handleConfirmScope('future')}
+                  aria-label="This and future"
                   className="w-full min-h-[48px] px-4 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] hover:border-[var(--brand-primary)] text-left text-sm font-semibold text-[var(--ink-primary)]"
                 >
-                  This and future
+                  Future too
                 </button>
                 <button
                   type="button"
