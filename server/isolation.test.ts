@@ -11,6 +11,8 @@ describe('REWIND API Multi-User Isolation, Validation & Cron Auth', () => {
   let userBTaskId = '';
   let userBHabitId = '';
 
+  const originalSupabaseServiceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+
   beforeAll(async () => {
     delete process.env.SUPABASE_SERVICE_ROLE_KEY;
     process.env.CRON_SECRET = 'test-cron-secret-value';
@@ -76,7 +78,6 @@ describe('REWIND API Multi-User Isolation, Validation & Cron Auth', () => {
   });
 
   const originalGeminiKey = process.env.GEMINI_API_KEY;
-  const originalSupabaseServiceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
 
   afterAll(async () => {
     if (originalSupabaseServiceRoleKey !== undefined) {
