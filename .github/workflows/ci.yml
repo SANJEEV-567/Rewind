@@ -2,31 +2,25 @@ name: REWIND CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'feat/*', 'fix/*']
   pull_request:
     branches: [main]
 
 jobs:
-  quality:
+  verify:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup Node.js
+      - name: Setup Node.js 22
         uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: '22'
           cache: npm
 
-      - name: Install dependencies
+      - name: Clean install
         run: npm ci
 
-      - name: Typecheck
-        run: npm run lint
-
-      - name: Unit tests
-        run: npm test
-
-      - name: Production build
-        run: npm run build
+      - name: Verify env, migrations, lint, typecheck, tests, build
+        run: npm run verify
