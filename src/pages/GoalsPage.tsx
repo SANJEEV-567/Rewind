@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Plus, Target, Trash2 } from 'lucide-react';
+import { InfoTip } from '../components/InfoTip';
 import { StatBar } from '../components/StatBar';
 import { GoalCategory, RewindStoreState } from '../types/rewind';
 
@@ -32,23 +33,18 @@ export function GoalsPage({
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
       <section className="lg:col-span-7 bento-panel p-5 sm:p-6 space-y-5">
-        <div>
-          <div className="flex items-center gap-2">
-            <Target size={20} className="text-[var(--brand-accent-ink)]" />
-            <h1 className="fluid-h1 font-bold text-[var(--ink-primary)]">Non-Academic Goals</h1>
-          </div>
-          <p className="text-sm text-[var(--ink-secondary)] mt-1">
-            Protect skills, side projects, fitness, and hobbies by linking them to Q2 tasks so exams
-            never push them out.
-          </p>
+        <div className="flex items-center gap-2">
+          <Target size={20} className="text-[var(--brand-accent-ink)]" aria-hidden="true" />
+          <h1 className="fluid-h1 font-bold text-[var(--ink-primary)]">Goals</h1>
+          <InfoTip
+            label="Protect goals"
+            text="Link personal goals to Plan it tasks so exams never crowd them out."
+          />
         </div>
 
         {state.goals.length === 0 ? (
-          <div className="py-10 text-center space-y-2 border border-dashed border-[var(--border-hairline)] bg-[var(--bg-subtle)]/40 rounded-[18px]">
-            <p className="text-sm font-bold text-[var(--ink-primary)]">No personal goals yet</p>
-            <p className="text-xs text-[var(--ink-secondary)]">
-              Add one skill, project, fitness, or hobby goal on the right.
-            </p>
+          <div className="py-10 text-center space-y-1.5 border border-dashed border-[var(--border-hairline)] bg-[var(--bg-subtle)]/40 rounded-[18px]">
+            <p className="text-sm font-bold text-[var(--ink-primary)]">No goals yet.</p>
           </div>
         ) : (
           <div className="space-y-4">
@@ -85,22 +81,22 @@ export function GoalsPage({
                   </div>
 
                   <StatBar
-                    label="Weekly Q2 Progress"
+                    label="Weekly"
                     valueText={`${(doneMins / 60).toFixed(1)}h / ${goal.weeklyTargetHours}h`}
                     percentage={pct}
                   />
 
                   <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
                     <span className="text-xs text-[var(--ink-muted)] tabular-nums">
-                      {linked.length} linked task{linked.length === 1 ? '' : 's'}
+                      {linked.length} linked
                     </span>
                     <button
                       type="button"
-                      onClick={() => onCreateLinkedQ2Task(goal.id, `Q2 block: ${goal.title}`)}
+                      onClick={() => onCreateLinkedQ2Task(goal.id, `Plan: ${goal.title}`)}
                       className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-full bg-[var(--brand-primary-soft)] text-[var(--brand-accent-ink)] text-xs font-semibold min-h-[44px]"
                     >
-                      <Plus size={13} />
-                      Add 30m Q2 Task
+                      <Plus size={13} aria-hidden="true" />
+                      Add block
                     </button>
                   </div>
                 </div>
@@ -115,17 +111,17 @@ export function GoalsPage({
           onSubmit={handleAdd}
           className="bento-panel p-5 sm:p-6 space-y-4"
         >
-          <h2 className="text-base font-bold text-[var(--ink-primary)]">Add Personal Goal</h2>
+          <h2 className="text-base font-bold text-[var(--ink-primary)]">New goal</h2>
           <div>
             <label htmlFor="goal-title" className="block text-xs font-semibold text-[var(--ink-secondary)] mb-1">
-              Goal Title
+              Title
             </label>
             <input
               id="goal-title"
               type="text"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder="e.g., Ship portfolio API or Run 10km/week"
+              placeholder="Ship portfolio API"
               className="w-full min-h-[44px] px-3.5 py-2.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-base text-[var(--ink-primary)] focus:outline-none focus:border-[var(--brand-primary)]"
             />
           </div>
@@ -149,7 +145,7 @@ export function GoalsPage({
             </div>
             <div>
               <label htmlFor="goal-hours" className="block text-xs font-semibold text-[var(--ink-secondary)] mb-1">
-                Weekly Target (hours)
+                Hours / week
               </label>
               <input
                 id="goal-hours"
@@ -168,8 +164,8 @@ export function GoalsPage({
             type="submit"
             className="w-full py-3 rounded-[14px] bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-ink)] text-sm font-semibold inline-flex items-center justify-center gap-1.5 min-h-[44px]"
           >
-            <Plus size={16} />
-            Create Goal
+            <Plus size={16} aria-hidden="true" />
+            Create
           </button>
         </form>
       </aside>

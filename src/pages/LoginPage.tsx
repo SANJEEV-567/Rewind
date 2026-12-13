@@ -46,24 +46,20 @@ function AuthShell({ title, subtitle, onNavigate, children }: AuthShellProps) {
             <h2 className="text-2xl font-extrabold tracking-tight text-[var(--ink-primary)] leading-snug">
               Stop firefighting. Start planning.
             </h2>
-            <p className="text-sm text-[var(--ink-secondary)] leading-relaxed">
-              Sort your day into Q1–Q4, cap crisis work to 3 Do-Now tasks, protect deep Q2 blocks,
-              and close with a 30-second Night Review.
-            </p>
           </div>
 
           <ul className="space-y-2.5 text-xs text-[var(--ink-secondary)]">
             <li className="flex items-start gap-2">
-              <CheckCircle2 size={15} className="text-[var(--brand-accent-ink)] shrink-0 mt-0.5" />
-              <span>Overdue items roll forward gently — never labeled failed.</span>
+              <CheckCircle2 size={15} className="text-[var(--brand-accent-ink)] shrink-0 mt-0.5" aria-hidden="true" />
+              <span>Unfinished tasks move tomorrow gently.</span>
             </li>
             <li className="flex items-start gap-2">
-              <CheckCircle2 size={15} className="text-[var(--brand-accent-ink)] shrink-0 mt-0.5" />
-              <span>Forgiving habit streaks pause on one missed day instead of zeroing.</span>
+              <CheckCircle2 size={15} className="text-[var(--brand-accent-ink)] shrink-0 mt-0.5" aria-hidden="true" />
+              <span>Rest days pause streaks cleanly.</span>
             </li>
             <li className="flex items-start gap-2">
-              <CheckCircle2 size={15} className="text-[var(--brand-accent-ink)] shrink-0 mt-0.5" />
-              <span>Only you can see your data.</span>
+              <CheckCircle2 size={15} className="text-[var(--brand-accent-ink)] shrink-0 mt-0.5" aria-hidden="true" />
+              <span>Only you see your data.</span>
             </li>
           </ul>
         </aside>
@@ -74,10 +70,11 @@ function AuthShell({ title, subtitle, onNavigate, children }: AuthShellProps) {
             <button
               type="button"
               onClick={() => onNavigate('/')}
+              aria-label="Back to home"
               className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] min-h-[44px] px-1 -ml-1 rounded-lg focus-visible:outline-2 focus-visible:outline-[var(--brand-primary)]"
             >
-              <ArrowLeft size={15} />
-              Back to Home
+              <ArrowLeft size={15} aria-hidden="true" />
+              Home
             </button>
             <div className="lg:hidden">
               <Logo variant="lockup" size="sm" onNavigate={onNavigate} />
@@ -86,7 +83,7 @@ function AuthShell({ title, subtitle, onNavigate, children }: AuthShellProps) {
 
           <div>
             <h1 className="text-2xl font-bold text-[var(--ink-primary)]">{title}</h1>
-            <p className="text-sm text-[var(--ink-secondary)] mt-1">{subtitle}</p>
+            {subtitle && <p className="text-xs text-[var(--ink-secondary)] mt-1">{subtitle}</p>}
           </div>
 
           {children}
@@ -357,8 +354,8 @@ export function LoginPage({
 
   return (
     <AuthShell
-      title="Log in to REWIND"
-      subtitle="Continue your Q1–Q4 daily plan, habit streaks, and Night Review."
+      title="Log in"
+      subtitle="Welcome back to Rewind."
       onNavigate={onNavigate}
     >
       {notice && (
@@ -382,17 +379,17 @@ export function LoginPage({
         >
           <RefreshCw size={14} aria-hidden="true" />
           {cooldown > 0
-            ? `Resend confirmation email (${cooldown}s)`
+            ? `Resend (${cooldown}s)`
             : resending
-              ? 'Sending confirmation...'
-              : 'Resend confirmation email'}
+              ? 'Sending...'
+              : 'Resend email'}
         </button>
       )}
 
       <form onSubmit={handleSubmit} className="space-y-4" noValidate>
         <div>
           <label htmlFor="login-email" className="block text-sm font-semibold mb-1.5">
-            Email Address
+            Email
           </label>
           <div className="relative flex items-center">
             <Mail
@@ -419,7 +416,7 @@ export function LoginPage({
           value={password}
           onChange={setPassword}
           autoComplete="current-password"
-          placeholder="Enter your password"
+          placeholder="Your password"
         />
 
         <div className="flex items-center justify-between text-xs pt-0.5">
@@ -430,13 +427,16 @@ export function LoginPage({
           >
             Forgot password?
           </button>
-          <button
-            type="button"
-            onClick={() => onNavigate('/signup')}
-            className="font-semibold text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] min-h-[44px] inline-flex items-center"
-          >
-            New here? Sign up
-          </button>
+          <span className="inline-flex items-center gap-1 text-[var(--ink-secondary)]">
+            New here?
+            <button
+              type="button"
+              onClick={() => onNavigate('/signup')}
+              className="font-semibold text-[var(--ink-primary)] hover:underline min-h-[44px] px-1 inline-flex items-center"
+            >
+              Sign up
+            </button>
+          </span>
         </div>
 
         <button
@@ -444,7 +444,7 @@ export function LoginPage({
           disabled={loading}
           className="w-full py-3 rounded-full bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] disabled:opacity-60 text-[var(--brand-primary-ink)] text-sm font-semibold min-h-[46px]"
         >
-          {loading ? 'Logging in...' : 'Log In'}
+          {loading ? 'Signing in...' : 'Log in'}
         </button>
       </form>
     </AuthShell>
@@ -557,18 +557,12 @@ export function SignupPage({ onAuthComplete, onNavigate }: SignupPageProps) {
   if (awaitingConfirmation) {
     return (
       <AuthShell
-        title="Check your email to confirm"
-        subtitle="We sent a confirmation link so only you can access your planner."
+        title="Check your email"
+        subtitle="Open the confirmation link we sent."
         onNavigate={onNavigate}
       >
-        <div className="p-4 rounded-xl bg-[var(--bg-subtle)] border border-[var(--border-hairline)] space-y-2 text-sm text-[var(--ink-secondary)]">
-          <p>
-            If <strong className="text-[var(--ink-primary)]">{email.trim().toLowerCase()}</strong> is
-            ready to register, open the link in your inbox (check spam/promotions if missing).
-          </p>
-          <p className="text-xs text-[var(--ink-muted)]">
-            After confirming, you will be guided straight into your 3-step REWIND setup.
-          </p>
+        <div className="p-4 rounded-xl bg-[var(--bg-subtle)] border border-[var(--border-hairline)] text-xs text-[var(--ink-secondary)]">
+          Sent to <strong className="text-[var(--ink-primary)]">{email.trim().toLowerCase()}</strong>.
         </div>
 
         <FormInfoBanner message={resendInfo} />
@@ -583,7 +577,7 @@ export function SignupPage({ onAuthComplete, onNavigate }: SignupPageProps) {
           >
             <RefreshCw size={14} aria-hidden="true" />
             {cooldown > 0
-              ? `Resend email (${cooldown}s)`
+              ? `Resend (${cooldown}s)`
               : resending
                 ? 'Sending...'
                 : 'Resend email'}
@@ -594,7 +588,7 @@ export function SignupPage({ onAuthComplete, onNavigate }: SignupPageProps) {
             onClick={() => onNavigate('/login')}
             className="w-full py-3 rounded-full bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-ink)] text-sm font-semibold min-h-[44px]"
           >
-            Already confirmed? Log in
+            Log in
           </button>
         </div>
       </AuthShell>
@@ -603,8 +597,8 @@ export function SignupPage({ onAuthComplete, onNavigate }: SignupPageProps) {
 
   return (
     <AuthShell
-      title="Create your REWIND account"
-      subtitle="30 seconds a day to stop firefighting and start planning."
+      title="Sign up"
+      subtitle="Stop firefighting. Start planning."
       onNavigate={onNavigate}
     >
       <FormErrorBanner message={errorMsg} />
@@ -627,7 +621,7 @@ export function SignupPage({ onAuthComplete, onNavigate }: SignupPageProps) {
               required
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="Your full name"
+              placeholder="Your name"
               className="w-full pl-10 pr-4 py-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-base min-h-[44px] focus:outline-none focus:border-[var(--brand-primary)]"
             />
           </div>
@@ -635,7 +629,7 @@ export function SignupPage({ onAuthComplete, onNavigate }: SignupPageProps) {
 
         <div>
           <label htmlFor="signup-email" className="block text-sm font-semibold mb-1.5">
-            Email Address
+            Email
           </label>
           <div className="relative flex items-center">
             <Mail
@@ -663,7 +657,7 @@ export function SignupPage({ onAuthComplete, onNavigate }: SignupPageProps) {
             value={password}
             onChange={setPassword}
             autoComplete="new-password"
-            placeholder="At least 8 characters (12+ recommended)"
+            placeholder="8+ characters"
             describedBy="signup-password-strength"
           />
           <PasswordStrengthHint id="signup-password-strength" password={password} />
@@ -671,11 +665,11 @@ export function SignupPage({ onAuthComplete, onNavigate }: SignupPageProps) {
 
         <PasswordField
           id="signup-confirm-password"
-          label="Confirm Password"
+          label="Confirm"
           value={confirmPassword}
           onChange={setConfirmPassword}
           autoComplete="new-password"
-          placeholder="Re-enter your password"
+          placeholder="Repeat password"
         />
 
         <TurnstileWidget onToken={setTurnstileToken} />
@@ -685,11 +679,11 @@ export function SignupPage({ onAuthComplete, onNavigate }: SignupPageProps) {
           disabled={loading}
           className="w-full py-3 rounded-full bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] disabled:opacity-60 text-[var(--brand-primary-ink)] text-sm font-semibold min-h-[46px]"
         >
-          {loading ? 'Creating account...' : 'Create Account'}
+          {loading ? 'Creating...' : 'Sign up'}
         </button>
 
         <p className="text-center text-xs text-[var(--ink-secondary)]">
-          Already have an account?{' '}
+          Have an account?{' '}
           <button
             type="button"
             onClick={() => onNavigate('/login')}
@@ -752,8 +746,8 @@ export function ForgotPasswordPage({ onNavigate }: { onNavigate: (route: RoutePa
 
   return (
     <AuthShell
-      title="Reset your password"
-      subtitle="Enter your email to reset your password or set a password on an older account."
+      title="Reset password"
+      subtitle="We will send a reset link."
       onNavigate={onNavigate}
     >
       <FormErrorBanner message={errorMsg} />
@@ -765,7 +759,7 @@ export function ForgotPasswordPage({ onNavigate }: { onNavigate: (route: RoutePa
       <form onSubmit={handleSubmit} className="space-y-4" noValidate>
         <div>
           <label htmlFor="forgot-email" className="block text-sm font-semibold mb-1.5">
-            Email Address
+            Email
           </label>
           <div className="relative flex items-center">
             <Mail
@@ -792,19 +786,19 @@ export function ForgotPasswordPage({ onNavigate }: { onNavigate: (route: RoutePa
           className="w-full py-3 rounded-full bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] disabled:opacity-60 text-[var(--brand-primary-ink)] text-sm font-semibold min-h-[46px]"
         >
           {loading
-            ? 'Sending reset link...'
+            ? 'Sending...'
             : cooldown > 0
-              ? `Wait ${cooldown}s to send again`
-              : 'Send Reset Link'}
+              ? `Wait ${cooldown}s`
+              : 'Send link'}
         </button>
 
         <div className="text-center">
           <button
             type="button"
             onClick={() => onNavigate('/login')}
-            className="text-xs font-semibold text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] min-h-[44px] inline-flex items-center"
+            className="text-xs font-semibold text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] min-w-[44px] min-h-[44px] px-2 inline-flex items-center justify-center"
           >
-            Back to Log In
+            Log in
           </button>
         </div>
       </form>
@@ -928,12 +922,12 @@ export function ResetPasswordPage({
 
   return (
     <AuthShell
-      title="Choose a new password"
-      subtitle="Use 8+ characters (12+ recommended). Your existing tasks and streaks stay intact."
+      title="New password"
+      subtitle="Use 8+ characters."
       onNavigate={onNavigate}
     >
       {checkingLink ? (
-        <div className="py-6 text-sm text-[var(--ink-secondary)]">Verifying your reset link...</div>
+        <div className="py-6 text-sm text-[var(--ink-secondary)]">Checking link...</div>
       ) : linkExpired ? (
         <div className="space-y-4">
           <FormErrorBanner message={errorMsg} />
@@ -942,14 +936,14 @@ export function ResetPasswordPage({
             onClick={() => onNavigate('/forgot-password')}
             className="w-full py-3 rounded-full bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-ink)] text-sm font-semibold min-h-[46px]"
           >
-            Request a New Reset Link
+            New link
           </button>
           <button
             type="button"
             onClick={() => onNavigate('/login')}
             className="w-full py-2.5 rounded-xl border border-[var(--border-hairline)] text-xs font-semibold min-h-[44px]"
           >
-            Back to Log In
+            Log in
           </button>
         </div>
       ) : (
@@ -960,11 +954,11 @@ export function ResetPasswordPage({
           <div>
             <PasswordField
               id="reset-new-password"
-              label="New Password"
+              label="New password"
               value={password}
               onChange={setPassword}
               autoComplete="new-password"
-              placeholder="At least 8 characters"
+              placeholder="8+ characters"
               describedBy="reset-password-strength"
             />
             <PasswordStrengthHint id="reset-password-strength" password={password} />
@@ -972,11 +966,11 @@ export function ResetPasswordPage({
 
           <PasswordField
             id="reset-confirm-password"
-            label="Confirm New Password"
+            label="Confirm"
             value={confirmPassword}
             onChange={setConfirmPassword}
             autoComplete="new-password"
-            placeholder="Re-enter your new password"
+            placeholder="Repeat password"
           />
 
           <button
@@ -984,7 +978,7 @@ export function ResetPasswordPage({
             disabled={loading}
             className="w-full py-3 rounded-full bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] disabled:opacity-60 text-[var(--brand-primary-ink)] text-sm font-semibold min-h-[46px]"
           >
-            {loading ? 'Updating password...' : 'Save New Password & Log In'}
+            {loading ? 'Saving...' : 'Save password'}
           </button>
         </form>
       )}
@@ -1090,8 +1084,8 @@ export function AuthCallbackPage({
 
   return (
     <AuthShell
-      title={errorMsg ? 'Verification link expired' : 'Verifying your account'}
-      subtitle={errorMsg ? 'Request a fresh confirmation or password reset link.' : statusMsg}
+      title={errorMsg ? 'Link expired' : 'Verifying'}
+      subtitle={errorMsg ? 'Request a fresh link.' : statusMsg}
       onNavigate={onNavigate}
     >
       {errorMsg ? (
@@ -1103,14 +1097,14 @@ export function AuthCallbackPage({
               onClick={() => onNavigate('/forgot-password')}
               className="py-3 px-4 rounded-full bg-[var(--brand-primary)] text-[var(--brand-primary-ink)] text-xs font-semibold min-h-[44px]"
             >
-              Reset Password
+              Reset password
             </button>
             <button
               type="button"
               onClick={() => onNavigate('/login')}
               className="py-3 px-4 rounded-xl border border-[var(--border-hairline)] text-xs font-semibold min-h-[44px]"
             >
-              Go to Log In
+              Log in
             </button>
           </div>
         </div>

@@ -2,7 +2,9 @@ import { z } from 'zod';
 import {
   GoalCategorySchema,
   QuadrantSchema,
+  RepeatFrequencySchema,
   TaskCategorySchema,
+  TaskScopeSchema,
   TaskStatusSchema,
   TimerSessionSnapshotSchema,
 } from '../types/rewind.js';
@@ -16,9 +18,23 @@ const IsoTimestampSchema = z
 const TimeHhMmSchema = z.string().regex(/^\d{2}:\d{2}$/, 'Expected HH:MM time');
 const DateKeySchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Expected YYYY-MM-DD date');
 
+export const RepeatConfigInputSchema = z
+  .object({
+    frequency: RepeatFrequencySchema,
+    daysOfWeek: z.array(z.number().int().min(0).max(6)).max(7).default([]),
+    startDate: DateKeySchema.optional(),
+    endDate: DateKeySchema.nullable().optional(),
+    timeOfDay: TimeHhMmSchema.nullable().optional(),
+  })
+  .refine(
+    (data) => data.frequency !== 'custom' || data.daysOfWeek.length > 0,
+    { message: 'Pick at least one day', path: ['daysOfWeek'] }
+  );
+export type RepeatConfigInput = z.infer<typeof RepeatConfigInputSchema>;
+
 export const CreateTaskInputSchema = z.object({
   id: z.string().max(120).optional(),
-  title: z.string().trim().min(1, 'Task title is required').max(240),
+  title: z.string().trim().min(1, 'Task title is required').max(200),
   notes: z.string().max(1000).default(''),
   urgent: z.boolean(),
   important: z.boolean(),
@@ -27,10 +43,11 @@ export const CreateTaskInputSchema = z.object({
   plannedStart: TimeHhMmSchema.nullable().optional(),
   goalId: z.string().max(120).nullable().optional(),
   category: TaskCategorySchema.optional(),
+  repeat: RepeatConfigInputSchema.nullable().optional(),
 });
 
 export const UpdateTaskInputSchema = z.object({
-  title: z.string().trim().min(1).max(240).optional(),
+  title: z.string().trim().min(1, 'Task title is required').max(200).optional(),
   notes: z.string().max(1000).optional(),
   urgent: z.boolean().optional(),
   important: z.boolean().optional(),
@@ -41,6 +58,22 @@ export const UpdateTaskInputSchema = z.object({
   goalId: z.string().max(120).nullable().optional(),
   category: TaskCategorySchema.optional(),
   updatedAt: IsoTimestampSchema.optional(),
+  expectedUpdatedAt: IsoTimestampSchema.optional(),
+  scope: TaskScopeSchema.optional(),
+  repeat: RepeatConfigInputSchema.nullable().optional(),
+});
+
+export const UpdateRepeatRuleInputSchema = z.object({
+  title: z.string().trim().min(1).max(200).optional(),
+  notes: z.string().max(1000).optional(),
+  urgent: z.boolean().optional(),
+  important: z.boolean().optional(),
+  estimateMin: z.number().int().min(5).max(480).optional(),
+  timeOfDay: TimeHhMmSchema.nullable().optional(),
+  frequency: RepeatFrequencySchema.optional(),
+  daysOfWeek: z.array(z.number().int().min(0).max(6)).max(7).optional(),
+  endDate: DateKeySchema.nullable().optional(),
+  paused: z.boolean().optional(),
 });
 
 export const MoveQuadrantInputSchema = z.object({
@@ -286,7 +319,7 @@ export function evaluatePasswordStrength(password: string): PasswordStrengthResu
     return {
       score: 0,
       label: 'Too short',
-      hint: `${8 - password.length} more character${8 - password.length === 1 ? '' : 's'} needed (12+ recommended).`,
+      hint: `Add ${8 - password.length} more chars.`,
     };
   }
   const hasSpacesOrLength16 = password.length >= 16 || (password.length >= 12 && /\s/.test(password));
@@ -300,20 +333,20 @@ export function evaluatePasswordStrength(password: string): PasswordStrengthResu
     return {
       score: 3,
       label: 'Strong',
-      hint: 'Great length. Long passphrases are easy to remember and hard to guess.',
+      hint: 'Great length.',
     };
   }
   if (password.length >= 12 || variedChars >= 2) {
     return {
       score: 2,
       label: 'Good',
-      hint: 'Solid. Going 12+ characters makes it even stronger.',
+      hint: 'Good. 12+ is stronger.',
     };
   }
   return {
     score: 1,
     label: 'Fair',
-    hint: 'Meets minimum (8). Use 12+ characters or a memorable passphrase for stronger protection.',
+    hint: '8+ ok. Try 12+.',
   };
 }
 
@@ -328,7 +361,7 @@ export function normalizeAuthError(err: unknown): {
 
   if (lower.includes('email not confirmed') || lower.includes('confirm your email')) {
     return {
-      message: 'Please confirm your email address before signing in.',
+      message: 'Confirm your email, then log in.',
       unconfirmed: true,
     };
   }
@@ -348,12 +381,12 @@ export function normalizeAuthError(err: unknown): {
     lower.includes('over_request_rate_limit')
   ) {
     return {
-      message: 'Too many attempts. Please wait a minute before trying again.',
+      message: 'Too many tries. Wait and retry.',
       rateLimited: true,
     };
   }
   if (lower.includes('weak') || lower.includes('password should be at least')) {
-    return { message: 'Password must be at least 8 characters (12+ recommended).' };
+    return { message: 'Use 8+ chars (12+ recommended).' };
   }
   if (
     lower.includes('expired') ||
@@ -362,7 +395,7 @@ export function normalizeAuthError(err: unknown): {
     lower.includes('otp_expired')
   ) {
     return {
-      message: 'Your reset or session link has expired. Request a new one to continue.',
+      message: 'Link expired. Request a new one.',
       expiredSession: true,
     };
   }
@@ -371,16 +404,15 @@ export function normalizeAuthError(err: unknown): {
     lower.includes('networkerror') ||
     lower.includes('network request failed')
   ) {
-    return { message: 'Network error. Check your internet connection and try again.' };
+    return { message: 'Check internet and try again.' };
   }
   if (lower.includes('same password')) {
-    return { message: 'Choose a new password that differs from your current password.' };
+    return { message: 'Pick a new password.' };
   }
   if (lower.includes('user already registered') || lower.includes('already exists')) {
     return {
-      message:
-        'Could not complete signup with those details. If you already have an account, try signing in or resetting your password.',
+      message: 'Check details, log in, or reset password.',
     };
   }
-  return { message: raw || 'Authentication failed. Please try again.' };
+  return { message: raw || 'Could not sign in. Try again.' };
 }

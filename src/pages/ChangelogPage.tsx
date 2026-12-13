@@ -8,30 +8,30 @@ interface ChangelogPageProps {
 const RELEASES = [
   {
     version: 'v1.2.0',
-    date: 'December 2026',
-    title: 'Guided Onboarding, Offline Sync Queue & Full Portability',
+    date: 'Dec 2026',
+    title: 'Setup & offline sync',
     items: [
-      'Added 3-step first-time setup with goal focus, Night Review reminder time, and empty workspace defaults.',
-      'Added IndexedDB offline mutation queue with conflict-free reconnect sync and Supabase Realtime updates.',
-      'Added interactive 4-quadrant explainer, printable PDF summary export, and DPDP Privacy & Terms pages.',
+      '3-step setup with goal focus and clean start.',
+      'Offline IndexedDB queue and instant cloud sync.',
+      'PDF export, privacy policy, and terms pages.',
     ],
   },
   {
     version: 'v1.1.0',
-    date: 'November 2026',
-    title: 'Server-Side AI Parsing & Weekly Coaching Insights',
+    date: 'Nov 2026',
+    title: 'AI capture & insights',
     items: [
-      'Added natural-language task capture and voice input with preview confirmation before saving.',
-      'Added server-cached weekly Q2 coaching insights backed by per-user daily quotas.',
+      'Voice and natural-language task splitting.',
+      'Server-cached weekly planning insights.',
     ],
   },
   {
     version: 'v1.0.0',
-    date: 'October 2026',
-    title: 'Initial REWIND Release',
+    date: 'Oct 2026',
+    title: 'Initial release',
     items: [
-      'Eisenhower Matrix (Q1–Q4) with 48-hour auto-urgency and midnight carry-over.',
-      'Forgiving habit streaks, Pomodoro task focus timer, and 30-second Night Review.',
+      '4 priority boxes with auto Due soon and midnight carry-over.',
+      'Forgiving streaks, Pomodoro timer, and Night Review.',
     ],
   },
 ];
@@ -42,8 +42,8 @@ export function ChangelogPage({ onNavigate }: ChangelogPageProps) {
       <section className="bento-panel p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="fluid-h1 font-bold text-[var(--ink-primary)]">Changelog</h1>
-          <p className="text-sm text-[var(--ink-secondary)] mt-1">
-            Recent improvements across reliability, privacy, and student planning workflows.
+          <p className="text-xs text-[var(--ink-secondary)] mt-0.5">
+            Recent product updates.
           </p>
         </div>
         <button
@@ -51,7 +51,7 @@ export function ChangelogPage({ onNavigate }: ChangelogPageProps) {
           onClick={() => onNavigate('/today')}
           className="px-4 py-2.5 rounded-full border border-[var(--border-hairline)] text-xs font-semibold min-h-[44px]"
         >
-          Back to Today
+          Today
         </button>
       </section>
 

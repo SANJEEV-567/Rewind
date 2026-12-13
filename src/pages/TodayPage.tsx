@@ -11,6 +11,7 @@ import {
   X,
 } from 'lucide-react';
 import { HabitChip } from '../components/HabitChip';
+import { InfoTip } from '../components/InfoTip';
 import { Logo } from '../components/Logo';
 import { PomodoroTimer } from '../components/PomodoroTimer';
 import { ScoreRing } from '../components/ScoreRing';
@@ -29,12 +30,13 @@ import { Quadrant, RewindStoreState, RoutePath, Task } from '../types/rewind';
 
 interface TodayPageProps {
   state: RewindStoreState;
-  searchQuery: string;
   activeTimerTask: Task | null;
   timerController: PomodoroController;
   onToggleTaskDone: (taskId: string) => void;
   onMoveQuadrant: (taskId: string, quadrant: Quadrant) => void;
   onDeleteTask: (taskId: string) => void;
+  onEditTask: (task: Task) => void;
+  onSkipToday: (taskId: string) => void;
   onToggleTop3: (taskId: string) => void;
   onStartFocus: (task: Task) => void;
   onClearFocus: () => void;
@@ -46,12 +48,13 @@ interface TodayPageProps {
 
 export function TodayPage({
   state,
-  searchQuery,
   activeTimerTask,
   timerController,
   onToggleTaskDone,
   onMoveQuadrant,
   onDeleteTask,
+  onEditTask,
+  onSkipToday,
   onToggleTop3,
   onStartFocus,
   onClearFocus,
@@ -67,18 +70,8 @@ export function TodayPage({
   const [dismissedNudges, setDismissedNudges] = useState<string[]>([]);
 
   const todayKey = toDateKey(new Date());
-  const normalizedQuery = searchQuery.trim().toLowerCase();
 
-  const nonDeletedTasks = state.tasks.filter((t) => {
-    if (t.status === 'deleted') return false;
-    if (normalizedQuery) {
-      return (
-        t.title.toLowerCase().includes(normalizedQuery) ||
-        t.notes.toLowerCase().includes(normalizedQuery)
-      );
-    }
-    return true;
-  });
+  const nonDeletedTasks = state.tasks.filter((t) => t.status !== 'deleted');
 
   const activeTasks = nonDeletedTasks.filter((t) => t.status === 'todo' || t.status === 'carried');
   const doneTasks = nonDeletedTasks.filter((t) => t.status === 'done');
@@ -139,28 +132,29 @@ export function TodayPage({
                   })}
                 </p>
                 <h1 className="fluid-h1 font-bold tracking-tight text-[var(--ink-primary)] mt-0.5">
-                  Today&apos;s Focus
+                  Today
                 </h1>
-                <p className="text-sm text-[var(--ink-secondary)] mt-1">
-                  What&apos;s one important-but-not-urgent thing you&apos;ll do today?
+                <p className="text-xs text-[var(--ink-secondary)] mt-0.5">
+                  Focus on what matters.
                 </p>
               </div>
 
               <button
                 type="button"
                 onClick={() => onOpenQuickAdd('Q2')}
-                aria-label="Create task in Today"
+                aria-label="Add task"
+                title="Add task"
                 className="min-w-[44px] min-h-[44px] w-11 h-11 rounded-[14px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] hover:bg-[var(--bg-subtle)] text-[var(--ink-primary)] flex items-center justify-center shrink-0 transition-colors"
               >
-                <Plus size={18} strokeWidth={2.2} />
+                <Plus size={18} strokeWidth={2.2} aria-hidden="true" />
               </button>
             </div>
 
-            {/* Hatched progress bar matching reference task bar */}
+            {/* Hatched progress bar */}
             {totalTasksCount > 0 && (
               <StatBar
-                label="Today's completion"
-                valueText={`${doneTasks.length}/${totalTasksCount} done`}
+                label="Progress"
+                valueText={`${doneTasks.length}/${totalTasksCount}`}
                 percentage={donePct}
               />
             )}
@@ -170,11 +164,11 @@ export function TodayPage({
               <div className="flex flex-wrap items-center gap-1.5 min-w-0">
                 {(
                   [
-                    { id: 'ALL', label: `All ${activeTasks.length}` },
-                    { id: 'Q1', label: `Q1 ${q1Active.length}` },
-                    { id: 'Q2', label: `Q2 ${q2Active.length}` },
-                    { id: 'Q3', label: `Q3 ${q3Active.length}` },
-                    { id: 'Q4', label: `Q4 ${q4Active.length}` },
+                    { id: 'ALL', label: 'All', count: activeTasks.length },
+                    { id: 'Q1', label: 'Do now', count: q1Active.length },
+                    { id: 'Q2', label: 'Plan it', count: q2Active.length },
+                    { id: 'Q3', label: 'Quick', count: q3Active.length },
+                    { id: 'Q4', label: 'Drop', count: q4Active.length },
                   ] as const
                 ).map((tab) => {
                   const active = quadrantFilter === tab.id;
@@ -186,13 +180,13 @@ export function TodayPage({
                         setQuadrantFilter(tab.id);
                         if (tab.id !== 'ALL') setDoNowOnly(false);
                       }}
-                      className={`px-3.5 py-2 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 min-h-[44px] tabular-nums transition-colors ${
+                      className={`px-3 py-2 rounded-full text-xs font-semibold whitespace-nowrap shrink-0 min-h-[44px] tabular-nums transition-colors ${
                         active
                           ? 'bg-[var(--brand-primary)] text-[var(--brand-primary-ink)] shadow-xs'
                           : 'bg-[var(--bg-subtle)] border border-[var(--border-hairline)] text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
                       }`}
                     >
-                      {tab.label}
+                      {tab.label} ({tab.count})
                     </button>
                   );
                 })}
@@ -203,24 +197,25 @@ export function TodayPage({
                 onClick={() => setDoNowOnly((prev) => !prev)}
                 className="px-3.5 py-2 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-xs font-semibold text-[var(--ink-primary)] hover:bg-[var(--bg-subtle)] min-h-[44px]"
               >
-                {doNowOnly ? 'Show all tasks' : 'Do Now mode (Q1 + 1 Q2)'}
+                {doNowOnly ? 'Show all' : 'Do now'}
               </button>
             </div>
 
-            {/* Top-3 Priority Picker Strip */}
+            {/* Top-3 Priority Strip */}
             <div className="rounded-[18px] bg-[var(--bg-subtle)] border border-[var(--border-hairline)] p-3.5 space-y-2">
               <div className="flex items-center justify-between gap-2">
                 <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[var(--ink-primary)]">
-                  <Star size={14} className="text-[var(--q3-accent)]" />
-                  Top-3 Priorities Today ({top3Tasks.length}/3)
+                  <Star size={14} className="text-[var(--q3-accent)]" aria-hidden="true" />
+                  Top 3 ({top3Tasks.length}/3)
                 </span>
-                <span className="text-[11px] text-[var(--ink-muted)]">
-                  Tap star on any task to pin
-                </span>
+                <InfoTip
+                  label="Top 3 guide"
+                  text="Tap the star on any task to pin up to 3 priorities."
+                />
               </div>
               {top3Tasks.length === 0 ? (
                 <p className="text-xs text-[var(--ink-muted)]">
-                  No Top-3 pinned yet — tap the star icon on up to 3 high-impact tasks below.
+                  No priorities pinned yet.
                 </p>
               ) : (
                 <div className="flex flex-wrap gap-2">
@@ -229,7 +224,6 @@ export function TodayPage({
                       key={t.id}
                       className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[var(--bg-surface)] border border-[var(--border-hairline)] text-xs font-medium text-[var(--ink-primary)] max-w-full min-w-0"
                     >
-                      <span className="font-bold text-[var(--brand-accent-ink)] shrink-0">{t.quadrant}</span>
                       <span className="truncate">{t.title}</span>
                     </span>
                   ))}
@@ -242,14 +236,14 @@ export function TodayPage({
               <div className="rounded-[18px] bg-[var(--q3-bg)] border border-[var(--q3-border)] p-4 space-y-2.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className="text-xs font-bold text-[var(--q3-ink)]">
-                    You planned {plannedHoursText}h in a {availHoursText}h day. Move something?
+                    {plannedHoursText}h planned in {availHoursText}h day.
                   </p>
                   <button
                     type="button"
                     onClick={() => onNavigate('/plan')}
                     className="min-h-[44px] px-1 text-xs font-semibold text-[var(--ink-primary)] hover:underline"
                   >
-                    Open Day Planner
+                    Planner
                   </button>
                 </div>
                 {overload.suggestedMoves.length > 0 && (
@@ -259,9 +253,10 @@ export function TodayPage({
                         key={t.id}
                         type="button"
                         onClick={() => onDeleteTask(t.id)}
-                        className="px-3 py-1.5 rounded-full bg-[var(--bg-surface)] border border-[var(--border-hairline)] text-xs font-medium text-[var(--ink-primary)] hover:border-[var(--brand-primary)] min-h-[44px]"
+                        title={`Drop ${t.title}`}
+                        className="px-3 py-1.5 rounded-full bg-[var(--bg-surface)] border border-[var(--border-hairline)] text-xs font-medium text-[var(--ink-primary)] hover:border-[var(--brand-primary)] min-h-[44px] truncate max-w-[200px]"
                       >
-                        Drop {t.quadrant}: &ldquo;{t.title.slice(0, 24)}&rdquo;
+                        Drop: {t.title.slice(0, 18)}
                       </button>
                     ))}
                   </div>
@@ -269,17 +264,17 @@ export function TodayPage({
               </div>
             )}
 
-            {/* Q2 Daily Prompt Banner */}
+            {/* Plan it Prompt Banner */}
             {q2Active.length === 0 && (
               <div className="rounded-[18px] bg-[var(--q2-bg)] border border-[var(--q2-border)] p-4 flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-3 min-w-0 flex-1">
-                  <CalendarClock size={20} className="text-[var(--q2-ink)] shrink-0" />
+                  <CalendarClock size={20} className="text-[var(--q2-ink)] shrink-0" aria-hidden="true" />
                   <div className="min-w-0">
                     <p className="text-sm font-bold text-[var(--q2-ink)]">
-                      Schedule one Q2 task today
+                      Plan ahead
                     </p>
                     <p className="text-xs text-[var(--ink-secondary)]">
-                      Important, non-urgent work is what breaks the firefighting cycle.
+                      Add one long-term task.
                     </p>
                   </div>
                 </div>
@@ -288,7 +283,7 @@ export function TodayPage({
                   onClick={() => onOpenQuickAdd('Q2')}
                   className="px-4 py-2 rounded-full bg-[var(--brand-primary)] text-[var(--brand-primary-ink)] text-xs font-semibold min-h-[44px] shrink-0"
                 >
-                  + Add Q2 Task
+                  Add task
                 </button>
               </div>
             )}
@@ -300,17 +295,15 @@ export function TodayPage({
                   <Logo variant="mark" size="md" decorative />
                 </div>
                 <p className="text-sm font-semibold text-[var(--ink-primary)]">
-                  {normalizedQuery
-                    ? `No active tasks match "${searchQuery}".`
-                    : 'Your active queue is clear.'}
+                  No tasks yet.
                 </p>
                 <button
                   type="button"
                   onClick={() => onOpenQuickAdd('Q2')}
                   className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-ink)] text-sm font-semibold min-h-[44px]"
                 >
-                  <Plus size={16} />
-                  Add Q2 Task
+                  <Plus size={16} aria-hidden="true" />
+                  Add task
                 </button>
               </div>
             ) : (
@@ -319,7 +312,7 @@ export function TodayPage({
                   <div className="space-y-2.5">
                     <div className="flex items-center justify-between">
                       <h2 className="text-xs font-bold uppercase tracking-wide text-[var(--q1-ink)]">
-                        Q1 · Do Now (Max 3 Focused)
+                        Do now
                       </h2>
                       {hiddenQ1Count > 0 && (
                         <button
@@ -327,7 +320,7 @@ export function TodayPage({
                           onClick={() => setShowAllQ1((prev) => !prev)}
                           className="min-h-[44px] px-1 text-xs font-semibold text-[var(--brand-accent-ink)] hover:underline"
                         >
-                          {showAllQ1 ? 'Show top 3' : `+${hiddenQ1Count} more Q1`}
+                          {showAllQ1 ? 'Top 3' : `+${hiddenQ1Count} more`}
                         </button>
                       )}
                     </div>
@@ -336,12 +329,19 @@ export function TodayPage({
                         <TaskCard
                           key={task.id}
                           task={task}
+                          repeatRule={
+                            task.repeatId
+                              ? state.taskRepeats.find((r) => r.id === task.repeatId) ?? null
+                              : null
+                          }
                           isTop3={top3Ids.includes(task.id)}
                           onToggleTop3={onToggleTop3}
                           activeTimerTaskId={activeTimerTask?.id}
                           onToggleDone={onToggleTaskDone}
                           onMoveQuadrant={onMoveQuadrant}
                           onDelete={onDeleteTask}
+                          onEditTask={onEditTask}
+                          onSkipToday={onSkipToday}
                           onStartFocus={onStartFocus}
                         />
                       ))}
@@ -353,7 +353,7 @@ export function TodayPage({
                   <div className="space-y-2.5">
                     <div className="flex items-center justify-between">
                       <h2 className="text-xs font-bold uppercase tracking-wide text-[var(--q2-ink)]">
-                        Q2 · Schedule ({doNowOnly && quadrantFilter === 'ALL' ? '1 Highlighted' : 'All'})
+                        Plan it
                       </h2>
                       <div className="flex items-center gap-3">
                         {doNowOnly && q2Active.length > 1 && (
@@ -362,7 +362,7 @@ export function TodayPage({
                             onClick={() => setDoNowOnly(false)}
                             className="min-h-[44px] px-1 text-xs font-semibold text-[var(--ink-secondary)] hover:underline"
                           >
-                            Show all ({q2Active.length})
+                            All ({q2Active.length})
                           </button>
                         )}
                         <button
@@ -370,7 +370,7 @@ export function TodayPage({
                           onClick={() => onOpenQuickAdd('Q2')}
                           className="min-h-[44px] px-1 text-xs font-semibold text-[var(--brand-accent-ink)] hover:underline"
                         >
-                          + Add Q2
+                          + Add
                         </button>
                       </div>
                     </div>
@@ -379,12 +379,19 @@ export function TodayPage({
                         <TaskCard
                           key={task.id}
                           task={task}
+                          repeatRule={
+                            task.repeatId
+                              ? state.taskRepeats.find((r) => r.id === task.repeatId) ?? null
+                              : null
+                          }
                           isTop3={top3Ids.includes(task.id)}
                           onToggleTop3={onToggleTop3}
                           activeTimerTaskId={activeTimerTask?.id}
                           onToggleDone={onToggleTaskDone}
                           onMoveQuadrant={onMoveQuadrant}
                           onDelete={onDeleteTask}
+                          onEditTask={onEditTask}
+                          onSkipToday={onSkipToday}
                           onStartFocus={onStartFocus}
                         />
                       ))}
@@ -397,19 +404,26 @@ export function TodayPage({
                   q3Active.length > 0 && (
                     <div className="space-y-2.5">
                       <h2 className="text-xs font-bold uppercase tracking-wide text-[var(--q3-ink)]">
-                        Q3 · Minimize or Delegate
+                        Quick / hand off
                       </h2>
                       <div className="space-y-2.5">
                         {q3Active.map((task) => (
                           <TaskCard
                             key={task.id}
                             task={task}
+                            repeatRule={
+                              task.repeatId
+                                ? state.taskRepeats.find((r) => r.id === task.repeatId) ?? null
+                                : null
+                            }
                             isTop3={top3Ids.includes(task.id)}
                             onToggleTop3={onToggleTop3}
                             activeTimerTaskId={activeTimerTask?.id}
                             onToggleDone={onToggleTaskDone}
                             onMoveQuadrant={onMoveQuadrant}
                             onDelete={onDeleteTask}
+                            onEditTask={onEditTask}
+                            onSkipToday={onSkipToday}
                             onStartFocus={onStartFocus}
                           />
                         ))}
@@ -422,19 +436,26 @@ export function TodayPage({
                   q4Active.length > 0 && (
                     <div className="space-y-2.5">
                       <h2 className="text-xs font-bold uppercase tracking-wide text-[var(--q4-ink)]">
-                        Q4 · Delete Guilt-Free
+                        Drop it
                       </h2>
                       <div className="space-y-2.5">
                         {q4Active.map((task) => (
                           <TaskCard
                             key={task.id}
                             task={task}
+                            repeatRule={
+                              task.repeatId
+                                ? state.taskRepeats.find((r) => r.id === task.repeatId) ?? null
+                                : null
+                            }
                             isTop3={top3Ids.includes(task.id)}
                             onToggleTop3={onToggleTop3}
                             activeTimerTaskId={activeTimerTask?.id}
                             onToggleDone={onToggleTaskDone}
                             onMoveQuadrant={onMoveQuadrant}
                             onDelete={onDeleteTask}
+                            onEditTask={onEditTask}
+                            onSkipToday={onSkipToday}
                             onStartFocus={onStartFocus}
                           />
                         ))}
@@ -452,7 +473,7 @@ export function TodayPage({
                   onClick={() => setShowDoneTasks((prev) => !prev)}
                   className="min-h-[44px] px-1 text-xs font-semibold text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
                 >
-                  {showDoneTasks ? 'Hide' : 'Show'} completed tasks ({doneTasks.length})
+                  {showDoneTasks ? 'Hide' : 'Done'} ({doneTasks.length})
                 </button>
                 {showDoneTasks && (
                   <div className="mt-3 space-y-2">
@@ -460,9 +481,15 @@ export function TodayPage({
                       <TaskCard
                         key={task.id}
                         task={task}
+                        repeatRule={
+                          task.repeatId
+                            ? state.taskRepeats.find((r) => r.id === task.repeatId) ?? null
+                            : null
+                        }
                         onToggleDone={onToggleTaskDone}
                         onMoveQuadrant={onMoveQuadrant}
                         onDelete={onDeleteTask}
+                        onEditTask={onEditTask}
                       />
                     ))}
                   </div>
@@ -472,44 +499,44 @@ export function TodayPage({
           </section>
         </div>
 
-        {/* Right Rail (Two-up Reference Highlight Bento Cards + Pomodoro + Habits) */}
+        {/* Right Rail */}
         <aside className="lg:col-span-6 min-w-0 space-y-4 sm:space-y-5">
-          {/* Two-up Highlight Bento Cards (Mint Green Daily Score + Soft Lavender Night Review/Streak) */}
+          {/* Two-up Highlight Bento Cards */}
           <section className="bento-panel p-4 sm:p-5 space-y-3.5">
             <div className="flex items-center justify-between gap-2">
-              <h2 className="text-base font-bold text-[var(--ink-primary)]">Daily Pulse</h2>
+              <h2 className="text-base font-bold text-[var(--ink-primary)]">Pulse</h2>
               <button
                 type="button"
                 onClick={() => onNavigate('/matrix')}
                 className="inline-flex items-center gap-1 min-h-[44px] px-2 text-xs font-semibold text-[var(--brand-accent-ink)] hover:underline"
               >
-                Open Matrix
-                <ArrowUpRight size={14} />
+                Matrix
+                <ArrowUpRight size={14} aria-hidden="true" />
               </button>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-              {/* Signature Mint Green Card: Daily Score */}
-              <div className="rounded-[20px] bg-[var(--mint-bg)] border border-[var(--mint-border)] text-[var(--mint-ink)] p-4 flex flex-col justify-between gap-3">
-                <div className="flex items-center justify-between gap-2">
-                  <div>
-                    <p className="text-sm font-bold leading-snug">Daily Score</p>
-                    <p className="text-xs opacity-85 mt-0.5 tabular-nums">
-                      {q2Active.length} Q2 focus · {doneTasks.length} done
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2 gap-3.5">
+              {/* Mint Card: Day score */}
+              <div className="@container rounded-[20px] bg-[var(--mint-bg)] border border-[var(--mint-border)] text-[var(--mint-ink)] p-4 flex flex-col justify-between gap-3">
+                <div className="flex flex-wrap @[210px]:flex-nowrap items-center justify-between gap-2.5">
+                  <div className="min-w-0">
+                    <p className="text-sm font-bold leading-snug">Day score</p>
+                    <p className="text-xs opacity-85 mt-0.5 tabular-nums whitespace-nowrap">
+                      {q2Active.length} Plan · {doneTasks.length} Done
                     </p>
                   </div>
                   <ScoreRing score={scoreData.score} size={74} label="Score" />
                 </div>
                 <p className="text-[11px] font-medium opacity-85 leading-relaxed">
                   {state.tasks.length === 0 && state.habits.length === 0 && !scoreData.reviewDone
-                    ? 'Add a task, habit, or review to track your score'
-                    : `Q1/Q2 tasks + ${scoreData.habitsMet}/${state.habits.length} habits + ${
-                        scoreData.reviewDone ? 'review done' : 'review pending'
+                    ? 'Add a task to track.'
+                    : `${scoreData.habitsMet}/${state.habits.length} habits · ${
+                        scoreData.reviewDone ? 'Review done' : 'Review open'
                       }`}
                 </p>
               </div>
 
-              {/* Signature Soft Lavender Card: Night Review / Forgiving Streak */}
+              {/* Lavender Card: Night Review / Streak */}
               <button
                 type="button"
                 onClick={() => onNavigate(scoreData.reviewDone ? '/habits' : '/review')}
@@ -517,41 +544,40 @@ export function TodayPage({
               >
                 <div className="flex items-start justify-between gap-2">
                   <div className="w-10 h-10 rounded-[13px] bg-[var(--bg-surface)]/85 text-[var(--ink-primary)] flex items-center justify-center shrink-0">
-                    {scoreData.reviewDone ? <Flame size={20} /> : <MoonStar size={19} />}
+                    {scoreData.reviewDone ? <Flame size={20} aria-hidden="true" /> : <MoonStar size={19} aria-hidden="true" />}
                   </div>
-                  <ChevronRight size={18} className="opacity-80 shrink-0 mt-1" />
+                  <ChevronRight size={18} className="opacity-80 shrink-0 mt-1" aria-hidden="true" />
                 </div>
                 <div>
                   <p className="text-sm font-bold tabular-nums leading-snug">
-                    {scoreData.reviewDone
-                      ? `${bestStreak} Day Forgiving Streak`
-                      : '30-Second Night Review'}
+                    {scoreData.reviewDone ? `${bestStreak}d Streak` : 'Night Review'}
                   </p>
                   <p className="text-xs opacity-90 mt-1 leading-relaxed">
                     {scoreData.reviewDone
-                      ? 'One missed day never resets your progress to zero.'
-                      : 'Close your day honestly (+15 Daily Score).'}
+                      ? 'Rest days pause, never reset.'
+                      : 'Close today (+15 Score).'}
                   </p>
                 </div>
               </button>
             </div>
           </section>
 
-          {/* Smart Nudge: One at a time, dismissible */}
+          {/* Smart Nudge */}
           {activeNudge && (
             <section className="bento-panel p-5 space-y-3">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <AlertTriangle size={17} className="text-[var(--q3-accent)]" />
-                  <h2 className="text-sm font-bold text-[var(--ink-primary)]">Smart Planning Nudge</h2>
+                  <AlertTriangle size={17} className="text-[var(--q3-accent)]" aria-hidden="true" />
+                  <h2 className="text-sm font-bold text-[var(--ink-primary)]">Tip</h2>
                 </div>
                 <button
                   type="button"
                   onClick={() => setDismissedNudges((prev) => [...prev, activeNudge.id])}
-                  aria-label="Dismiss nudge"
+                  aria-label="Dismiss tip"
+                  title="Dismiss"
                   className="min-w-[44px] min-h-[44px] rounded-[12px] flex items-center justify-center text-[var(--ink-muted)] hover:bg-[var(--bg-subtle)]"
                 >
-                  <X size={15} />
+                  <X size={15} aria-hidden="true" />
                 </button>
               </div>
               <div className="p-3.5 rounded-[16px] bg-[var(--bg-subtle)] border border-[var(--border-hairline)] flex flex-wrap items-center justify-between gap-3">
@@ -565,7 +591,7 @@ export function TodayPage({
                       onClick={() => onDeleteTask(q4Active[0].id)}
                       className="px-3 py-1.5 rounded-full bg-[var(--q1-bg)] text-[var(--q1-ink)] text-xs font-semibold min-h-[44px]"
                     >
-                      Delete &ldquo;{q4Active[0].title.slice(0, 16)}&rdquo;
+                      Drop
                     </button>
                   )}
                   <button
@@ -595,33 +621,39 @@ export function TodayPage({
           {/* Compact Habits Today */}
           <section className="bento-panel p-5 space-y-3.5">
             <div className="flex items-center justify-between gap-2">
-              <div>
-                <h2 className="text-base font-bold text-[var(--ink-primary)]">Daily Habits</h2>
-                <p className="text-xs text-[var(--ink-muted)] tabular-nums">
-                  {scoreData.habitsMet}/{state.habits.length} completed today · forgiving streaks
-                </p>
+              <div className="flex items-center gap-1.5">
+                <div>
+                  <h2 className="text-base font-bold text-[var(--ink-primary)]">Habits</h2>
+                  <p className="text-xs text-[var(--ink-muted)] tabular-nums">
+                    {scoreData.habitsMet}/{state.habits.length} today
+                  </p>
+                </div>
+                <InfoTip
+                  label="Forgiving streaks"
+                  text="Rest days pause your streak instead of resetting to zero."
+                />
               </div>
               <button
                 type="button"
                 onClick={() => onNavigate('/habits')}
                 className="min-h-[44px] px-3 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-xs font-semibold text-[var(--ink-primary)] hover:border-[var(--brand-primary)]"
               >
-                Dots &amp; Sleep
+                Open
               </button>
             </div>
 
             {state.habits.length === 0 ? (
               <div className="py-6 px-4 text-center space-y-2.5 border border-dashed border-[var(--border-hairline)] bg-[var(--bg-subtle)]/40 rounded-[18px]">
                 <p className="text-xs text-[var(--ink-muted)]">
-                  No habits tracked yet. Missing one day pauses your streak instead of zeroing.
+                  No habits yet.
                 </p>
                 <button
                   type="button"
                   onClick={() => onNavigate('/habits')}
                   className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[var(--brand-primary-soft)] text-[var(--brand-accent-ink)] text-xs font-semibold min-h-[44px]"
                 >
-                  <Plus size={14} />
-                  Add your first habit
+                  <Plus size={14} aria-hidden="true" />
+                  Add habit
                 </button>
               </div>
             ) : (

@@ -12,10 +12,10 @@ interface QuadrantExplainerProps {
 }
 
 const EXAMPLES: Record<Quadrant, string> = {
-  Q1: 'Submit DBMS assignment due tonight or fix a broken build before class.',
-  Q2: 'Draft internship resume, study ahead, workout, or outline seminar slides.',
-  Q3: 'Reply to routine club logistics pings or schedule a group meet time.',
-  Q4: 'Reorganize desktop screenshots or endlessly tweak font themes.',
+  Q1: 'Submit DBMS assignment due tonight.',
+  Q2: 'Draft resume or study ahead.',
+  Q3: 'Reply to club chat pings.',
+  Q4: 'Sort old desktop screenshots.',
 };
 
 export function QuadrantExplainerModal({
@@ -45,19 +45,20 @@ export function QuadrantExplainerModal({
         <div className="flex items-start justify-between gap-3">
           <div>
             <h2 id="quadrant-explainer-heading" className="text-lg font-bold text-[var(--ink-primary)]">
-              How REWIND&apos;s 4 Quadrants Work
+              4 Priority Boxes
             </h2>
             <p className="text-xs text-[var(--ink-secondary)] mt-0.5">
-              Toggle Urgent and Important to test where any task lands automatically.
+              Tap both switches to preview.
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close quadrant guide"
+            aria-label="Close guide"
+            title="Close"
             className="min-w-[44px] min-h-[44px] rounded-xl flex items-center justify-center text-[var(--ink-muted)] hover:bg-[var(--bg-subtle)]"
           >
-            <X size={18} />
+            <X size={18} aria-hidden="true" />
           </button>
         </div>
 
@@ -75,10 +76,10 @@ export function QuadrantExplainerModal({
             }`}
           >
             <div className="flex items-center justify-between text-sm font-bold">
-              <span>Urgent?</span>
+              <span>Due soon?</span>
               <span>{urgent ? 'Yes' : 'No'}</span>
             </div>
-            <p className="text-[11px] mt-1 opacity-80">Due within 48h or immediate</p>
+            <p className="text-[11px] mt-1 opacity-80">Within 48h</p>
           </button>
 
           <button
@@ -93,17 +94,17 @@ export function QuadrantExplainerModal({
             }`}
           >
             <div className="flex items-center justify-between text-sm font-bold">
-              <span>Important?</span>
+              <span>Matters?</span>
               <span>{important ? 'Yes' : 'No'}</span>
             </div>
-            <p className="text-[11px] mt-1 opacity-80">Moves grades, career, or health</p>
+            <p className="text-[11px] mt-1 opacity-80">Moves real goals</p>
           </button>
         </div>
 
         <div className="p-4 rounded-xl bg-[var(--bg-subtle)] border border-[var(--border-hairline)] space-y-1.5">
           <div className="flex items-center justify-between gap-2">
             <span className="text-sm font-bold text-[var(--ink-primary)]">
-              Result: {meta.code} · {meta.label}
+              {meta.label}
             </span>
             <span className="text-xs font-semibold text-[var(--brand-primary)]">{meta.action}</span>
           </div>
@@ -130,7 +131,7 @@ export function QuadrantExplainerModal({
                 }`}
               >
                 <p className="text-xs font-bold text-[var(--ink-primary)]">
-                  {q} · {qMeta.label}
+                  {qMeta.label}
                 </p>
                 <p className="text-[11px] text-[var(--ink-muted)] mt-0.5">{qMeta.description}</p>
               </button>
@@ -148,7 +149,7 @@ export function QuadrantExplainerModal({
               }}
               className="px-4 py-2.5 rounded-[14px] bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-ink)] text-xs font-semibold min-h-[44px]"
             >
-              Add a {activeQ} Task
+              Add task
             </button>
           )}
           <button
@@ -156,7 +157,7 @@ export function QuadrantExplainerModal({
             onClick={onClose}
             className="px-4 py-2.5 rounded-xl border border-[var(--border-hairline)] text-xs font-semibold text-[var(--ink-secondary)] min-h-[44px]"
           >
-            Got it
+            Done
           </button>
         </div>
       </div>

@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   BarChart3,
   CalendarClock,
@@ -15,7 +15,6 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Plus,
-  Search,
   Settings,
   Sun,
   Target,
@@ -32,14 +31,12 @@ import { Logo } from './Logo';
 interface AppShellProps {
   route: RoutePath;
   theme: 'light' | 'dark';
-  searchQuery: string;
   isOnline: boolean;
   syncStatus?: 'offline' | 'syncing' | 'synced';
   pendingSyncCount: number;
   userName?: string;
   activeTaskCount?: number;
   onNavigate: (route: RoutePath) => void;
-  onSearchChange: (value: string) => void;
   onToggleTheme: () => void;
   onOpenQuickAdd: () => void;
   onCreateTasks: (
@@ -60,7 +57,7 @@ interface AppShellProps {
 const PRIMARY_NAV: { route: RoutePath; label: string; icon: typeof CheckSquare }[] = [
   { route: '/today', label: 'Today', icon: CheckSquare },
   { route: '/matrix', label: 'Matrix', icon: LayoutGrid },
-  { route: '/plan', label: 'Planner', icon: CalendarClock },
+  { route: '/plan', label: 'Plan', icon: CalendarClock },
   { route: '/focus', label: 'Focus', icon: Timer },
 ];
 
@@ -73,13 +70,13 @@ const TRACKING_NAV: { route: RoutePath; label: string; icon: typeof CheckSquare 
 ];
 
 const MORE_ITEMS: { route: RoutePath; label: string; icon: typeof CheckSquare }[] = [
-  { route: '/plan', label: 'Planner', icon: CalendarClock },
+  { route: '/plan', label: 'Plan', icon: CalendarClock },
   { route: '/habits', label: 'Habits', icon: Flame },
   { route: '/week', label: 'Week', icon: BarChart3 },
   { route: '/insights', label: 'Insights', icon: Compass },
   { route: '/goals', label: 'Goals', icon: Target },
   { route: '/settings', label: 'Settings', icon: Settings },
-  { route: '/help', label: 'Help & FAQ', icon: HelpCircle },
+  { route: '/help', label: 'Help', icon: HelpCircle },
 ];
 
 const MORE_ROUTES = new Set<RoutePath>([...MORE_ITEMS.map((item) => item.route), '/changelog']);
@@ -95,14 +92,12 @@ function getInitials(name?: string): string {
 export function AppShell({
   route,
   theme,
-  searchQuery,
   isOnline,
   syncStatus = 'synced',
   pendingSyncCount,
   userName,
   activeTaskCount = 0,
   onNavigate,
-  onSearchChange,
   onToggleTheme,
   onOpenQuickAdd,
   onCreateTasks,
@@ -112,12 +107,11 @@ export function AppShell({
 }: AppShellProps) {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
-  const searchInputRef = useRef<HTMLInputElement | null>(null);
 
   useEscapeKey(moreOpen, () => setMoreOpen(false));
   useBodyScrollLock(moreOpen);
 
-  // Global keyboard shortcuts: N = new task, / = focus search, 1-4 = jump to matrix
+  // Global keyboard shortcuts: N = new task, 1-4 = jump to matrix
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
@@ -132,9 +126,6 @@ export function AppShell({
       if (e.key === 'n' || e.key === 'N') {
         e.preventDefault();
         onOpenQuickAdd();
-      } else if (e.key === '/') {
-        e.preventDefault();
-        searchInputRef.current?.focus();
       } else if (['1', '2', '3', '4'].includes(e.key)) {
         e.preventDefault();
         onNavigate('/matrix');
@@ -242,7 +233,7 @@ export function AppShell({
           <button
             type="button"
             onClick={() => onNavigate('/help')}
-            title={sidebarCollapsed ? 'Help & FAQ' : undefined}
+            title={sidebarCollapsed ? 'Help' : undefined}
             className={`w-full flex items-center gap-3 px-3 py-2 rounded-[14px] text-xs font-semibold min-h-[44px] transition-colors ${
               route === '/help'
                 ? 'bg-[var(--brand-primary)] text-[var(--brand-primary-ink)]'
@@ -250,28 +241,28 @@ export function AppShell({
             }`}
           >
             <HelpCircle size={16} className="shrink-0" strokeWidth={1.9} />
-            {!sidebarCollapsed && <span>Help &amp; FAQ</span>}
+            {!sidebarCollapsed && <span>Help</span>}
           </button>
 
           <button
             type="button"
             onClick={onOpenFeedback}
-            title={sidebarCollapsed ? 'Send Feedback' : undefined}
+            title={sidebarCollapsed ? 'Feedback' : undefined}
             className="w-full flex items-center gap-3 px-3 py-2 rounded-[14px] text-xs font-semibold text-[var(--ink-secondary)] hover:bg-[var(--bg-subtle)] min-h-[44px] transition-colors"
           >
             <MessageSquarePlus size={16} className="shrink-0" strokeWidth={1.9} />
-            {!sidebarCollapsed && <span>Feedback / Bug</span>}
+            {!sidebarCollapsed && <span>Feedback</span>}
           </button>
 
           {onLogout && (
             <button
               type="button"
               onClick={onLogout}
-              title={sidebarCollapsed ? 'Log out' : undefined}
+              title={sidebarCollapsed ? 'Sign out' : undefined}
               className="w-full flex items-center gap-3 px-3 py-2 rounded-[14px] text-xs font-semibold text-[var(--ink-muted)] hover:text-[var(--ink-primary)] hover:bg-[var(--bg-subtle)] min-h-[44px] transition-colors"
             >
               <LogOut size={16} className="shrink-0" strokeWidth={1.9} />
-              {!sidebarCollapsed && <span>Log out</span>}
+              {!sidebarCollapsed && <span>Sign out</span>}
             </button>
           )}
         </div>
@@ -280,32 +271,13 @@ export function AppShell({
       {/* Main Content Column */}
       <div className="flex-1 min-w-0 flex flex-col pb-[calc(5.75rem+env(safe-area-inset-bottom,0px))] lg:pb-6">
         {/* Top Floating Utility Strip */}
-        <header className="sticky top-2 sm:top-3 lg:top-4 z-[var(--z-header)] mx-3 sm:mx-5 lg:mx-0 mt-2 sm:mt-3 lg:mt-0 pt-[env(safe-area-inset-top,0px)] bento-panel px-2.5 sm:px-4 py-2 flex items-center justify-between gap-2 sm:gap-3">
-          <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
+        <header className="sticky top-2 sm:top-3 lg:top-4 z-[var(--z-header)] mx-3 sm:mx-5 lg:mx-0 lg:self-end lg:w-auto mt-2 sm:mt-3 lg:mt-0 pt-[env(safe-area-inset-top,0px)] bento-panel px-2.5 sm:px-4 py-2 flex items-center justify-between gap-2 sm:gap-3">
+          <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1 lg:hidden">
             <div className="hidden sm:inline-flex lg:hidden shrink-0">
               <Logo variant="lockup" size="sm" isAuthenticated onNavigate={onNavigate} />
             </div>
             <div className="inline-flex sm:hidden shrink-0">
               <Logo variant="mark" size="sm" isAuthenticated onNavigate={onNavigate} />
-            </div>
-
-            {/* Search Input styled with reference dark squircle icon badge */}
-            <div className="relative flex items-center max-w-md w-full min-w-0 rounded-[14px] border border-[var(--border-hairline)] bg-[var(--bg-subtle)] p-0.5 focus-within:border-[var(--brand-primary)] transition-colors">
-              <span
-                aria-hidden="true"
-                className="w-9 h-9 rounded-[11px] bg-[var(--brand-primary)] text-[var(--brand-primary-ink)] flex items-center justify-center shrink-0"
-              >
-                <Search size={15} strokeWidth={2.2} />
-              </span>
-              <input
-                ref={searchInputRef}
-                type="search"
-                value={searchQuery}
-                onChange={(e) => onSearchChange(e.target.value)}
-                placeholder="Search (/)..."
-                aria-label="Search tasks"
-                className="w-full pl-2.5 pr-2.5 py-1.5 bg-transparent text-base text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:outline-none min-h-[40px]"
-              />
             </div>
           </div>
 
@@ -317,7 +289,7 @@ export function AppShell({
               >
                 <Logo variant="mono" size="sm" decorative className="hidden xl:inline-flex" />
                 <WifiOff size={13} />
-                <span className="hidden sm:inline">Offline</span>
+                <span className="hidden sm:inline">Offline. Will sync.</span>
                 {pendingSyncCount > 0 ? ` (${pendingSyncCount})` : ''}
               </span>
             ) : syncStatus === 'syncing' ? (
@@ -325,7 +297,7 @@ export function AppShell({
                 role="status"
                 className="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[var(--pill-todo-bg)] text-[var(--pill-todo-ink)] text-xs font-semibold"
               >
-                Syncing...
+                Syncing
               </span>
             ) : (
               <span
@@ -340,6 +312,7 @@ export function AppShell({
             <button
               type="button"
               onClick={onToggleTheme}
+              title={theme === 'dark' ? 'Light theme' : 'Dark theme'}
               aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
               className="min-w-[44px] min-h-[44px] rounded-[14px] bg-[var(--brand-primary-soft)] text-[var(--brand-accent-ink)] hover:brightness-95 flex items-center justify-center transition-all shrink-0"
             >
@@ -361,9 +334,6 @@ export function AppShell({
                   <span className="block text-xs font-bold text-[var(--ink-primary)] truncate">
                     {userName}
                   </span>
-                  <span className="block text-[10px] text-[var(--ink-muted)] truncate">
-                    Workspace
-                  </span>
                 </span>
               </button>
             )}
@@ -371,6 +341,7 @@ export function AppShell({
             <button
               type="button"
               onClick={onOpenQuickAdd}
+              title="Quick Add"
               aria-label="Quick Add"
               className="sm:hidden inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-[14px] bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-ink)] shrink-0 transition-colors"
             >
@@ -505,7 +476,7 @@ export function AppShell({
                   </span>
                 )}
                 <h2 id="more-sheet-heading" className="text-base font-bold text-[var(--ink-primary)]">
-                  More Workspace Views
+                  More views
                 </h2>
               </div>
               <button
@@ -551,7 +522,7 @@ export function AppShell({
                 className="min-h-[48px] px-3 py-2.5 rounded-[14px] border border-[var(--border-hairline)] bg-[var(--bg-subtle)] hover:border-[var(--brand-primary)] text-[var(--ink-primary)] flex items-center gap-2.5 text-sm font-semibold text-left transition-colors"
               >
                 <MessageSquarePlus size={17} className="shrink-0" />
-                <span className="truncate">Feedback / Bug</span>
+                <span className="truncate">Feedback</span>
               </button>
 
               {onLogout && (
@@ -564,7 +535,7 @@ export function AppShell({
                   className="min-h-[48px] px-3 py-2.5 rounded-[14px] border border-[var(--border-hairline)] bg-[var(--bg-subtle)] hover:border-[var(--q1-border)] text-[var(--ink-secondary)] flex items-center gap-2.5 text-sm font-semibold text-left transition-colors"
                 >
                   <LogOut size={17} className="shrink-0" />
-                  <span className="truncate">Log out</span>
+                  <span className="truncate">Sign out</span>
                 </button>
               )}
             </div>

@@ -2,12 +2,11 @@ import { useState } from 'react';
 import {
   ArrowRight,
   CalendarClock,
-  CheckCircle2,
   Flame,
   LayoutGrid,
   MoonStar,
+  Plus,
   ShieldCheck,
-  Target,
   Timer,
 } from 'lucide-react';
 import { Logo } from '../components/Logo';
@@ -18,51 +17,42 @@ interface LandingPageProps {
   onNavigate: (route: RoutePath) => void;
 }
 
-const PAINS = [
+const FEATURES = [
   {
-    title: 'Too many tasks',
-    desc: 'Long unprioritized lists treat trivial pings like urgent deadlines. REWIND sorts everything into Q1–Q4 and caps Q1 to 3 focus items.',
+    icon: LayoutGrid,
+    title: '4 priority boxes',
+    desc: 'Max 3 Do now tasks.',
   },
   {
-    title: 'No reflection',
-    desc: 'Days blur together without learning why estimates slipped. A 30-second Night Review and weekly report keep progress visible.',
+    icon: Flame,
+    title: 'Forgiving streaks',
+    desc: 'Rest days pause, never reset.',
   },
   {
-    title: 'Guilt from overdue lists',
-    desc: 'Red overdue counters make students quit apps altogether. Unfinished tasks carry forward as a "fresh start", and missed habit days never zero your streak.',
+    icon: Timer,
+    title: 'Focus & review',
+    desc: 'Timer plus 30-second check-in.',
   },
 ];
 
-const HOW_IT_WORKS = [
+const STEPS = [
   {
     step: '1',
-    title: 'Capture in under 5 seconds',
-    desc: 'Type a title and toggle Urgent? / Important?, or speak/paste a messy list for instant splitting.',
+    icon: Plus,
+    title: 'Capture fast',
+    desc: 'Toggle Due soon and Matters.',
   },
   {
     step: '2',
-    title: 'Protect one Q2 block daily',
-    desc: 'Block deep study, project, or fitness time before deadlines turn urgent.',
+    icon: CalendarClock,
+    title: 'Plan blocks',
+    desc: 'Protect time for deep work.',
   },
   {
     step: '3',
-    title: 'Close with a 30-second review',
-    desc: 'Log mood & energy, spot tomorrow’s Q2→Q1 risk, and roll unfinished items forward cleanly.',
-  },
-];
-
-const FAQS = [
-  {
-    q: 'Why does REWIND cap Q1 tasks to 3 on Today?',
-    a: 'Showing a wall of urgent tasks creates crisis paralysis. Limiting Q1 to 3 items keeps your day realistic while highlighting high-leverage Q2 work.',
-  },
-  {
-    q: 'What happens if I miss a habit day or leave a task unfinished?',
-    a: 'Tasks roll forward labeled "Fresh start" — never failed. Forgiving streaks pause on a single missed day and only reset after two consecutive misses.',
-  },
-  {
-    q: 'Does REWIND work without AI or internet?',
-    a: 'Yes. Manual Fast Entry, Matrix drag-and-drop, Planner, Focus Timer, Habits, and Night Review work 100% offline and with AI disabled.',
+    icon: MoonStar,
+    title: 'Night review',
+    desc: 'Move unfinished tasks tomorrow.',
   },
 ];
 
@@ -80,7 +70,7 @@ export function LandingPage({ isAuthenticated = false, onNavigate }: LandingPage
 
   return (
     <div className="min-h-dvh bg-[var(--bg-canvas)] text-[var(--ink-primary)] overflow-x-clip">
-      {/* Floating Top Bar */}
+      {/* Top Bar */}
       <header className="sticky top-2 sm:top-3 z-[var(--z-header)] pt-[env(safe-area-inset-top,0px)] px-3 sm:px-6">
         <div className="max-w-6xl mx-auto bento-panel px-3 sm:px-5 h-16 flex items-center justify-between gap-2 sm:gap-6">
           <div className="hidden sm:inline-flex shrink-0">
@@ -90,32 +80,19 @@ export function LandingPage({ isAuthenticated = false, onNavigate }: LandingPage
             <Logo variant="mark" size="md" isAuthenticated={isAuthenticated} onNavigate={onNavigate} />
           </div>
 
-          <nav className="hidden md:flex items-center gap-2 lg:gap-4 text-sm font-semibold text-[var(--ink-secondary)]">
-            <a href="#pains" className="min-w-[44px] min-h-[44px] px-2 inline-flex items-center justify-center hover:text-[var(--ink-primary)] whitespace-nowrap shrink-0">
-              Why REWIND
+          <nav className="hidden md:flex items-center gap-3 text-sm font-semibold text-[var(--ink-secondary)]">
+            <a href="#features" className="min-w-[44px] min-h-[44px] px-2 inline-flex items-center justify-center hover:text-[var(--ink-primary)] whitespace-nowrap">
+              Features
             </a>
-            <a href="#matrix-method" className="min-w-[44px] min-h-[44px] px-2 inline-flex items-center justify-center hover:text-[var(--ink-primary)] whitespace-nowrap shrink-0">
-              4 Quadrants
-            </a>
-            <a href="#pricing" className="min-w-[44px] min-h-[44px] px-2 inline-flex items-center justify-center hover:text-[var(--ink-primary)] whitespace-nowrap shrink-0">
-              Plans
-            </a>
-            <a href="#faq" className="min-w-[44px] min-h-[44px] px-2 inline-flex items-center justify-center hover:text-[var(--ink-primary)] whitespace-nowrap shrink-0">
-              FAQ
+            <a href="#steps" className="min-w-[44px] min-h-[44px] px-2 inline-flex items-center justify-center hover:text-[var(--ink-primary)] whitespace-nowrap">
+              Steps
             </a>
             <button
               type="button"
               onClick={() => onNavigate('/login')}
-              className="min-w-[44px] min-h-[44px] px-2 inline-flex items-center justify-center hover:text-[var(--ink-primary)] whitespace-nowrap shrink-0"
+              className="min-w-[44px] min-h-[44px] px-2 inline-flex items-center justify-center hover:text-[var(--ink-primary)] whitespace-nowrap"
             >
-              Log In
-            </button>
-            <button
-              type="button"
-              onClick={() => onNavigate('/signup')}
-              className="min-w-[44px] min-h-[44px] px-2 inline-flex items-center justify-center hover:text-[var(--ink-primary)] whitespace-nowrap shrink-0"
-            >
-              Sign Up
+              Log in
             </button>
           </nav>
 
@@ -125,32 +102,28 @@ export function LandingPage({ isAuthenticated = false, onNavigate }: LandingPage
               onClick={() => onNavigate('/login')}
               className="md:hidden px-3 py-2 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-sm font-semibold text-[var(--ink-primary)] whitespace-nowrap shrink-0 min-h-[44px]"
             >
-              Log In
+              Log in
             </button>
             <button
               type="button"
               onClick={() => onNavigate('/today')}
               className="px-4 sm:px-5 py-2 rounded-full bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-ink)] text-sm font-semibold whitespace-nowrap shrink-0 min-h-[44px]"
             >
-              Open Workspace
+              Get started
             </button>
           </div>
         </div>
       </header>
 
-      <main className="max-w-6xl mx-auto px-4 sm:px-6 py-10 sm:py-14 space-y-14">
+      <main className="max-w-6xl mx-auto px-4 sm:px-6 py-10 sm:py-14 space-y-12">
         {/* Hero Split */}
         <section className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
           <div className="lg:col-span-6 space-y-5">
-            <span className="inline-flex px-3 py-1 rounded-full bg-[var(--pill-todo-bg)] text-[var(--pill-todo-ink)] text-xs font-semibold">
-              Built for students &amp; young professionals
-            </span>
-            <h1 className="text-[clamp(1.85rem,6vw,3rem)] font-extrabold tracking-tight text-[var(--ink-primary)] leading-[1.1] text-balance">
+            <h1 className="text-[clamp(1.9rem,6vw,3rem)] font-extrabold tracking-tight text-[var(--ink-primary)] leading-[1.1] text-balance">
               Stop firefighting. Start planning.
             </h1>
             <p className="text-base sm:text-lg text-[var(--ink-secondary)] leading-relaxed max-w-xl">
-              Turn an overwhelming to-do list into an Eisenhower matrix plan in 30 seconds a day.
-              Protect Q2 deep work before deadlines become crises.
+              Sort tasks fast, protect deep work, and close each night cleanly.
             </p>
             <div className="flex flex-wrap items-center gap-3 pt-1">
               <button
@@ -158,31 +131,24 @@ export function LandingPage({ isAuthenticated = false, onNavigate }: LandingPage
                 onClick={() => onNavigate('/today')}
                 className="inline-flex items-center gap-2 px-6 py-3.5 rounded-full bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-ink)] text-sm font-semibold min-h-[48px]"
               >
-                Start Today&apos;s Plan
-                <ArrowRight size={17} />
-              </button>
-              <button
-                type="button"
-                onClick={() => onNavigate('/welcome')}
-                className="inline-flex items-center gap-2 px-5 py-3.5 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-sm font-semibold text-[var(--ink-primary)] hover:bg-[var(--bg-subtle)] min-h-[48px]"
-              >
-                3-Step Guided Setup
+                Get started
+                <ArrowRight size={17} aria-hidden="true" />
               </button>
             </div>
             <p className="inline-flex items-center gap-2 text-xs font-medium text-[var(--ink-muted)]">
-              <ShieldCheck size={15} className="text-[var(--brand-accent-ink)]" />
-              Only you can see your data. Export or delete everything anytime.
+              <ShieldCheck size={15} className="text-[var(--brand-accent-ink)]" aria-hidden="true" />
+              Only you see your data.
             </p>
           </div>
 
-          {/* Interactive 4-Quadrant Explainer */}
+          {/* Interactive 4-Box Preview */}
           <div
             id="matrix-method"
             className="lg:col-span-6 bento-panel p-5 sm:p-6 space-y-4"
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-sm font-bold text-[var(--ink-primary)]">
-                Interactive 4-Quadrant Explainer
+                Try priority boxes
               </span>
               <div className="flex flex-wrap items-center gap-1.5">
                 <button
@@ -194,7 +160,7 @@ export function LandingPage({ isAuthenticated = false, onNavigate }: LandingPage
                       : 'bg-[var(--bg-subtle)] border-[var(--border-hairline)] text-[var(--ink-secondary)]'
                   }`}
                 >
-                  Urgent: {previewUrgent ? 'Yes' : 'No'}
+                  Due soon: {previewUrgent ? 'Yes' : 'No'}
                 </button>
                 <button
                   type="button"
@@ -205,7 +171,7 @@ export function LandingPage({ isAuthenticated = false, onNavigate }: LandingPage
                       : 'bg-[var(--bg-subtle)] border-[var(--border-hairline)] text-[var(--ink-secondary)]'
                   }`}
                 >
-                  Important: {previewImportant ? 'Yes' : 'No'}
+                  Matters: {previewImportant ? 'Yes' : 'No'}
                 </button>
               </div>
             </div>
@@ -217,12 +183,9 @@ export function LandingPage({ isAuthenticated = false, onNavigate }: LandingPage
                     : 'border border-[var(--q1-border)] opacity-85'
                 }`}
               >
-                <p className="text-xs font-bold text-[var(--q1-ink)]">Q1 · Do now</p>
+                <p className="text-xs font-bold text-[var(--q1-ink)]">Do now</p>
                 <p className="text-sm font-semibold text-[var(--ink-primary)] mt-1">
-                  Submit DBMS assignment
-                </p>
-                <p className="text-xs text-[var(--ink-secondary)] mt-1">
-                  Urgent + Important (capped at 3 on Today)
+                  Submit DBMS lab
                 </p>
               </div>
               <div
@@ -232,12 +195,9 @@ export function LandingPage({ isAuthenticated = false, onNavigate }: LandingPage
                     : 'border border-[var(--q2-border)] opacity-85'
                 }`}
               >
-                <p className="text-xs font-bold text-[var(--q2-ink)]">Q2 · Schedule (Core Focus)</p>
+                <p className="text-xs font-bold text-[var(--q2-ink)]">Plan it</p>
                 <p className="text-sm font-semibold text-[var(--ink-primary)] mt-1">
                   Draft internship resume
-                </p>
-                <p className="text-xs text-[var(--ink-secondary)] mt-1">
-                  Important, not urgent — prevents panic
                 </p>
               </div>
               <div
@@ -247,12 +207,9 @@ export function LandingPage({ isAuthenticated = false, onNavigate }: LandingPage
                     : 'border border-[var(--q3-border)] opacity-85'
                 }`}
               >
-                <p className="text-xs font-bold text-[var(--q3-ink)]">Q3 · Minimize / Delegate</p>
+                <p className="text-xs font-bold text-[var(--q3-ink)]">Quick / hand off</p>
                 <p className="text-sm font-semibold text-[var(--ink-primary)] mt-1">
-                  Reply to club logistics email
-                </p>
-                <p className="text-xs text-[var(--ink-secondary)] mt-1">
-                  Batch pings once a day or skip
+                  Reply to club chat
                 </p>
               </div>
               <div
@@ -262,163 +219,55 @@ export function LandingPage({ isAuthenticated = false, onNavigate }: LandingPage
                     : 'border border-[var(--q4-border)] opacity-85'
                 }`}
               >
-                <p className="text-xs font-bold text-[var(--q4-ink)]">Q4 · Delete</p>
+                <p className="text-xs font-bold text-[var(--q4-ink)]">Drop it</p>
                 <p className="text-sm font-semibold text-[var(--ink-primary)] mt-1">
-                  Clean up desktop screenshots
-                </p>
-                <p className="text-xs text-[var(--ink-secondary)] mt-1">
-                  Drop low-impact busywork guilt-free
+                  Sort old screenshots
                 </p>
               </div>
             </div>
           </div>
         </section>
 
-        {/* The 3 Pains It Solves */}
-        <section id="pains" className="space-y-6">
-          <div>
-            <h2 className="text-2xl font-bold text-[var(--ink-primary)]">
-              Three student bottlenecks REWIND solves
-            </h2>
-            <p className="text-sm text-[var(--ink-secondary)] mt-1">
-              Built to stop burnout early — not add another complicated checklist.
-            </p>
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-            {PAINS.map((pain) => (
-              <div
-                key={pain.title}
-                className="bg-[var(--bg-surface)] rounded-[16px] border border-[var(--border-hairline)] p-5 space-y-2"
-              >
-                <h3 className="text-base font-bold text-[var(--ink-primary)]">{pain.title}</h3>
-                <p className="text-sm text-[var(--ink-secondary)] leading-relaxed">{pain.desc}</p>
-              </div>
-            ))}
-          </div>
-        </section>
-
-        {/* How It Works in 3 Steps */}
-        <section className="bg-[var(--bg-surface)] rounded-[16px] border border-[var(--border-hairline)] p-6 sm:p-8 space-y-6">
-          <h2 className="text-2xl font-bold text-[var(--ink-primary)]">How it works in 3 steps</h2>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            {HOW_IT_WORKS.map((item) => (
-              <div key={item.step} className="space-y-2">
-                <span className="inline-flex w-8 h-8 rounded-full bg-[var(--brand-primary-soft)] text-[var(--brand-primary)] text-sm font-bold items-center justify-center tabular-nums">
-                  {item.step}
-                </span>
-                <h3 className="text-base font-bold text-[var(--ink-primary)]">{item.title}</h3>
-                <p className="text-sm text-[var(--ink-secondary)] leading-relaxed">{item.desc}</p>
-              </div>
-            ))}
-          </div>
-        </section>
-
-        {/* Feature Grid (only existing features) */}
-        <section className="space-y-6">
-          <div>
-            <h2 className="text-2xl font-bold text-[var(--ink-primary)]">
-              Everything included — nothing bloated
-            </h2>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-            {[
-              {
-                icon: LayoutGrid,
-                title: 'Do Now Mode & 2×2 Matrix',
-                desc: 'Caps Q1 to 3 items on Today, emphasizes Q2, and supports drag, touch, and list views.',
-              },
-              {
-                icon: CalendarClock,
-                title: 'Day Planner & Estimate Learning',
-                desc: 'Assign tasks to time slots, detect overloaded days, and learn actual-vs-estimate ratios.',
-              },
-              {
-                icon: Timer,
-                title: 'Single-Task Focus Timer',
-                desc: 'Link a Pomodoro to one task, log distraction taps, and review daily time by quadrant.',
-              },
-              {
-                icon: Flame,
-                title: 'Forgiving Streaks & Sleep Log',
-                desc: 'Missing one day pauses instead of resetting. Track sleep alongside habits and real-data insights.',
-              },
-              {
-                icon: MoonStar,
-                title: '30-Second Night Review',
-                desc: 'Log mood & energy (1–5), spot tomorrow’s Q2→Q1 risk, and carry tasks forward gently.',
-              },
-              {
-                icon: Target,
-                title: 'Non-Academic Goals & Privacy',
-                desc: 'Protect fitness, skill, project, and hobby goals with Q2 links. Only you can see your data.',
-              },
-            ].map((item) => {
+        {/* 3 Short Feature Tiles */}
+        <section id="features" className="space-y-4">
+          <h2 className="text-xl font-bold text-[var(--ink-primary)]">Core features</h2>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            {FEATURES.map((item) => {
               const Icon = item.icon;
               return (
                 <div
                   key={item.title}
-                  className="bg-[var(--bg-surface)] rounded-[16px] border border-[var(--border-hairline)] p-5 space-y-2.5"
+                  className="bg-[var(--bg-surface)] rounded-[16px] border border-[var(--border-hairline)] p-5 space-y-2"
                 >
                   <div className="w-10 h-10 rounded-xl bg-[var(--brand-primary-soft)] text-[var(--brand-primary)] flex items-center justify-center">
-                    <Icon size={20} />
+                    <Icon size={20} aria-hidden="true" />
                   </div>
                   <h3 className="text-base font-bold text-[var(--ink-primary)]">{item.title}</h3>
-                  <p className="text-sm text-[var(--ink-secondary)] leading-relaxed">{item.desc}</p>
+                  <p className="text-xs text-[var(--ink-secondary)]">{item.desc}</p>
                 </div>
               );
             })}
           </div>
         </section>
 
-        {/* Core Plans */}
-        <section id="pricing" className="grid grid-cols-1 md:grid-cols-2 gap-5">
-          <div className="rounded-[24px] bg-[var(--mint-bg)] border border-[var(--mint-border)] text-[var(--mint-ink)] p-6 space-y-3">
-            <span className="text-xs font-bold uppercase tracking-wide opacity-80">
-              Student Core · Free
-            </span>
-            <h3 className="text-xl font-bold">Free Forever</h3>
-            <p className="text-sm opacity-90">
-              Full Eisenhower matrix, Today Do-Now mode, Planner, Focus timer, Habits, Night Review,
-              Goals, and CSV/PDF export.
-            </p>
-            <button
-              type="button"
-              onClick={() => onNavigate('/today')}
-              className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-[var(--brand-primary)] text-[var(--brand-primary-ink)] text-xs font-semibold min-h-[44px]"
-            >
-              <CheckCircle2 size={15} />
-              Start Free Now
-            </button>
-          </div>
-          <div className="bento-panel p-6 space-y-3">
-            <span className="text-xs font-bold uppercase tracking-wide text-[var(--ink-muted)]">
-              Pro · Upcoming
-            </span>
-            <h3 className="text-xl font-bold text-[var(--ink-primary)]">Pro Study Pack</h3>
-            <p className="text-sm text-[var(--ink-secondary)]">
-              Planned optional upgrades for calendar sync and expanded weekly AI coaching. Core
-              planning always stays free.
-            </p>
-            <span className="inline-block text-xs font-semibold text-[var(--pill-todo-ink)] px-3.5 py-1.5 rounded-full bg-[var(--pill-todo-bg)]">
-              All core tools currently unlocked
-            </span>
-          </div>
-        </section>
-
-        {/* FAQ */}
-        <section id="faq" className="space-y-4">
-          <h2 className="text-2xl font-bold text-[var(--ink-primary)]">Frequently Asked Questions</h2>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            {FAQS.map((item) => (
-              <div
-                key={item.q}
-                className="bg-[var(--bg-surface)] rounded-[16px] border border-[var(--border-hairline)] p-5 space-y-2"
-              >
-                <h3 className="text-sm font-bold text-[var(--ink-primary)]">{item.q}</h3>
-                <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">{item.a}</p>
-              </div>
-            ))}
+        {/* 3 Icon Steps */}
+        <section id="steps" className="bg-[var(--bg-surface)] rounded-[16px] border border-[var(--border-hairline)] p-6 space-y-5">
+          <h2 className="text-xl font-bold text-[var(--ink-primary)]">How it works</h2>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+            {STEPS.map((item) => {
+              const Icon = item.icon;
+              return (
+                <div key={item.step} className="flex items-start gap-3">
+                  <span className="w-9 h-9 rounded-full bg-[var(--brand-primary-soft)] text-[var(--brand-primary)] flex items-center justify-center shrink-0">
+                    <Icon size={17} aria-hidden="true" />
+                  </span>
+                  <div>
+                    <h3 className="text-sm font-bold text-[var(--ink-primary)]">{item.title}</h3>
+                    <p className="text-xs text-[var(--ink-secondary)] mt-0.5">{item.desc}</p>
+                  </div>
+                </div>
+              );
+            })}
           </div>
         </section>
       </main>
@@ -427,7 +276,7 @@ export function LandingPage({ isAuthenticated = false, onNavigate }: LandingPage
         <div className="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-4 text-xs text-[var(--ink-muted)]">
           <div className="flex flex-wrap items-center gap-3">
             <Logo variant="mono" size="sm" decorative />
-            <span>Stop firefighting. Start planning. Only you can see your data.</span>
+            <span>Free for students. Private by default.</span>
           </div>
           <div className="flex flex-wrap items-center gap-1 sm:gap-3">
             <button type="button" onClick={() => onNavigate('/privacy')} className="min-w-[44px] min-h-[44px] px-2 hover:underline">
@@ -436,11 +285,8 @@ export function LandingPage({ isAuthenticated = false, onNavigate }: LandingPage
             <button type="button" onClick={() => onNavigate('/terms')} className="min-w-[44px] min-h-[44px] px-2 hover:underline">
               Terms
             </button>
-            <a href="mailto:support@rewindplanner.app" className="min-w-[44px] min-h-[44px] px-2 inline-flex items-center hover:underline">
-              Contact
-            </a>
             <button type="button" onClick={() => onNavigate('/help')} className="min-w-[44px] min-h-[44px] px-2 hover:underline">
-              FAQ
+              Help
             </button>
             <button type="button" onClick={() => onNavigate('/changelog')} className="min-w-[44px] min-h-[44px] px-2 hover:underline">
               Changelog

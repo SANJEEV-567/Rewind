@@ -1,17 +1,20 @@
 import React, { useState } from 'react';
 import { AlertCircle, CalendarClock, Forward, Plus, Trash2 } from 'lucide-react';
 import { QUADRANT_META } from '../lib/rewindLogic';
-import { Quadrant, Task } from '../types/rewind';
+import { Quadrant, Task, TaskRepeat } from '../types/rewind';
 import { TaskCard } from './TaskCard';
 
 interface QuadrantCardProps {
   quadrant: Quadrant;
   tasks: Task[];
+  taskRepeats?: TaskRepeat[];
   activeTimerTaskId?: string | null;
   highlighted?: boolean;
   onToggleDone: (taskId: string) => void;
   onMoveQuadrant: (taskId: string, quadrant: Quadrant) => void;
   onDelete: (taskId: string) => void;
+  onEditTask?: (task: Task) => void;
+  onSkipToday?: (taskId: string) => void;
   onStartFocus?: (task: Task) => void;
   onQuickAddInQuadrant?: (quadrant: Quadrant) => void;
 }
@@ -54,11 +57,14 @@ const QUADRANT_THEMES: Record<
 export function QuadrantCard({
   quadrant,
   tasks,
+  taskRepeats = [],
   activeTimerTaskId,
   highlighted = false,
   onToggleDone,
   onMoveQuadrant,
   onDelete,
+  onEditTask,
+  onSkipToday,
   onStartFocus,
   onQuickAddInQuadrant,
 }: QuadrantCardProps) {
@@ -102,13 +108,13 @@ export function QuadrantCard({
       <div className={`px-5 py-4 rounded-t-[23px] border-b ${theme.headerBg} ${theme.border}`}>
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 min-w-0">
-            <Icon size={17} className={`${theme.headerText} shrink-0`} />
+            <Icon size={17} className={`${theme.headerText} shrink-0`} aria-hidden="true" />
             <h2 className={`text-[15px] font-bold truncate ${theme.headerText}`}>
-              {meta.code} · {meta.label}
+              {meta.label}
             </h2>
             {quadrant === 'Q2' && (
-              <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-[var(--brand-primary)] text-[var(--brand-primary-ink)] shrink-0">
-                Focus
+              <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-[var(--brand-primary)] text-[var(--brand-primary-ink)] shrink-0">
+                Core
               </span>
             )}
           </div>
@@ -121,6 +127,7 @@ export function QuadrantCard({
               <button
                 type="button"
                 onClick={() => onQuickAddInQuadrant(quadrant)}
+                title={`Add to ${meta.label}`}
                 aria-label={`Add task to ${meta.code}`}
                 className={`min-w-[44px] min-h-[44px] -my-1.5 rounded-[13px] border border-[var(--border-hairline)] flex items-center justify-center bg-[var(--bg-surface)] ${theme.headerText} hover:scale-[1.03] transition-transform`}
               >
@@ -129,13 +136,12 @@ export function QuadrantCard({
             )}
           </div>
         </div>
-        <p className="text-xs text-[var(--ink-secondary)] mt-1">{meta.action}</p>
       </div>
 
       {/* Quadrant Task Dropzone */}
-      <div className="p-4 space-y-2.5 flex-1 min-h-[180px]">
+      <div className="p-4 space-y-2.5 flex-1 min-h-[160px]">
         {tasks.length === 0 ? (
-          <div className="h-full min-h-[140px] rounded-[18px] border border-dashed border-[var(--border-hairline)] bg-[var(--bg-subtle)]/40 flex flex-col items-center justify-center text-center p-4">
+          <div className="h-full min-h-[130px] rounded-[18px] border border-dashed border-[var(--border-hairline)] bg-[var(--bg-subtle)]/40 flex flex-col items-center justify-center text-center p-4">
             <p className="text-xs font-medium text-[var(--ink-muted)]">{meta.description}</p>
             {onQuickAddInQuadrant && (
               <button
@@ -143,7 +149,7 @@ export function QuadrantCard({
                 onClick={() => onQuickAddInQuadrant(quadrant)}
                 className="mt-2.5 min-h-[44px] px-4 rounded-full bg-[var(--bg-surface)] border border-[var(--border-hairline)] text-xs font-semibold text-[var(--ink-primary)] hover:border-[var(--brand-primary)]"
               >
-                + Add to {meta.code}
+                Add
               </button>
             )}
           </div>
@@ -152,10 +158,13 @@ export function QuadrantCard({
             <TaskCard
               key={task.id}
               task={task}
+              repeatRule={task.repeatId ? taskRepeats.find((r) => r.id === task.repeatId) ?? null : null}
               activeTimerTaskId={activeTimerTaskId}
               onToggleDone={onToggleDone}
               onMoveQuadrant={onMoveQuadrant}
               onDelete={onDelete}
+              onEditTask={onEditTask}
+              onSkipToday={onSkipToday}
               onStartFocus={onStartFocus}
               draggable
               onDragStart={handleDragStart}

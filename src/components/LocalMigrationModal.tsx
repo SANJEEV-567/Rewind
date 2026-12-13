@@ -39,10 +39,10 @@ export function LocalMigrationModal({
             </div>
             <div>
               <h2 id="local-migration-title" className="text-base font-bold text-[var(--ink-primary)]">
-                Import Browser Settings to Cloud?
+                Import settings?
               </h2>
               <p className="text-xs text-[var(--ink-muted)]">
-                Found pre-account timer preferences on this device
+                Move saved timer settings to cloud.
               </p>
             </div>
           </div>
@@ -50,6 +50,7 @@ export function LocalMigrationModal({
             type="button"
             disabled={importing}
             onClick={onDiscard}
+            title="Close"
             aria-label="Dismiss import prompt"
             className="min-w-[44px] min-h-[44px] rounded-xl flex items-center justify-center text-[var(--ink-muted)] hover:bg-[var(--bg-subtle)]"
           >
@@ -58,10 +59,7 @@ export function LocalMigrationModal({
         </div>
 
         <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">
-          Would you like to merge your previous local Pomodoro preferences into{' '}
-          <strong className="text-[var(--ink-primary)]">{email || 'your account'}</strong> so they
-          follow you across devices? Importing clears the legacy browser copy afterwards so it never
-          leaks into another account.
+          Sync to <strong className="text-[var(--ink-primary)]">{email || 'your account'}</strong> and clear local copy.
         </p>
 
         <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
@@ -71,7 +69,7 @@ export function LocalMigrationModal({
             onClick={onDiscard}
             className="min-h-[44px] px-4 py-2 rounded-xl border border-[var(--border-hairline)] text-xs font-semibold text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
           >
-            Discard Local Data
+            Discard
           </button>
           <button
             type="button"
@@ -79,7 +77,7 @@ export function LocalMigrationModal({
             onClick={onConfirmImport}
             className="min-h-[44px] px-4 py-2 rounded-[14px] bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] disabled:opacity-60 text-[var(--brand-primary-ink)] text-xs font-semibold"
           >
-            {importing ? 'Importing...' : 'Import to My Account'}
+            {importing ? 'Importing...' : 'Import'}
           </button>
         </div>
       </div>

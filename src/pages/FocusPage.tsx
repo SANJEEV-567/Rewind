@@ -1,4 +1,4 @@
-import { AlertCircle } from 'lucide-react';
+import { InfoTip } from '../components/InfoTip';
 import { PomodoroTimer } from '../components/PomodoroTimer';
 import { PomodoroController } from '../hooks/usePomodoroController';
 import { calculateLoggedMinutes, QUADRANT_META, toDateKey } from '../lib/rewindLogic';
@@ -44,19 +44,25 @@ export function FocusPage({ state, timerController }: FocusPageProps) {
           todayMinutesLogged={todayTotal}
           activeTasks={activeTasks}
         />
-        <p className="flex items-center justify-center gap-1.5 text-[11px] text-[var(--ink-muted)] text-center">
-          <AlertCircle size={13} aria-hidden="true" />
-          Honest note: a web app cannot track or block other apps or tabs on your device.
-        </p>
+        <div className="flex items-center justify-center gap-1 text-[11px] text-[var(--ink-muted)]">
+          <span>Tracks time inside Rewind</span>
+          <InfoTip
+            label="Timer limit"
+            text="A web app cannot track or block other apps or tabs on your device."
+          />
+        </div>
       </div>
 
       {/* Hide extra summary while running so single-task view stays distraction-free */}
       {!isRunning && (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
           <section className="bento-panel p-5 sm:p-6 space-y-3.5">
-            <h2 className="text-base font-bold text-[var(--ink-primary)]">
-              Today&apos;s Time by Quadrant ({todayTotal}m total)
-            </h2>
+            <div className="flex items-center justify-between">
+              <h2 className="text-base font-bold text-[var(--ink-primary)]">By box</h2>
+              <span className="text-xs font-semibold text-[var(--ink-muted)] tabular-nums">
+                {todayTotal}m
+              </span>
+            </div>
             <div className="grid grid-cols-2 gap-2.5">
               {(['Q1', 'Q2', 'Q3', 'Q4'] as Quadrant[]).map((q) => (
                 <div
@@ -64,7 +70,7 @@ export function FocusPage({ state, timerController }: FocusPageProps) {
                   className="p-3.5 rounded-[16px] bg-[var(--bg-subtle)] border border-[var(--border-hairline)] flex items-center justify-between text-xs"
                 >
                   <span className="font-semibold text-[var(--ink-secondary)]">
-                    {q} · {QUADRANT_META[q].label}
+                    {QUADRANT_META[q].label}
                   </span>
                   <span className="font-bold tabular-nums text-[var(--ink-primary)]">
                     {byQuadrant[q]}m
@@ -75,10 +81,10 @@ export function FocusPage({ state, timerController }: FocusPageProps) {
           </section>
 
           <section className="bento-panel p-5 sm:p-6 space-y-3.5">
-            <h2 className="text-base font-bold text-[var(--ink-primary)]">Today&apos;s Time by Task</h2>
+            <h2 className="text-base font-bold text-[var(--ink-primary)]">By task</h2>
             {byTask.size === 0 ? (
               <p className="text-xs text-[var(--ink-muted)] py-4 text-center rounded-[16px] border border-dashed border-[var(--border-hairline)]">
-                No focus sessions logged today yet.
+                No focus logged yet.
               </p>
             ) : (
               <div className="space-y-2">
@@ -88,7 +94,7 @@ export function FocusPage({ state, timerController }: FocusPageProps) {
                     className="p-3.5 rounded-[16px] bg-[var(--bg-subtle)] border border-[var(--border-hairline)] flex items-center justify-between gap-2 text-xs"
                   >
                     <span className="font-semibold text-[var(--ink-primary)] truncate">
-                      [{item.quadrant}] {item.title}
+                      {item.title}
                     </span>
                     <span className="font-bold tabular-nums shrink-0">{item.minutes}m</span>
                   </div>

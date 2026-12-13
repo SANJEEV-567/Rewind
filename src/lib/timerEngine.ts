@@ -37,9 +37,9 @@ export const POMODORO_PRESETS: Record<
   Exclude<TimerPresetId, 'custom'>,
   { id: Exclude<TimerPresetId, 'custom'>; label: string; focusMin: number; shortBreakMin: number; longBreakMin: number }
 > = {
-  classic: { id: 'classic', label: 'Classic 25/5', focusMin: 25, shortBreakMin: 5, longBreakMin: 15 },
-  deep: { id: 'deep', label: 'Deep work 50/10', focusMin: 50, shortBreakMin: 10, longBreakMin: 20 },
-  sprint: { id: 'sprint', label: 'Short sprint 15/3', focusMin: 15, shortBreakMin: 3, longBreakMin: 10 },
+  classic: { id: 'classic', label: 'Classic', focusMin: 25, shortBreakMin: 5, longBreakMin: 15 },
+  deep: { id: 'deep', label: 'Deep', focusMin: 50, shortBreakMin: 10, longBreakMin: 20 },
+  sprint: { id: 'sprint', label: 'Sprint', focusMin: 15, shortBreakMin: 3, longBreakMin: 10 },
 };
 
 export interface PersistedTimerSession {

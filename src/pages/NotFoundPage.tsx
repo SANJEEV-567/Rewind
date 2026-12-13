@@ -13,25 +13,18 @@ export function NotFoundPage({ onNavigate }: NotFoundPageProps) {
         <div className="flex justify-center">
           <Logo variant="lockup" size="md" onNavigate={onNavigate} />
         </div>
-        <h1 className="fluid-h1 font-bold">Page not found (404)</h1>
+        <h1 className="fluid-h1 font-bold">Not found (404)</h1>
         <p className="text-sm text-[var(--ink-secondary)]">
-          That route does not exist in REWIND. Jump back to your Today workspace or the home page.
+          This page does not exist.
         </p>
-        <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
+        <div className="flex justify-center pt-1">
           <button
             type="button"
             onClick={() => onNavigate('/today')}
             className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-[var(--brand-primary)] text-[var(--brand-primary-ink)] text-sm font-semibold min-h-[44px]"
           >
-            Open Today
-          </button>
-          <button
-            type="button"
-            onClick={() => onNavigate('/')}
-            className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full border border-[var(--border-hairline)] text-sm font-semibold text-[var(--ink-secondary)] min-h-[44px]"
-          >
-            <ArrowLeft size={15} />
-            Home
+            <ArrowLeft size={15} aria-hidden="true" />
+            Today
           </button>
         </div>
       </div>

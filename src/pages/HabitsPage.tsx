@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ArrowRight, Check, Moon, Plus, Trash2 } from 'lucide-react';
 import { HabitChip } from '../components/HabitChip';
+import { InfoTip } from '../components/InfoTip';
 import { Logo } from '../components/Logo';
 import {
   calculateForgivingStreak,
@@ -71,11 +72,12 @@ export function HabitsPage({
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
       {/* Left: Weekly Dots / Habit Heatmap */}
       <section className="lg:col-span-7 bento-panel p-5 sm:p-6 space-y-5">
-        <div>
-          <h1 className="fluid-h1 font-bold text-[var(--ink-primary)]">Habits &amp; Sleep</h1>
-          <p className="text-sm text-[var(--ink-secondary)] mt-1">
-            Forgiving streaks: a single missed day pauses your streak instead of resetting to zero.
-          </p>
+        <div className="flex items-center gap-2">
+          <h1 className="fluid-h1 font-bold text-[var(--ink-primary)]">Habits</h1>
+          <InfoTip
+            label="Forgiving streaks"
+            text="Rest days pause your streak instead of resetting to zero."
+          />
         </div>
 
         {state.habits.length === 0 ? (
@@ -84,18 +86,15 @@ export function HabitsPage({
               <Logo variant="mark" size="md" decorative />
             </div>
             <p className="text-sm font-bold text-[var(--ink-primary)]">
-              No daily habits tracked yet
-            </p>
-            <p className="text-xs text-[var(--ink-secondary)] max-w-sm mx-auto">
-              Start with one small anchor habit (like 15 pages of reading or 2.5L water). Missing a busy day never breaks your streak.
+              No habits yet.
             </p>
             <button
               type="button"
-              onClick={() => onCreateHabit('Deep work block (45m)', 1)}
+              onClick={() => onCreateHabit('Deep work (45m)', 1)}
               className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-ink)] text-xs font-semibold min-h-[44px]"
             >
-              <Plus size={15} />
-              Add Starter Habit (45m Deep Work)
+              <Plus size={15} aria-hidden="true" />
+              Add starter
             </button>
           </div>
         ) : (
@@ -165,7 +164,7 @@ export function HabitsPage({
                 </span>
                 <span className="inline-flex items-center gap-1.5">
                   <span className="w-3.5 h-3.5 rounded-full bg-[var(--bg-subtle)] border border-[var(--border-hairline)] inline-block" />
-                  Paused / not logged
+                  Rest day
                 </span>
               </div>
             </div>
@@ -173,13 +172,13 @@ export function HabitsPage({
         )}
       </section>
 
-      {/* Right Column: Today's Check-In + Sleep Logger + Create Habit */}
+      {/* Right Column */}
       <aside className="lg:col-span-5 space-y-5">
         <section className="bento-panel p-5 space-y-3.5">
-          <h2 className="text-base font-bold text-[var(--ink-primary)]">Today&apos;s Check-In</h2>
+          <h2 className="text-base font-bold text-[var(--ink-primary)]">Today</h2>
           {state.habits.length === 0 ? (
             <p className="text-xs text-[var(--ink-muted)]">
-              Create your first habit below to start tracking daily check-ins.
+              No habits yet.
             </p>
           ) : (
             <div className="space-y-2.5">
@@ -209,16 +208,16 @@ export function HabitsPage({
         >
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <Moon size={16} className="text-[var(--brand-accent-ink)]" />
-              <h2 className="text-base font-bold text-[var(--ink-primary)]">Last Night&apos;s Sleep</h2>
+              <Moon size={16} className="text-[var(--brand-accent-ink)]" aria-hidden="true" />
+              <h2 className="text-base font-bold text-[var(--ink-primary)]">Sleep</h2>
             </div>
             <button
               type="button"
               onClick={() => onNavigate('/insights')}
               className="min-h-[44px] px-1 inline-flex items-center gap-1 text-xs font-semibold text-[var(--brand-accent-ink)] hover:underline"
             >
-              See Insights
-              <ArrowRight size={13} />
+              Insights
+              <ArrowRight size={13} aria-hidden="true" />
             </button>
           </div>
           <div className="grid grid-cols-2 gap-3">
@@ -236,7 +235,7 @@ export function HabitsPage({
             </div>
             <div>
               <label htmlFor="sleep-hours" className="block text-xs font-semibold text-[var(--ink-secondary)] mb-1">
-                Hours slept
+                Hours
               </label>
               <input
                 id="sleep-hours"
@@ -255,12 +254,12 @@ export function HabitsPage({
               type="submit"
               className="px-4 py-2.5 rounded-[14px] bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-ink)] text-xs font-semibold min-h-[44px]"
             >
-              Save Sleep Log
+              Save
             </button>
             {sleepSaved && (
               <span className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--success-ink)]">
-                <Check size={14} />
-                Logged for Insights
+                <Check size={14} aria-hidden="true" />
+                Saved
               </span>
             )}
           </div>
@@ -270,24 +269,24 @@ export function HabitsPage({
           onSubmit={handleAdd}
           className="bento-panel p-5 space-y-4"
         >
-          <h2 className="text-base font-bold text-[var(--ink-primary)]">Create Custom Habit</h2>
+          <h2 className="text-base font-bold text-[var(--ink-primary)]">New habit</h2>
           <div>
             <label htmlFor="new-habit-name" className="block text-xs font-semibold text-[var(--ink-secondary)] mb-1">
-              Habit Name
+              Name
             </label>
             <input
               id="new-habit-name"
               type="text"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="e.g., Read 15 pages"
+              placeholder="Read 15 pages"
               className="w-full min-h-[44px] px-3.5 py-2.5 rounded-[14px] border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-base text-[var(--ink-primary)] focus:outline-none focus:border-[var(--brand-primary)]"
             />
           </div>
 
           <div>
             <label htmlFor="new-habit-target" className="block text-xs font-semibold text-[var(--ink-secondary)] mb-1">
-              Daily Target Count
+              Daily target
             </label>
             <input
               id="new-habit-target"
@@ -302,10 +301,11 @@ export function HabitsPage({
 
           <button
             type="submit"
+            aria-label="Add habit"
             className="w-full py-3 rounded-[14px] bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-ink)] text-sm font-semibold inline-flex items-center justify-center gap-1.5 min-h-[44px]"
           >
-            <Plus size={16} />
-            Add Habit
+            <Plus size={16} aria-hidden="true" />
+            Add
           </button>
         </form>
       </aside>

@@ -14,54 +14,68 @@ export function TermsPage({ onNavigate }: TermsPageProps) {
           onClick={() => onNavigate('/today')}
           className="inline-flex items-center gap-1.5 text-xs font-semibold text-[var(--brand-accent-ink)] hover:underline min-h-[44px]"
         >
-          <ArrowLeft size={15} />
-          Back to Workspace
+          <ArrowLeft size={15} aria-hidden="true" />
+          Back
         </button>
 
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-[14px] bg-[var(--brand-primary-soft)] text-[var(--brand-accent-ink)] flex items-center justify-center">
-            <FileText size={20} />
+          <div className="w-10 h-10 rounded-[14px] bg-[var(--brand-primary-soft)] text-[var(--brand-accent-ink)] flex items-center justify-center shrink-0">
+            <FileText size={20} aria-hidden="true" />
           </div>
           <div>
-            <h1 className="text-2xl font-bold">REWIND Terms of Use</h1>
-            <p className="text-xs text-[var(--ink-muted)]">Plain-language terms for students &amp; young professionals</p>
+            <h1 className="text-2xl font-bold">Terms</h1>
+            <p className="text-xs text-[var(--ink-muted)]">Plain-language terms</p>
           </div>
         </div>
 
-        <div className="space-y-4 text-sm text-[var(--ink-secondary)] leading-relaxed">
-          <section className="space-y-1">
-            <h2 className="text-base font-bold text-[var(--ink-primary)]">1. Your Data Belongs to You</h2>
-            <p>
-              You retain full ownership of all tasks, habit logs, focus records, and nightly reviews
-              you enter into REWIND. We do not sell your information or train public models on it.
-            </p>
-          </section>
+        <p className="text-sm font-medium text-[var(--ink-primary)] bg-[var(--bg-subtle)] p-4 rounded-xl border border-[var(--border-hairline)]">
+          You own your data. Core planning works offline with zero AI required.
+        </p>
 
-          <section className="space-y-1">
-            <h2 className="text-base font-bold text-[var(--ink-primary)]">2. Fair AI Usage &amp; Service Availability</h2>
-            <p>
-              Natural-language task parsing and weekly coaching insights are subject to daily
-              per-user rate limits (30 calls/day) to keep REWIND fast and sustainable. Core manual
-              task sorting, matrix drag-and-drop, habits, and timer work 100% without AI.
+        <div className="space-y-2.5 text-sm text-[var(--ink-secondary)] leading-relaxed">
+          <details className="p-4 rounded-xl bg-[var(--bg-subtle)] border border-[var(--border-hairline)]">
+            <summary className="text-sm font-bold text-[var(--ink-primary)] cursor-pointer flex items-center justify-between">
+              <span>1. Data ownership</span>
+              <span className="text-xs font-semibold text-[var(--brand-accent-ink)]">Learn more</span>
+            </summary>
+            <p className="text-xs mt-2">
+              You retain full ownership of all tasks, habits, focus logs, and reviews you enter. We
+              do not sell your information or train public models on it.
             </p>
-          </section>
+          </details>
 
-          <section className="space-y-1">
-            <h2 className="text-base font-bold text-[var(--ink-primary)]">3. Acceptable Use</h2>
-            <p>
-              Please do not attempt to bypass authentication, probe other accounts, or send
-              automated spam through the API. Accounts violating rate or security limits may be
-              suspended.
+          <details className="p-4 rounded-xl bg-[var(--bg-subtle)] border border-[var(--border-hairline)]">
+            <summary className="text-sm font-bold text-[var(--ink-primary)] cursor-pointer flex items-center justify-between">
+              <span>2. Fair AI usage</span>
+              <span className="text-xs font-semibold text-[var(--brand-accent-ink)]">Learn more</span>
+            </summary>
+            <p className="text-xs mt-2">
+              AI task parsing and weekly coaching insights have daily per-user rate limits (30
+              calls/day). Manual task capture, matrix, habits, and timer work 100% without AI.
             </p>
-          </section>
+          </details>
 
-          <section className="space-y-1">
-            <h2 className="text-base font-bold text-[var(--ink-primary)]">4. Export &amp; Account Termination</h2>
-            <p>
-              You may export your dataset in CSV, JSON, or PDF format or permanently delete your
-              account at any time from Settings. Support contact: support@rewindplanner.app.
+          <details className="p-4 rounded-xl bg-[var(--bg-subtle)] border border-[var(--border-hairline)]">
+            <summary className="text-sm font-bold text-[var(--ink-primary)] cursor-pointer flex items-center justify-between">
+              <span>3. Acceptable use</span>
+              <span className="text-xs font-semibold text-[var(--brand-accent-ink)]">Learn more</span>
+            </summary>
+            <p className="text-xs mt-2">
+              Do not bypass auth, probe other accounts, or abuse API endpoints. Violating accounts
+              may be suspended.
             </p>
-          </section>
+          </details>
+
+          <details className="p-4 rounded-xl bg-[var(--bg-subtle)] border border-[var(--border-hairline)]">
+            <summary className="text-sm font-bold text-[var(--ink-primary)] cursor-pointer flex items-center justify-between">
+              <span>4. Export &amp; termination</span>
+              <span className="text-xs font-semibold text-[var(--brand-accent-ink)]">Learn more</span>
+            </summary>
+            <p className="text-xs mt-2">
+              Export your dataset in CSV, JSON, or PDF or delete your account anytime from Settings.
+              Contact: support@rewindplanner.app.
+            </p>
+          </details>
         </div>
       </div>
     </div>

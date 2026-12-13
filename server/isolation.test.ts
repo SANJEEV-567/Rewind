@@ -678,4 +678,202 @@ describe('REWIND API Multi-User Isolation, Validation & Cron Auth', () => {
     expect(json.profile.pomodoroSessionsBeforeLong).toBe(3);
     expect(json.profile.pomodoroAutoStartBreaks).toBe(true);
   });
+
+  it('supports repeating task creation, idempotent rollover, edit/delete scopes, stale conflict, completed protection, and cross-user isolation', async () => {
+    await fetch(`${baseUrl}/api/settings`, {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${tokenB}`,
+      },
+      body: JSON.stringify({ timezone: 'UTC' }),
+    });
+    const todayDate = new Date().toISOString().slice(0, 10);
+    const tomorrow = new Date(Date.now() + 86_400_000);
+    const tomorrowIso = tomorrow.toISOString();
+
+    // 1. User B creates a daily repeating task
+    const createRepRes = await fetch(`${baseUrl}/api/tasks`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${tokenB}`,
+      },
+      body: JSON.stringify({
+        title: 'Daily Algorithms Drill',
+        notes: '30m warm up',
+        urgent: false,
+        important: true,
+        dueAt: null,
+        estimateMin: 30,
+        repeat: {
+          frequency: 'daily',
+          daysOfWeek: [],
+          startDate: todayDate,
+          endDate: null,
+          timezone: 'UTC',
+        },
+      }),
+    });
+    expect(createRepRes.status).toBe(201);
+    const createdRep = (await createRepRes.json()) as {
+      task: { id: string; title: string; repeatId: string | null; updatedAt?: string };
+      taskRepeat: { id: string; frequency: string; paused: boolean } | null;
+    };
+    expect(createdRep.task.repeatId).toBeTruthy();
+    expect(createdRep.taskRepeat?.frequency).toBe('daily');
+    const repeatId = createdRep.taskRepeat!.id;
+    const todayTaskId = createdRep.task.id;
+
+    // 2. Cross-user isolation: User A cannot edit/delete User B's repeat rule or repeating task
+    const crossPatchRepeat = await fetch(`${baseUrl}/api/task-repeats/${repeatId}`, {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${tokenA}`,
+      },
+      body: JSON.stringify({ paused: true }),
+    });
+    expect(crossPatchRepeat.status).toBe(404);
+
+    const crossDelRepeat = await fetch(`${baseUrl}/api/task-repeats/${repeatId}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${tokenA}` },
+    });
+    expect(crossDelRepeat.status).toBe(404);
+
+    const crossPatchTask = await fetch(`${baseUrl}/api/tasks/${todayTaskId}`, {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${tokenA}`,
+      },
+      body: JSON.stringify({ title: 'Tampered by A', scope: 'all' }),
+    });
+    expect(crossPatchTask.status).toBe(404);
+
+    // 3. Stale edit check returns 409 STALE_EDIT
+    const staleRes = await fetch(`${baseUrl}/api/tasks/${todayTaskId}`, {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${tokenB}`,
+      },
+      body: JSON.stringify({
+        title: 'Stale write',
+        expectedUpdatedAt: '2000-01-01T00:00:00.000Z',
+        scope: 'one',
+      }),
+    });
+    expect(staleRes.status).toBe(409);
+
+    // 4. Complete today's instance, then edit its title/notes (completedAt & status must stay preserved)
+    const doneRes = await fetch(`${baseUrl}/api/tasks/${todayTaskId}`, {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${tokenB}`,
+      },
+      body: JSON.stringify({ status: 'done' }),
+    });
+    expect(doneRes.status).toBe(200);
+    const doneTask = ((await doneRes.json()) as { task: { completedAt: string | null } }).task;
+    expect(doneTask.completedAt).toBeTruthy();
+
+    const editDoneRes = await fetch(`${baseUrl}/api/tasks/${todayTaskId}`, {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${tokenB}`,
+      },
+      body: JSON.stringify({
+        title: 'Completed Drill Renamed',
+        notes: 'Solved two mediums',
+        urgent: true,
+        scope: 'one',
+      }),
+    });
+    expect(editDoneRes.status).toBe(200);
+    const editedDone = ((await editDoneRes.json()) as {
+      task: { title: string; status: string; completedAt: string | null; urgent: boolean };
+    }).task;
+    expect(editedDone.title).toBe('Completed Drill Renamed');
+    expect(editedDone.status).toBe('done');
+    expect(editedDone.completedAt).toBe(doneTask.completedAt);
+
+    // 5. Simulate tomorrow rollover via cron twice (idempotent: only 1 instance for tomorrow)
+    for (let i = 0; i < 2; i++) {
+      const cronRes = await fetch(`${baseUrl}/api/cron/carryover`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: 'Bearer test-cron-secret-value',
+        },
+        body: JSON.stringify({ nowIso: tomorrowIso }),
+      });
+      expect(cronRes.status).toBe(200);
+    }
+
+    const wsRes = await fetch(`${baseUrl}/api/workspace`, {
+      headers: { Authorization: `Bearer ${tokenB}` },
+    });
+    const ws = (await wsRes.json()) as {
+      tasks: { id: string; title: string; status: string; repeatId: string | null; occurrenceDate: string | null }[];
+      taskRepeats: { id: string; paused: boolean }[];
+    };
+    const tomorrowInstances = ws.tasks.filter(
+      (t) => t.repeatId === repeatId && t.occurrenceDate === tomorrowIso.slice(0, 10)
+    );
+    expect(tomorrowInstances).toHaveLength(1);
+    const tomorrowTask = tomorrowInstances[0];
+
+    // 6. Edit "future" updates tomorrow's active instance while completed history keeps its title
+    const futureEditRes = await fetch(`${baseUrl}/api/tasks/${tomorrowTask.id}`, {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${tokenB}`,
+      },
+      body: JSON.stringify({
+        title: 'Daily Algorithms Drill v2',
+        scope: 'future',
+      }),
+    });
+    expect(futureEditRes.status).toBe(200);
+
+    const wsAfterFutureRes = await fetch(`${baseUrl}/api/workspace`, {
+      headers: { Authorization: `Bearer ${tokenB}` },
+    });
+    const wsAfterFuture = (await wsAfterFutureRes.json()) as {
+      tasks: { id: string; title: string; status: string; repeatId: string | null }[];
+      taskRepeats: { id: string; endDate: string | null; title: string }[];
+    };
+    expect(wsAfterFuture.tasks.find((t) => t.id === todayTaskId)?.title).toBe(
+      'Completed Drill Renamed'
+    );
+    const updatedTomorrow = wsAfterFuture.tasks.find((t) => t.id === tomorrowTask.id);
+    expect(updatedTomorrow?.title).toBe('Daily Algorithms Drill v2');
+    const newRepeatId = updatedTomorrow?.repeatId;
+    expect(newRepeatId).toBeTruthy();
+    expect(newRepeatId).not.toBe(repeatId);
+    expect(wsAfterFuture.taskRepeats.find((r) => r.id === repeatId)?.endDate).toBe(todayDate);
+
+    // 7. Delete with scope=all deletes tomorrow's rule + active instances, keeping completed history
+    const delAllRes = await fetch(`${baseUrl}/api/tasks/${tomorrowTask.id}?scope=all`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${tokenB}` },
+    });
+    expect(delAllRes.status).toBe(200);
+
+    const wsFinalRes = await fetch(`${baseUrl}/api/workspace`, {
+      headers: { Authorization: `Bearer ${tokenB}` },
+    });
+    const wsFinal = (await wsFinalRes.json()) as {
+      tasks: { id: string }[];
+      taskRepeats: { id: string }[];
+    };
+    expect(wsFinal.tasks.some((t) => t.id === todayTaskId)).toBe(true);
+    expect(wsFinal.tasks.some((t) => t.id === tomorrowTask.id)).toBe(false);
+    expect(wsFinal.taskRepeats.some((r) => r.id === newRepeatId)).toBe(false);
+  });
 });

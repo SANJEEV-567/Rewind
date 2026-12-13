@@ -28,9 +28,9 @@ export class AppErrorBoundary extends React.Component<{ children: React.ReactNod
             <div className="flex justify-center">
               <Logo variant="mark" size="lg" decorative />
             </div>
-            <h1 className="text-xl font-bold">Something went wrong (500)</h1>
+            <h1 className="text-xl font-bold">Error (500)</h1>
             <p className="text-sm text-[var(--ink-secondary)]">
-              Rewind encountered an unexpected display error. Your synced tasks and habits are safe.
+              Your synced tasks and habits are safe.
             </p>
             <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
               <button
@@ -42,7 +42,7 @@ export class AppErrorBoundary extends React.Component<{ children: React.ReactNod
                 className="inline-flex items-center gap-2 px-5 py-2.5 rounded-[14px] bg-[var(--brand-primary)] text-[var(--brand-primary-ink)] text-sm font-semibold min-h-[44px]"
               >
                 <RotateCcw size={15} />
-                Reload Workspace
+                Try again
               </button>
             </div>
           </div>

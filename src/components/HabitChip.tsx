@@ -32,12 +32,13 @@ export function HabitChip({
         </div>
         <div className="flex items-center gap-2.5 mt-1 text-xs text-[var(--ink-muted)] tabular-nums">
           <span>
-            {todayValue}/{habit.targetPerDay} today
+            {todayValue}/{habit.targetPerDay}
           </span>
           <span aria-hidden="true">·</span>
           <span className="inline-flex items-center gap-1 font-medium text-[var(--q3-ink)]">
-            <Flame size={12} />
-            {streak}d streak
+            <Flame size={12} aria-hidden="true" />
+            <span aria-hidden="true">{streak}d</span>
+            <span className="sr-only">{streak}-day streak</span>
           </span>
         </div>
       </div>
