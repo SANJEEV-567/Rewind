@@ -44,10 +44,6 @@ export function setActiveUserId(userId: string | null) {
   activeUserId = userId;
 }
 
-export function getActiveUserId(): string | null {
-  return activeUserId;
-}
-
 export function getAuthToken(): string | null {
   return inMemoryToken;
 }
