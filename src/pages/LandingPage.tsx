@@ -276,7 +276,7 @@ export function LandingPage({ isAuthenticated = false, onNavigate }: LandingPage
         <div className="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-4 text-xs text-[var(--ink-muted)]">
           <div className="flex flex-wrap items-center gap-3">
             <Logo variant="mono" size="sm" decorative />
-            <span>Free for students. Private by default.</span>
+            <span>Made with ❤️ by Sanjeev.</span>
           </div>
           <div className="flex flex-wrap items-center gap-1 sm:gap-3">
             <button type="button" onClick={() => onNavigate('/privacy')} className="min-w-[44px] min-h-[44px] px-2 hover:underline">
