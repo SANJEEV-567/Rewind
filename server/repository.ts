@@ -1,20 +1,14 @@
 import crypto from 'crypto';
 import {
-  addDaysToDateKey,
   applyAutoUrgency,
   applyMidnightCarryOver,
   calculateDailyScore,
   calculateForgivingStreak,
   computeQuadrant,
   computeWeeklyReport,
-  deterministicRepeatTaskId,
-  generateRepeatInstancesForDate,
   getDateKeyInTimezone,
-  getDatePartsInTimezone,
-  isRepeatDueOnDate,
   QUADRANT_META,
   toDateKey,
-  zonedDateTimeToIso,
 } from '../src/lib/rewindLogic.js';
 import {
   Goal,
@@ -22,13 +16,10 @@ import {
   Habit,
   HabitLog,
   Quadrant,
-  RepeatFrequency,
   Review,
   SleepLog,
   Task,
   TaskCategory,
-  TaskRepeat,
-  TaskScope,
   TimeLog,
   TimerSessionSnapshot,
   UserProfile,
@@ -49,7 +40,6 @@ export interface UserWorkspaceRecord {
   passwordHash?: string;
   sessionVersion: number;
   tasks: Task[];
-  taskRepeats: TaskRepeat[];
   habits: Habit[];
   habitLogs: HabitLog[];
   sleepLogs: SleepLog[];
@@ -109,7 +99,6 @@ export class RewindRepository {
       },
       sessionVersion: 1,
       tasks: [],
-      taskRepeats: [],
       habits: [],
       habitLogs: [],
       sleepLogs: [],
@@ -192,50 +181,22 @@ export class RewindRepository {
     return true;
   }
 
-  private reconcileUserRepeatsAndCarryOver(record: UserWorkspaceRecord, now = new Date()): void {
-    const tz = record.profile.timezone;
-    const tzDateKey = getDatePartsInTimezone(now, tz).dateKey;
+  getWorkspace(userId: string, opts?: { email?: string; name?: string }) {
+    const record = this.ensureUser(
+      userId,
+      opts?.email,
+      opts?.name
+    );
 
+    const now = new Date();
+    const tzDateKey = getDateKeyInTimezone(now, record.profile.timezone);
     if (record.lastCarryOverDate !== tzDateKey) {
-      record.tasks = applyMidnightCarryOver(record.tasks, now, tz);
+      record.tasks = applyMidnightCarryOver(record.tasks, now);
       record.lastCarryOverDate = tzDateKey;
     } else {
-      // Always ensure any stale past-day repeating instance is closed as skipped without waiting for flag
-      let changed = false;
-      record.tasks = record.tasks.map((t) => {
-        if (t.repeatId && (t.status === 'todo' || t.status === 'carried')) {
-          const occ =
-            t.occurrenceDate || (t.dueAt ? getDatePartsInTimezone(new Date(t.dueAt), tz).dateKey : null);
-          if (occ && occ < tzDateKey) {
-            changed = true;
-            return { ...t, status: 'skipped' as const, updatedAt: now.toISOString() };
-          }
-        }
-        return t;
-      });
-      if (changed || record.tasks.length > 0) {
-        record.tasks = applyAutoUrgency(record.tasks, now);
-      }
+      record.tasks = applyAutoUrgency(record.tasks, now);
     }
 
-    const generated = generateRepeatInstancesForDate({
-      rules: record.taskRepeats,
-      existingTasks: record.tasks,
-      userId: record.profile.id,
-      now,
-      timezone: tz,
-    });
-    if (generated.length > 0) {
-      record.tasks = [...generated, ...record.tasks];
-    }
-  }
-
-  getWorkspace(userId: string, opts?: { email?: string; name?: string; now?: Date }) {
-    const record = this.ensureUser(userId, opts?.email, opts?.name);
-    const now = opts?.now ?? new Date();
-    this.reconcileUserRepeatsAndCarryOver(record, now);
-
-    const tzDateKey = getDateKeyInTimezone(now, record.profile.timezone);
     const dailyScore = calculateDailyScore({
       tasks: record.tasks,
       habits: record.habits,
@@ -255,7 +216,6 @@ export class RewindRepository {
     return {
       profile: record.profile,
       tasks: record.tasks.filter((t) => t.userId === userId && t.status !== 'deleted'),
-      taskRepeats: record.taskRepeats.filter((r) => r.userId === userId),
       habits: record.habits
         .filter((h) => h.userId === userId)
         .map((h) => ({
@@ -279,7 +239,7 @@ export class RewindRepository {
 
   listTasks(userId: string, filters?: { quadrant?: Quadrant; date?: string }): Task[] {
     const record = this.ensureUser(userId);
-    this.reconcileUserRepeatsAndCarryOver(record, new Date());
+    record.tasks = applyAutoUrgency(record.tasks, new Date());
     return record.tasks.filter((t) => {
       if (t.userId !== userId || t.status === 'deleted') return false;
       if (filters?.quadrant && t.quadrant !== filters.quadrant) return false;
@@ -301,92 +261,14 @@ export class RewindRepository {
       plannedStart?: string | null;
       goalId?: string | null;
       category?: TaskCategory;
-      repeat?: {
-        frequency: RepeatFrequency;
-        daysOfWeek?: number[];
-        startDate?: string;
-        endDate?: string | null;
-        timeOfDay?: string | null;
-      } | null;
-    },
-    now = new Date()
-  ): { task: Task | null; taskRepeat: TaskRepeat | null } {
+    }
+  ): Task {
     const record = this.ensureUser(userId);
-    if (input.id && !input.repeat) {
+    if (input.id) {
       const existingSameId = record.tasks.find((t) => t.id === input.id && t.userId === userId);
-      if (existingSameId) return { task: existingSameId, taskRepeat: null };
+      if (existingSameId) return existingSameId;
     }
-
-    const nowIso = now.toISOString();
-    const tz = record.profile.timezone;
-    const todayParts = getDatePartsInTimezone(now, tz);
-
-    if (input.repeat) {
-      const startDate = input.repeat.startDate || todayParts.dateKey;
-      const derivedTime =
-        input.repeat.timeOfDay !== undefined
-          ? input.repeat.timeOfDay
-          : input.dueAt
-            ? new Intl.DateTimeFormat('en-CA', {
-                timeZone: tz,
-                hour: '2-digit',
-                minute: '2-digit',
-                hourCycle: 'h23',
-              }).format(new Date(input.dueAt))
-            : null;
-      const ruleId = crypto.randomUUID();
-      const rule: TaskRepeat = {
-        id: ruleId,
-        userId,
-        title: input.title,
-        notes: input.notes ?? '',
-        urgent: input.urgent,
-        important: input.important,
-        estimateMin: input.estimateMin ?? 25,
-        timeOfDay: derivedTime,
-        frequency: input.repeat.frequency,
-        daysOfWeek: input.repeat.daysOfWeek ?? [],
-        startDate,
-        endDate: input.repeat.endDate ?? null,
-        paused: false,
-        timezone: tz,
-        goalId: input.goalId ?? null,
-        createdAt: nowIso,
-        updatedAt: nowIso,
-      };
-      record.taskRepeats = [rule, ...record.taskRepeats];
-
-      let todayTask: Task | null = null;
-      if (isRepeatDueOnDate(rule, todayParts.dateKey, todayParts.dayOfWeek)) {
-        const dueAt = zonedDateTimeToIso(todayParts.dateKey, rule.timeOfDay ?? null, tz);
-        const raw: Task = {
-          id: input.id || deterministicRepeatTaskId(rule.id, todayParts.dateKey),
-          userId,
-          title: rule.title,
-          notes: rule.notes,
-          urgent: rule.urgent,
-          important: rule.important,
-          quadrant: computeQuadrant(rule.urgent, rule.important),
-          dueAt,
-          estimateMin: rule.estimateMin,
-          status: 'todo',
-          carriedCount: 0,
-          completedAt: null,
-          createdAt: nowIso,
-          plannedStart: input.plannedStart ?? null,
-          goalId: rule.goalId ?? null,
-          category: input.category,
-          repeatId: rule.id,
-          occurrenceDate: todayParts.dateKey,
-          updatedAt: nowIso,
-        };
-        const [processed] = applyAutoUrgency([raw], now);
-        record.tasks = [processed, ...record.tasks.filter((t) => t.id !== processed.id)];
-        todayTask = processed;
-      }
-      return { task: todayTask, taskRepeat: rule };
-    }
-
+    const nowIso = new Date().toISOString();
     const raw: Task = {
       id: input.id || crypto.randomUUID(),
       userId,
@@ -404,13 +286,10 @@ export class RewindRepository {
       plannedStart: input.plannedStart ?? null,
       goalId: input.goalId ?? null,
       category: input.category,
-      repeatId: null,
-      occurrenceDate: null,
-      updatedAt: nowIso,
     };
-    const [processed] = applyAutoUrgency([raw], now);
+    const [processed] = applyAutoUrgency([raw], new Date());
     record.tasks = [processed, ...record.tasks.filter((t) => t.id !== processed.id)];
-    return { task: processed, taskRepeat: null };
+    return processed;
   }
 
   updateTask(
@@ -430,315 +309,35 @@ export class RewindRepository {
         | 'goalId'
         | 'category'
       >
-    > & {
-      expectedUpdatedAt?: string;
-      scope?: TaskScope;
-      repeat?: {
-        frequency: RepeatFrequency;
-        daysOfWeek?: number[];
-        startDate?: string;
-        endDate?: string | null;
-        timeOfDay?: string | null;
-      } | null;
-    }
-  ): { conflict: true; task: Task } | { conflict: false; task: Task; taskRepeats: TaskRepeat[] } | null {
+    >
+  ): Task | null {
     const record = this.ensureUser(userId);
     const idx = record.tasks.findIndex((t) => t.id === taskId && t.userId === userId);
     if (idx === -1) return null;
 
     const current = record.tasks[idx];
-    if (
-      updates.expectedUpdatedAt &&
-      current.updatedAt &&
-      updates.expectedUpdatedAt !== current.updatedAt
-    ) {
-      return { conflict: true, task: current };
-    }
-
-    const now = new Date();
-    const nowIso = now.toISOString();
-    const tz = record.profile.timezone;
-    const todayKey = getDatePartsInTimezone(now, tz).dateKey;
-
-    // Completed task edit: preserve completion record and scores (only allow title/notes edits unless unchecking done)
-    const isCompletedEdit = current.status === 'done' && (updates.status === undefined || updates.status === 'done');
-    const safeUpdates = isCompletedEdit
-      ? {
-          title: updates.title,
-          notes: updates.notes,
-        }
-      : updates;
-
-    const nextTitle = safeUpdates.title ?? current.title;
-    const nextNotes = safeUpdates.notes ?? current.notes;
-    const nextUrgent = safeUpdates.urgent ?? current.urgent;
-    const nextImportant = safeUpdates.important ?? current.important;
-    const nextEstimateMin = safeUpdates.estimateMin ?? current.estimateMin;
-    const nextDueAt = safeUpdates.dueAt !== undefined ? safeUpdates.dueAt : current.dueAt;
-    const nextStatus = safeUpdates.status ?? current.status;
-    const nextGoalId = safeUpdates.goalId !== undefined ? safeUpdates.goalId : current.goalId;
-
-    let nextRepeatId = current.repeatId ?? null;
-    let nextOccurrenceDate = current.occurrenceDate ?? null;
-
-    // Adding a repeat rule to an existing non-repeating task
-    if (!current.repeatId && updates.repeat && !isCompletedEdit) {
-      const ruleId = crypto.randomUUID();
-      const occDate = current.dueAt
-        ? getDatePartsInTimezone(new Date(current.dueAt), tz).dateKey
-        : todayKey;
-      const newRule: TaskRepeat = {
-        id: ruleId,
-        userId,
-        title: nextTitle,
-        notes: nextNotes,
-        urgent: nextUrgent,
-        important: nextImportant,
-        estimateMin: nextEstimateMin,
-        timeOfDay: updates.repeat.timeOfDay ?? null,
-        frequency: updates.repeat.frequency,
-        daysOfWeek: updates.repeat.daysOfWeek ?? [],
-        startDate: updates.repeat.startDate || occDate,
-        endDate: updates.repeat.endDate ?? null,
-        paused: false,
-        timezone: tz,
-        goalId: nextGoalId ?? null,
-        createdAt: nowIso,
-        updatedAt: nowIso,
-      };
-      record.taskRepeats = [newRule, ...record.taskRepeats];
-      nextRepeatId = newRule.id;
-      nextOccurrenceDate = occDate;
-    } else if (current.repeatId && updates.scope && updates.scope !== 'one' && !isCompletedEdit) {
-      const ruleIdx = record.taskRepeats.findIndex(
-        (r) => r.id === current.repeatId && r.userId === userId
-      );
-      if (ruleIdx !== -1) {
-        const oldRule = record.taskRepeats[ruleIdx];
-        const effectiveDate = current.occurrenceDate || todayKey;
-
-        if (updates.scope === 'future') {
-          if (oldRule.startDate < effectiveDate) {
-            record.taskRepeats[ruleIdx] = {
-              ...oldRule,
-              endDate: addDaysToDateKey(effectiveDate, -1),
-              updatedAt: nowIso,
-            };
-
-            if (updates.repeat === null) {
-              nextRepeatId = null;
-            } else {
-              const newRuleId = crypto.randomUUID();
-              const newRule: TaskRepeat = {
-                ...oldRule,
-                id: newRuleId,
-                title: nextTitle,
-                notes: nextNotes,
-                urgent: nextUrgent,
-                important: nextImportant,
-                estimateMin: nextEstimateMin,
-                timeOfDay:
-                  updates.repeat?.timeOfDay !== undefined
-                    ? updates.repeat.timeOfDay
-                    : oldRule.timeOfDay,
-                frequency: updates.repeat?.frequency ?? oldRule.frequency,
-                daysOfWeek: updates.repeat?.daysOfWeek ?? oldRule.daysOfWeek,
-                startDate: effectiveDate,
-                endDate: updates.repeat?.endDate !== undefined ? updates.repeat.endDate : oldRule.endDate,
-                goalId: nextGoalId ?? null,
-                createdAt: nowIso,
-                updatedAt: nowIso,
-              };
-              record.taskRepeats = [newRule, ...record.taskRepeats];
-              nextRepeatId = newRule.id;
-              record.tasks = record.tasks.map((t) => {
-                if (
-                  t.id !== taskId &&
-                  t.repeatId === oldRule.id &&
-                  (t.status === 'todo' || t.status === 'carried') &&
-                  t.occurrenceDate &&
-                  t.occurrenceDate >= effectiveDate
-                ) {
-                  return applyAutoUrgency(
-                    [
-                      {
-                        ...t,
-                        repeatId: newRule.id,
-                        title: nextTitle,
-                        notes: nextNotes,
-                        urgent: nextUrgent,
-                        important: nextImportant,
-                        quadrant: computeQuadrant(nextUrgent, nextImportant),
-                        estimateMin: nextEstimateMin,
-                        updatedAt: nowIso,
-                      },
-                    ],
-                    now
-                  )[0];
-                }
-                return t;
-              });
-            }
-          } else {
-            // Rule started today or later -> update in place
-            if (updates.repeat === null) {
-              record.taskRepeats = record.taskRepeats.filter((r) => r.id !== oldRule.id);
-              nextRepeatId = null;
-            } else {
-              record.taskRepeats[ruleIdx] = {
-                ...oldRule,
-                title: nextTitle,
-                notes: nextNotes,
-                urgent: nextUrgent,
-                important: nextImportant,
-                estimateMin: nextEstimateMin,
-                timeOfDay:
-                  updates.repeat?.timeOfDay !== undefined
-                    ? updates.repeat.timeOfDay
-                    : oldRule.timeOfDay,
-                frequency: updates.repeat?.frequency ?? oldRule.frequency,
-                daysOfWeek: updates.repeat?.daysOfWeek ?? oldRule.daysOfWeek,
-                endDate: updates.repeat?.endDate !== undefined ? updates.repeat.endDate : oldRule.endDate,
-                goalId: nextGoalId ?? null,
-                updatedAt: nowIso,
-              };
-            }
-          }
-        } else if (updates.scope === 'all') {
-          if (updates.repeat === null) {
-            record.taskRepeats = record.taskRepeats.filter((r) => r.id !== oldRule.id);
-            nextRepeatId = null;
-            record.tasks = record.tasks.map((t) =>
-              t.repeatId === oldRule.id ? { ...t, repeatId: null } : t
-            );
-          } else {
-            record.taskRepeats[ruleIdx] = {
-              ...oldRule,
-              title: nextTitle,
-              notes: nextNotes,
-              urgent: nextUrgent,
-              important: nextImportant,
-              estimateMin: nextEstimateMin,
-              timeOfDay:
-                updates.repeat?.timeOfDay !== undefined
-                  ? updates.repeat.timeOfDay
-                  : oldRule.timeOfDay,
-              frequency: updates.repeat?.frequency ?? oldRule.frequency,
-              daysOfWeek: updates.repeat?.daysOfWeek ?? oldRule.daysOfWeek,
-              endDate: updates.repeat?.endDate !== undefined ? updates.repeat.endDate : oldRule.endDate,
-              goalId: nextGoalId ?? null,
-              updatedAt: nowIso,
-            };
-            // Update other untouched active instances for this rule while keeping done/skipped history intact
-            record.tasks = record.tasks.map((t) => {
-              if (
-                t.id !== taskId &&
-                t.repeatId === oldRule.id &&
-                (t.status === 'todo' || t.status === 'carried')
-              ) {
-                return applyAutoUrgency(
-                  [
-                    {
-                      ...t,
-                      title: nextTitle,
-                      notes: nextNotes,
-                      urgent: nextUrgent,
-                      important: nextImportant,
-                      quadrant: computeQuadrant(nextUrgent, nextImportant),
-                      estimateMin: nextEstimateMin,
-                      goalId: nextGoalId ?? null,
-                      updatedAt: nowIso,
-                    },
-                  ],
-                  now
-                )[0];
-              }
-              return t;
-            });
-          }
-        }
-      }
-    }
+    const nextUrgent = updates.urgent ?? current.urgent;
+    const nextImportant = updates.important ?? current.important;
+    const nextStatus = updates.status ?? current.status;
 
     const updated: Task = {
       ...current,
-      title: nextTitle,
-      notes: nextNotes,
+      ...updates,
       urgent: nextUrgent,
       important: nextImportant,
       quadrant: computeQuadrant(nextUrgent, nextImportant),
-      dueAt: nextDueAt,
-      estimateMin: nextEstimateMin,
       status: nextStatus,
-      plannedStart:
-        safeUpdates.plannedStart !== undefined ? safeUpdates.plannedStart : current.plannedStart,
-      goalId: nextGoalId,
-      category: safeUpdates.category !== undefined ? safeUpdates.category : current.category,
-      repeatId: nextRepeatId,
-      occurrenceDate: nextOccurrenceDate,
-      updatedAt: nowIso,
       completedAt:
         nextStatus === 'done'
-          ? current.completedAt || nowIso
-          : nextStatus === 'todo' || nextStatus === 'skipped'
+          ? current.completedAt || new Date().toISOString()
+          : nextStatus === 'todo'
             ? null
             : current.completedAt,
     };
 
-    const [processed] = applyAutoUrgency([updated], now);
-    const targetIdx = record.tasks.findIndex((t) => t.id === taskId && t.userId === userId);
-    if (targetIdx !== -1) {
-      record.tasks[targetIdx] = processed;
-    }
-    return { conflict: false, task: processed, taskRepeats: record.taskRepeats };
-  }
-
-  updateTaskRepeat(
-    userId: string,
-    repeatId: string,
-    updates: Partial<
-      Pick<
-        TaskRepeat,
-        | 'title'
-        | 'notes'
-        | 'urgent'
-        | 'important'
-        | 'estimateMin'
-        | 'timeOfDay'
-        | 'frequency'
-        | 'daysOfWeek'
-        | 'endDate'
-        | 'paused'
-      >
-    >
-  ): TaskRepeat | null {
-    const record = this.ensureUser(userId);
-    const idx = record.taskRepeats.findIndex((r) => r.id === repeatId && r.userId === userId);
-    if (idx === -1) return null;
-    const nowIso = new Date().toISOString();
-    const updated: TaskRepeat = {
-      ...record.taskRepeats[idx],
-      ...updates,
-      updatedAt: nowIso,
-    };
-    record.taskRepeats[idx] = updated;
-    return updated;
-  }
-
-  deleteTaskRepeat(userId: string, repeatId: string): boolean {
-    const record = this.ensureUser(userId);
-    const exists = record.taskRepeats.some((r) => r.id === repeatId && r.userId === userId);
-    if (!exists) return false;
-    record.taskRepeats = record.taskRepeats.filter((r) => !(r.id === repeatId && r.userId === userId));
-    // Soft-delete unfinished instances, detach completed/skipped history so history stays intact
-    record.tasks = record.tasks.map((t) => {
-      if (t.repeatId !== repeatId) return t;
-      if (t.status === 'todo' || t.status === 'carried') {
-        return { ...t, status: 'deleted' as const, repeatId: null };
-      }
-      return { ...t, repeatId: null };
-    });
-    return true;
+    const [processed] = applyAutoUrgency([updated], new Date());
+    record.tasks[idx] = processed;
+    return processed;
   }
 
   moveTaskQuadrant(userId: string, taskId: string, quadrant: Quadrant): Task | null {
@@ -753,74 +352,33 @@ export class RewindRepository {
       important: meta.important,
       quadrant,
       autoUrgent: false,
-      updatedAt: new Date().toISOString(),
     };
     return record.tasks[idx];
   }
 
-  deleteTask(userId: string, taskId: string, scope: TaskScope = 'one'): boolean {
+  deleteTask(userId: string, taskId: string): boolean {
     const record = this.ensureUser(userId);
     const idx = record.tasks.findIndex((t) => t.id === taskId && t.userId === userId);
     if (idx === -1) return false;
-    const target = record.tasks[idx];
-    const now = new Date();
-    const tz = record.profile.timezone;
-    const todayKey = getDatePartsInTimezone(now, tz).dateKey;
-
-    if (!target.repeatId || scope === 'one') {
-      record.tasks[idx] = { ...target, status: 'deleted', updatedAt: now.toISOString() };
-      record.profile.top3TaskIds = record.profile.top3TaskIds.filter((id) => id !== taskId);
-      return true;
-    }
-
-    const repeatId = target.repeatId;
-    const effectiveDate = target.occurrenceDate || todayKey;
-
-    if (scope === 'future') {
-      const ruleIdx = record.taskRepeats.findIndex(
-        (r) => r.id === repeatId && r.userId === userId
-      );
-      if (ruleIdx !== -1) {
-        const rule = record.taskRepeats[ruleIdx];
-        const endDate = addDaysToDateKey(effectiveDate, -1);
-        record.taskRepeats[ruleIdx] = {
-          ...rule,
-          endDate,
-          paused: endDate < rule.startDate ? true : rule.paused,
-          updatedAt: now.toISOString(),
-        };
-      }
-      record.tasks = record.tasks.map((t) => {
-        if (
-          t.repeatId === repeatId &&
-          (t.status === 'todo' || t.status === 'carried') &&
-          (!t.occurrenceDate || t.occurrenceDate >= effectiveDate)
-        ) {
-          return { ...t, status: 'deleted' as const, updatedAt: now.toISOString() };
-        }
-        return t;
-      });
-    } else if (scope === 'all') {
-      this.deleteTaskRepeat(userId, repeatId);
-    }
-
+    record.tasks[idx] = { ...record.tasks[idx], status: 'deleted' };
     record.profile.top3TaskIds = record.profile.top3TaskIds.filter((id) => id !== taskId);
     return true;
   }
 
-  bulkCarryOverUser(userId: string, now = new Date()): Task[] {
+  bulkCarryOverUser(userId: string): Task[] {
     const record = this.ensureUser(userId);
-    record.lastCarryOverDate = '';
-    this.reconcileUserRepeatsAndCarryOver(record, now);
+    record.tasks = applyMidnightCarryOver(record.tasks, new Date());
+    record.lastCarryOverDate = getDateKeyInTimezone(new Date(), record.profile.timezone);
     return record.tasks.filter((t) => t.status !== 'deleted');
   }
 
-  runGlobalCarryOverCron(now = new Date()): { usersProcessed: number; tasksCarried: number } {
+  runGlobalCarryOverCron(): { usersProcessed: number; tasksCarried: number } {
     let tasksCarried = 0;
+    const now = new Date();
     for (const record of this.users.values()) {
       const beforeCarried = record.tasks.reduce((acc, t) => acc + t.carriedCount, 0);
-      record.lastCarryOverDate = '';
-      this.reconcileUserRepeatsAndCarryOver(record, now);
+      record.tasks = applyMidnightCarryOver(record.tasks, now);
+      record.lastCarryOverDate = getDateKeyInTimezone(now, record.profile.timezone);
       const afterCarried = record.tasks.reduce((acc, t) => acc + t.carriedCount, 0);
       tasksCarried += Math.max(0, afterCarried - beforeCarried);
     }
@@ -1189,7 +747,6 @@ export class RewindRepository {
       exportedAt: new Date().toISOString(),
       profile: record.profile,
       tasks: record.tasks.filter((t) => t.userId === userId && t.status !== 'deleted'),
-      taskRepeats: record.taskRepeats.filter((r) => r.userId === userId),
       habits: record.habits.filter((h) => h.userId === userId),
       habitLogs: record.habitLogs.filter((l) => l.userId === userId),
       sleepLogs: record.sleepLogs.filter((s) => s.userId === userId),

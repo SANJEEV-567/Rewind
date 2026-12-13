@@ -10,24 +10,22 @@ import { Quadrant, RewindStoreState, Task } from '../types/rewind';
 
 interface MatrixPageProps {
   state: RewindStoreState;
+  searchQuery: string;
   activeTimerTask: Task | null;
   onToggleTaskDone: (taskId: string) => void;
   onMoveQuadrant: (taskId: string, quadrant: Quadrant) => void;
   onDeleteTask: (taskId: string) => void;
-  onEditTask: (task: Task) => void;
-  onSkipToday: (taskId: string) => void;
   onStartFocus: (task: Task) => void;
   onOpenQuickAdd: (quadrant: Quadrant) => void;
 }
 
 export function MatrixPage({
   state,
+  searchQuery,
   activeTimerTask,
   onToggleTaskDone,
   onMoveQuadrant,
   onDeleteTask,
-  onEditTask,
-  onSkipToday,
   onStartFocus,
   onOpenQuickAdd,
 }: MatrixPageProps) {
@@ -61,7 +59,14 @@ export function MatrixPage({
     return () => window.removeEventListener('rewind:focus-quadrant', handler);
   }, []);
 
-  const active = state.tasks.filter((t) => t.status === 'todo' || t.status === 'carried');
+  const query = searchQuery.trim().toLowerCase();
+  const active = state.tasks.filter((t) => {
+    if (t.status !== 'todo' && t.status !== 'carried') return false;
+    if (query) {
+      return t.title.toLowerCase().includes(query) || t.notes.toLowerCase().includes(query);
+    }
+    return true;
+  });
 
   const byQuadrant = (q: Quadrant) => active.filter((t) => t.quadrant === q);
   const totalActive = active.length || 1;
@@ -209,14 +214,11 @@ export function MatrixPage({
               <QuadrantCard
                 quadrant={q}
                 tasks={byQuadrant(q)}
-                taskRepeats={state.taskRepeats}
                 activeTimerTaskId={activeTimerTask?.id}
                 highlighted={focusedQuadrant === q}
                 onToggleDone={onToggleTaskDone}
                 onMoveQuadrant={onMoveQuadrant}
                 onDelete={onDeleteTask}
-                onEditTask={onEditTask}
-                onSkipToday={onSkipToday}
                 onStartFocus={onStartFocus}
                 onQuickAddInQuadrant={onOpenQuickAdd}
               />
@@ -252,17 +254,10 @@ export function MatrixPage({
                       <TaskCard
                         key={task.id}
                         task={task}
-                        repeatRule={
-                          task.repeatId
-                            ? state.taskRepeats.find((r) => r.id === task.repeatId) ?? null
-                            : null
-                        }
                         activeTimerTaskId={activeTimerTask?.id}
                         onToggleDone={onToggleTaskDone}
                         onMoveQuadrant={onMoveQuadrant}
                         onDelete={onDeleteTask}
-                        onEditTask={onEditTask}
-                        onSkipToday={onSkipToday}
                         onStartFocus={onStartFocus}
                       />
                     ))}

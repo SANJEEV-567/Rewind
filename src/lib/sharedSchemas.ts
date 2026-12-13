@@ -2,9 +2,7 @@ import { z } from 'zod';
 import {
   GoalCategorySchema,
   QuadrantSchema,
-  RepeatFrequencySchema,
   TaskCategorySchema,
-  TaskScopeSchema,
   TaskStatusSchema,
   TimerSessionSnapshotSchema,
 } from '../types/rewind.js';
@@ -18,23 +16,9 @@ const IsoTimestampSchema = z
 const TimeHhMmSchema = z.string().regex(/^\d{2}:\d{2}$/, 'Expected HH:MM time');
 const DateKeySchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Expected YYYY-MM-DD date');
 
-export const RepeatConfigInputSchema = z
-  .object({
-    frequency: RepeatFrequencySchema,
-    daysOfWeek: z.array(z.number().int().min(0).max(6)).max(7).default([]),
-    startDate: DateKeySchema.optional(),
-    endDate: DateKeySchema.nullable().optional(),
-    timeOfDay: TimeHhMmSchema.nullable().optional(),
-  })
-  .refine(
-    (data) => data.frequency !== 'custom' || data.daysOfWeek.length > 0,
-    { message: 'Pick at least one day', path: ['daysOfWeek'] }
-  );
-export type RepeatConfigInput = z.infer<typeof RepeatConfigInputSchema>;
-
 export const CreateTaskInputSchema = z.object({
   id: z.string().max(120).optional(),
-  title: z.string().trim().min(1, 'Task title is required').max(200),
+  title: z.string().trim().min(1, 'Task title is required').max(240),
   notes: z.string().max(1000).default(''),
   urgent: z.boolean(),
   important: z.boolean(),
@@ -43,11 +27,10 @@ export const CreateTaskInputSchema = z.object({
   plannedStart: TimeHhMmSchema.nullable().optional(),
   goalId: z.string().max(120).nullable().optional(),
   category: TaskCategorySchema.optional(),
-  repeat: RepeatConfigInputSchema.nullable().optional(),
 });
 
 export const UpdateTaskInputSchema = z.object({
-  title: z.string().trim().min(1, 'Task title is required').max(200).optional(),
+  title: z.string().trim().min(1).max(240).optional(),
   notes: z.string().max(1000).optional(),
   urgent: z.boolean().optional(),
   important: z.boolean().optional(),
@@ -58,22 +41,6 @@ export const UpdateTaskInputSchema = z.object({
   goalId: z.string().max(120).nullable().optional(),
   category: TaskCategorySchema.optional(),
   updatedAt: IsoTimestampSchema.optional(),
-  expectedUpdatedAt: IsoTimestampSchema.optional(),
-  scope: TaskScopeSchema.optional(),
-  repeat: RepeatConfigInputSchema.nullable().optional(),
-});
-
-export const UpdateRepeatRuleInputSchema = z.object({
-  title: z.string().trim().min(1).max(200).optional(),
-  notes: z.string().max(1000).optional(),
-  urgent: z.boolean().optional(),
-  important: z.boolean().optional(),
-  estimateMin: z.number().int().min(5).max(480).optional(),
-  timeOfDay: TimeHhMmSchema.nullable().optional(),
-  frequency: RepeatFrequencySchema.optional(),
-  daysOfWeek: z.array(z.number().int().min(0).max(6)).max(7).optional(),
-  endDate: DateKeySchema.nullable().optional(),
-  paused: z.boolean().optional(),
 });
 
 export const MoveQuadrantInputSchema = z.object({

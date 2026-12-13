@@ -30,13 +30,12 @@ import { Quadrant, RewindStoreState, RoutePath, Task } from '../types/rewind';
 
 interface TodayPageProps {
   state: RewindStoreState;
+  searchQuery: string;
   activeTimerTask: Task | null;
   timerController: PomodoroController;
   onToggleTaskDone: (taskId: string) => void;
   onMoveQuadrant: (taskId: string, quadrant: Quadrant) => void;
   onDeleteTask: (taskId: string) => void;
-  onEditTask: (task: Task) => void;
-  onSkipToday: (taskId: string) => void;
   onToggleTop3: (taskId: string) => void;
   onStartFocus: (task: Task) => void;
   onClearFocus: () => void;
@@ -48,13 +47,12 @@ interface TodayPageProps {
 
 export function TodayPage({
   state,
+  searchQuery,
   activeTimerTask,
   timerController,
   onToggleTaskDone,
   onMoveQuadrant,
   onDeleteTask,
-  onEditTask,
-  onSkipToday,
   onToggleTop3,
   onStartFocus,
   onClearFocus,
@@ -70,8 +68,18 @@ export function TodayPage({
   const [dismissedNudges, setDismissedNudges] = useState<string[]>([]);
 
   const todayKey = toDateKey(new Date());
+  const normalizedQuery = searchQuery.trim().toLowerCase();
 
-  const nonDeletedTasks = state.tasks.filter((t) => t.status !== 'deleted');
+  const nonDeletedTasks = state.tasks.filter((t) => {
+    if (t.status === 'deleted') return false;
+    if (normalizedQuery) {
+      return (
+        t.title.toLowerCase().includes(normalizedQuery) ||
+        t.notes.toLowerCase().includes(normalizedQuery)
+      );
+    }
+    return true;
+  });
 
   const activeTasks = nonDeletedTasks.filter((t) => t.status === 'todo' || t.status === 'carried');
   const doneTasks = nonDeletedTasks.filter((t) => t.status === 'done');
@@ -295,7 +303,7 @@ export function TodayPage({
                   <Logo variant="mark" size="md" decorative />
                 </div>
                 <p className="text-sm font-semibold text-[var(--ink-primary)]">
-                  No tasks yet.
+                  {normalizedQuery ? 'No matching tasks.' : 'No tasks yet.'}
                 </p>
                 <button
                   type="button"
@@ -329,19 +337,12 @@ export function TodayPage({
                         <TaskCard
                           key={task.id}
                           task={task}
-                          repeatRule={
-                            task.repeatId
-                              ? state.taskRepeats.find((r) => r.id === task.repeatId) ?? null
-                              : null
-                          }
                           isTop3={top3Ids.includes(task.id)}
                           onToggleTop3={onToggleTop3}
                           activeTimerTaskId={activeTimerTask?.id}
                           onToggleDone={onToggleTaskDone}
                           onMoveQuadrant={onMoveQuadrant}
                           onDelete={onDeleteTask}
-                          onEditTask={onEditTask}
-                          onSkipToday={onSkipToday}
                           onStartFocus={onStartFocus}
                         />
                       ))}
@@ -379,19 +380,12 @@ export function TodayPage({
                         <TaskCard
                           key={task.id}
                           task={task}
-                          repeatRule={
-                            task.repeatId
-                              ? state.taskRepeats.find((r) => r.id === task.repeatId) ?? null
-                              : null
-                          }
                           isTop3={top3Ids.includes(task.id)}
                           onToggleTop3={onToggleTop3}
                           activeTimerTaskId={activeTimerTask?.id}
                           onToggleDone={onToggleTaskDone}
                           onMoveQuadrant={onMoveQuadrant}
                           onDelete={onDeleteTask}
-                          onEditTask={onEditTask}
-                          onSkipToday={onSkipToday}
                           onStartFocus={onStartFocus}
                         />
                       ))}
@@ -411,19 +405,12 @@ export function TodayPage({
                           <TaskCard
                             key={task.id}
                             task={task}
-                            repeatRule={
-                              task.repeatId
-                                ? state.taskRepeats.find((r) => r.id === task.repeatId) ?? null
-                                : null
-                            }
                             isTop3={top3Ids.includes(task.id)}
                             onToggleTop3={onToggleTop3}
                             activeTimerTaskId={activeTimerTask?.id}
                             onToggleDone={onToggleTaskDone}
                             onMoveQuadrant={onMoveQuadrant}
                             onDelete={onDeleteTask}
-                            onEditTask={onEditTask}
-                            onSkipToday={onSkipToday}
                             onStartFocus={onStartFocus}
                           />
                         ))}
@@ -443,19 +430,12 @@ export function TodayPage({
                           <TaskCard
                             key={task.id}
                             task={task}
-                            repeatRule={
-                              task.repeatId
-                                ? state.taskRepeats.find((r) => r.id === task.repeatId) ?? null
-                                : null
-                            }
                             isTop3={top3Ids.includes(task.id)}
                             onToggleTop3={onToggleTop3}
                             activeTimerTaskId={activeTimerTask?.id}
                             onToggleDone={onToggleTaskDone}
                             onMoveQuadrant={onMoveQuadrant}
                             onDelete={onDeleteTask}
-                            onEditTask={onEditTask}
-                            onSkipToday={onSkipToday}
                             onStartFocus={onStartFocus}
                           />
                         ))}
@@ -481,15 +461,9 @@ export function TodayPage({
                       <TaskCard
                         key={task.id}
                         task={task}
-                        repeatRule={
-                          task.repeatId
-                            ? state.taskRepeats.find((r) => r.id === task.repeatId) ?? null
-                            : null
-                        }
                         onToggleDone={onToggleTaskDone}
                         onMoveQuadrant={onMoveQuadrant}
                         onDelete={onDeleteTask}
-                        onEditTask={onEditTask}
                       />
                     ))}
                   </div>

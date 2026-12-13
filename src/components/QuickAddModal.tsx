@@ -15,10 +15,8 @@ import { parseTasksAiApi } from '../lib/apiClient';
 import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
 import { useEscapeKey } from '../hooks/useEscapeKey';
 import { computeQuadrant, isDueWithin48Hours, QUADRANT_META } from '../lib/rewindLogic';
-import { RepeatConfigInput } from '../lib/apiClient';
 import { ParsedTaskCandidate, Quadrant } from '../types/rewind';
 import { InfoTip } from './InfoTip';
-import { RepeatSelector } from './RepeatSelector';
 
 interface QuickAddModalProps {
   isOpen: boolean;
@@ -32,7 +30,6 @@ interface QuickAddModalProps {
       important: boolean;
       dueAt: string | null;
       estimateMin: number;
-      repeat?: RepeatConfigInput | null;
     }[]
   ) => void;
 }
@@ -73,7 +70,6 @@ export function QuickAddModal({
   const [important, setImportant] = useState(true);
   const [dueLocal, setDueLocal] = useState('');
   const [estimateMin, setEstimateMin] = useState(30);
-  const [repeat, setRepeat] = useState<RepeatConfigInput | null>(null);
   const [showMoreOptions, setShowMoreOptions] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
@@ -112,7 +108,6 @@ export function QuickAddModal({
     setImportant(meta.important);
     setDueLocal('');
     setEstimateMin(30);
-    setRepeat(null);
     setShowMoreOptions(false);
     setErrorMsg('');
     setAiError('');
@@ -154,7 +149,6 @@ export function QuickAddModal({
       return;
     }
 
-    const timeMatch = dueLocal ? dueLocal.match(/T(\d{2}:\d{2})$/) : null;
     onCreateTasks([
       {
         title: trimmed,
@@ -163,12 +157,6 @@ export function QuickAddModal({
         important,
         dueAt: dueIso,
         estimateMin,
-        repeat: repeat
-          ? {
-              ...repeat,
-              timeOfDay: timeMatch ? timeMatch[1] : repeat.timeOfDay ?? null,
-            }
-          : null,
       },
     ]);
     sessionStorage.removeItem('rewind_quickadd_draft');
@@ -386,8 +374,6 @@ export function QuickAddModal({
                   content="Tasks due within 48 hours turn Due soon automatically. Matters + later goes to Plan it."
                 />
               </div>
-
-              <RepeatSelector value={repeat} onChange={setRepeat} />
 
               {computedQuadrant === 'Q4' && (
                 <div className="rounded-[14px] bg-[var(--q3-bg)] border border-[var(--q3-border)] p-3 flex items-center gap-2 text-xs text-[var(--q3-ink)]">

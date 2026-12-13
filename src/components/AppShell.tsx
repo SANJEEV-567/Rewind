@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   BarChart3,
   CalendarClock,
@@ -15,6 +15,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Plus,
+  Search,
   Settings,
   Sun,
   Target,
@@ -31,12 +32,14 @@ import { Logo } from './Logo';
 interface AppShellProps {
   route: RoutePath;
   theme: 'light' | 'dark';
+  searchQuery: string;
   isOnline: boolean;
   syncStatus?: 'offline' | 'syncing' | 'synced';
   pendingSyncCount: number;
   userName?: string;
   activeTaskCount?: number;
   onNavigate: (route: RoutePath) => void;
+  onSearchChange: (value: string) => void;
   onToggleTheme: () => void;
   onOpenQuickAdd: () => void;
   onCreateTasks: (
@@ -92,12 +95,14 @@ function getInitials(name?: string): string {
 export function AppShell({
   route,
   theme,
+  searchQuery,
   isOnline,
   syncStatus = 'synced',
   pendingSyncCount,
   userName,
   activeTaskCount = 0,
   onNavigate,
+  onSearchChange,
   onToggleTheme,
   onOpenQuickAdd,
   onCreateTasks,
@@ -107,11 +112,12 @@ export function AppShell({
 }: AppShellProps) {
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
 
   useEscapeKey(moreOpen, () => setMoreOpen(false));
   useBodyScrollLock(moreOpen);
 
-  // Global keyboard shortcuts: N = new task, 1-4 = jump to matrix
+  // Global keyboard shortcuts: N = new task, / = focus search, 1-4 = jump to matrix
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement | null;
@@ -126,6 +132,9 @@ export function AppShell({
       if (e.key === 'n' || e.key === 'N') {
         e.preventDefault();
         onOpenQuickAdd();
+      } else if (e.key === '/') {
+        e.preventDefault();
+        searchInputRef.current?.focus();
       } else if (['1', '2', '3', '4'].includes(e.key)) {
         e.preventDefault();
         onNavigate('/matrix');
@@ -271,13 +280,32 @@ export function AppShell({
       {/* Main Content Column */}
       <div className="flex-1 min-w-0 flex flex-col pb-[calc(5.75rem+env(safe-area-inset-bottom,0px))] lg:pb-6">
         {/* Top Floating Utility Strip */}
-        <header className="sticky top-2 sm:top-3 lg:top-4 z-[var(--z-header)] mx-3 sm:mx-5 lg:mx-0 lg:self-end lg:w-auto mt-2 sm:mt-3 lg:mt-0 pt-[env(safe-area-inset-top,0px)] bento-panel px-2.5 sm:px-4 py-2 flex items-center justify-between gap-2 sm:gap-3">
-          <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1 lg:hidden">
+        <header className="sticky top-2 sm:top-3 lg:top-4 z-[var(--z-header)] mx-3 sm:mx-5 lg:mx-0 mt-2 sm:mt-3 lg:mt-0 pt-[env(safe-area-inset-top,0px)] bento-panel px-2.5 sm:px-4 py-2 flex items-center justify-between gap-2 sm:gap-3">
+          <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1">
             <div className="hidden sm:inline-flex lg:hidden shrink-0">
               <Logo variant="lockup" size="sm" isAuthenticated onNavigate={onNavigate} />
             </div>
             <div className="inline-flex sm:hidden shrink-0">
               <Logo variant="mark" size="sm" isAuthenticated onNavigate={onNavigate} />
+            </div>
+
+            {/* Search Input styled with reference dark squircle icon badge */}
+            <div className="relative flex items-center max-w-md w-full min-w-0 rounded-[14px] border border-[var(--border-hairline)] bg-[var(--bg-subtle)] p-0.5 focus-within:border-[var(--brand-primary)] transition-colors">
+              <span
+                aria-hidden="true"
+                className="w-9 h-9 rounded-[11px] bg-[var(--brand-primary)] text-[var(--brand-primary-ink)] flex items-center justify-center shrink-0"
+              >
+                <Search size={15} strokeWidth={2.2} />
+              </span>
+              <input
+                ref={searchInputRef}
+                type="search"
+                value={searchQuery}
+                onChange={(e) => onSearchChange(e.target.value)}
+                placeholder="Search (/)"
+                aria-label="Search tasks"
+                className="w-full pl-2.5 pr-2.5 py-1.5 bg-transparent text-base text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:outline-none min-h-[40px]"
+              />
             </div>
           </div>
 

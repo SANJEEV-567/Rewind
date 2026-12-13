@@ -1,19 +1,13 @@
 import { SupabaseClient } from '@supabase/supabase-js';
 import {
-  addDaysToDateKey,
   applyAutoUrgency,
   applyMidnightCarryOver,
   calculateDailyScore,
   calculateForgivingStreak,
   computeWeeklyReport,
-  deterministicRepeatTaskId,
-  generateRepeatInstancesForDate,
   getDateKeyInTimezone,
-  getDatePartsInTimezone,
-  isRepeatDueOnDate,
   QUADRANT_META,
   toDateKey,
-  zonedDateTimeToIso,
 } from '../src/lib/rewindLogic.js';
 import {
   Goal,
@@ -21,13 +15,10 @@ import {
   Habit,
   HabitLog,
   Quadrant,
-  RepeatFrequency,
   Review,
   SleepLog,
   Task,
   TaskCategory,
-  TaskRepeat,
-  TaskScope,
   TimeLog,
   TimerSessionSnapshot,
   UserProfile,
@@ -87,32 +78,6 @@ function mapTask(row: Record<string, unknown>): Task {
     plannedStart: row.planned_start ? String(row.planned_start) : null,
     goalId: row.goal_id ? String(row.goal_id) : null,
     category: row.category ? (String(row.category) as TaskCategory) : undefined,
-    repeatId: row.repeat_id ? String(row.repeat_id) : null,
-    occurrenceDate: row.occurrence_date ? String(row.occurrence_date) : null,
-    updatedAt: row.updated_at ? String(row.updated_at) : undefined,
-  };
-}
-
-function mapTaskRepeat(row: Record<string, unknown>): TaskRepeat {
-  const daysRaw = Array.isArray(row.days_of_week) ? row.days_of_week : [];
-  return {
-    id: String(row.id),
-    userId: String(row.user_id),
-    title: String(row.title),
-    notes: String(row.notes ?? ''),
-    urgent: Boolean(row.urgent),
-    important: Boolean(row.important),
-    estimateMin: Number(row.estimate_min ?? 25),
-    timeOfDay: row.time_of_day ? String(row.time_of_day).slice(0, 5) : null,
-    frequency: String(row.frequency) as RepeatFrequency,
-    daysOfWeek: daysRaw.map((d) => Number(d)).filter((d) => Number.isInteger(d) && d >= 0 && d <= 6),
-    startDate: String(row.start_date),
-    endDate: row.end_date ? String(row.end_date) : null,
-    paused: Boolean(row.paused ?? false),
-    timezone: String(row.timezone || 'Asia/Kolkata'),
-    goalId: row.goal_id ? String(row.goal_id) : null,
-    createdAt: String(row.created_at),
-    updatedAt: row.updated_at ? String(row.updated_at) : undefined,
   };
 }
 
@@ -234,7 +199,6 @@ export async function getSupabaseWorkspace(
 
   const [
     tasksRes,
-    repeatsRes,
     habitsRes,
     habitLogsRes,
     sleepLogsRes,
@@ -244,7 +208,6 @@ export async function getSupabaseWorkspace(
     reportsRes,
   ] = await Promise.all([
     client.from('tasks').select('*').eq('user_id', userId).neq('status', 'deleted').order('created_at', { ascending: false }),
-    client.from('task_repeats').select('*').eq('user_id', userId).order('created_at', { ascending: false }),
     client.from('habits').select('*').eq('user_id', userId).eq('archived', false).order('created_at', { ascending: true }),
     client.from('habit_logs').select('*').eq('user_id', userId),
     client.from('sleep_logs').select('*').eq('user_id', userId).order('date', { ascending: false }),
@@ -254,12 +217,11 @@ export async function getSupabaseWorkspace(
     client.from('weekly_reports').select('*').eq('user_id', userId).order('week_start', { ascending: false }).limit(1),
   ]);
 
-  for (const res of [tasksRes, repeatsRes, habitsRes, habitLogsRes, sleepLogsRes, goalsRes, timeLogsRes, reviewsRes, reportsRes]) {
+  for (const res of [tasksRes, habitsRes, habitLogsRes, sleepLogsRes, goalsRes, timeLogsRes, reviewsRes, reportsRes]) {
     if (res.error) throw new Error(res.error.message);
   }
 
   let tasks = (tasksRes.data ?? []).map(mapTask);
-  const taskRepeats = (repeatsRes.data ?? []).map(mapTaskRepeat);
   const habits = (habitsRes.data ?? []).map(mapHabit);
   const habitLogs = (habitLogsRes.data ?? []).map(mapHabitLog);
   const sleepLogs = (sleepLogsRes.data ?? []).map(mapSleepLog);
@@ -270,7 +232,7 @@ export async function getSupabaseWorkspace(
   const now = new Date();
   const tzDateKey = getDateKeyInTimezone(now, profile.timezone);
   if (lastCarryOverDate !== tzDateKey) {
-    const carriedTasks = applyMidnightCarryOver(tasks, now, profile.timezone);
+    const carriedTasks = applyMidnightCarryOver(tasks, now);
     const updates = carriedTasks.filter((t, i) => {
       const prev = tasks[i];
       return prev && (prev.status !== t.status || prev.carriedCount !== t.carriedCount || prev.dueAt !== t.dueAt || prev.urgent !== t.urgent);
@@ -288,42 +250,6 @@ export async function getSupabaseWorkspace(
     tasks = applyAutoUrgency(tasks, now);
   }
 
-  // Idempotent repeat instance generation on app open (never backfills past days)
-  if (taskRepeats.length > 0) {
-    const missingInstances = generateRepeatInstancesForDate({
-      rules: taskRepeats,
-      existingTasks: tasks,
-      userId,
-      now,
-      timezone: profile.timezone,
-    });
-    if (missingInstances.length > 0) {
-      const insertRows = missingInstances.map((inst) => ({
-        id: inst.id,
-        user_id: userId,
-        title: inst.title,
-        notes: inst.notes,
-        urgent: inst.urgent,
-        important: inst.important,
-        due_at: inst.dueAt,
-        estimate_min: inst.estimateMin,
-        status: 'todo',
-        goal_id: asUuidOrUndefined(inst.goalId) ?? null,
-        repeat_id: inst.repeatId,
-        occurrence_date: inst.occurrenceDate,
-      }));
-      const { data: inserted } = await client
-        .from('tasks')
-        .upsert(insertRows, { onConflict: 'repeat_id,occurrence_date', ignoreDuplicates: true })
-        .select('*');
-      if (inserted && inserted.length > 0) {
-        const mappedInserted = applyAutoUrgency(inserted.map(mapTask), now);
-        const insertedIds = new Set(mappedInserted.map((t) => t.id));
-        tasks = [...mappedInserted, ...tasks.filter((t) => !insertedIds.has(t.id))];
-      }
-    }
-  }
-
   const dailyScore = calculateDailyScore({ tasks, habits, habitLogs, reviews, dateKey: tzDateKey });
   const weeklyReport = computeWeeklyReport({ tasks, habits, habitLogs, reviews, timeLogs, now });
   const latestReport = reportsRes.data?.[0];
@@ -335,7 +261,6 @@ export async function getSupabaseWorkspace(
   return {
     profile,
     tasks,
-    taskRepeats,
     habits: habits.map((h) => ({ ...h, streak: calculateForgivingStreak(h, habitLogs) })),
     habitLogs,
     sleepLogs,
@@ -378,89 +303,9 @@ export async function createSupabaseTask(
     plannedStart?: string | null;
     goalId?: string | null;
     category?: TaskCategory;
-    repeat?: {
-      frequency: RepeatFrequency;
-      daysOfWeek?: number[];
-      startDate?: string;
-      endDate?: string | null;
-      timeOfDay?: string | null;
-    } | null;
   }
-): Promise<{ task: Task | null; taskRepeat: TaskRepeat | null }> {
-  const { profile } = await ensureProfile(client, userId);
-  const now = new Date();
-  const tz = profile.timezone;
-  const todayParts = getDatePartsInTimezone(now, tz);
-
-  if (input.repeat) {
-    const startDate = input.repeat.startDate || todayParts.dateKey;
-    const derivedTime =
-      input.repeat.timeOfDay !== undefined
-        ? input.repeat.timeOfDay
-        : input.dueAt
-          ? new Intl.DateTimeFormat('en-CA', {
-              timeZone: tz,
-              hour: '2-digit',
-              minute: '2-digit',
-              hourCycle: 'h23',
-            }).format(new Date(input.dueAt))
-          : null;
-
-    const { data: ruleRow, error: ruleErr } = await client
-      .from('task_repeats')
-      .insert({
-        user_id: userId,
-        title: input.title,
-        notes: input.notes ?? '',
-        urgent: input.urgent,
-        important: input.important,
-        estimate_min: input.estimateMin ?? 25,
-        time_of_day: derivedTime,
-        frequency: input.repeat.frequency,
-        days_of_week: input.repeat.daysOfWeek ?? [],
-        start_date: startDate,
-        end_date: input.repeat.endDate ?? null,
-        paused: false,
-        timezone: tz,
-        goal_id: asUuidOrUndefined(input.goalId) ?? null,
-      })
-      .select('*')
-      .single();
-    if (ruleErr) throw new Error(ruleErr.message);
-    const taskRepeat = mapTaskRepeat(ruleRow);
-
-    let task: Task | null = null;
-    if (isRepeatDueOnDate(taskRepeat, todayParts.dateKey, todayParts.dayOfWeek)) {
-      const dueAt = zonedDateTimeToIso(todayParts.dateKey, taskRepeat.timeOfDay ?? null, tz);
-      const { data: createdTask, error: taskErr } = await client
-        .from('tasks')
-        .upsert(
-          {
-            id: asUuidOrUndefined(input.id) ?? deterministicRepeatTaskId(taskRepeat.id, todayParts.dateKey),
-            user_id: userId,
-            title: taskRepeat.title,
-            notes: taskRepeat.notes,
-            urgent: taskRepeat.urgent,
-            important: taskRepeat.important,
-            due_at: dueAt,
-            estimate_min: taskRepeat.estimateMin,
-            status: 'todo',
-            planned_start: input.plannedStart ?? null,
-            goal_id: asUuidOrUndefined(input.goalId) ?? null,
-            category: input.category ?? null,
-            repeat_id: taskRepeat.id,
-            occurrence_date: todayParts.dateKey,
-          },
-          { onConflict: 'repeat_id,occurrence_date', ignoreDuplicates: true }
-        )
-        .select('*')
-        .maybeSingle();
-      if (taskErr) throw new Error(taskErr.message);
-      if (createdTask) task = applyAutoUrgency([mapTask(createdTask)], now)[0];
-    }
-    return { task, taskRepeat };
-  }
-
+): Promise<Task> {
+  await ensureProfile(client, userId);
   const uuid = asUuidOrUndefined(input.id);
   if (uuid) {
     const { data: existing } = await client
@@ -469,7 +314,7 @@ export async function createSupabaseTask(
       .eq('id', uuid)
       .eq('user_id', userId)
       .maybeSingle();
-    if (existing) return { task: applyAutoUrgency([mapTask(existing)], now)[0], taskRepeat: null };
+    if (existing) return applyAutoUrgency([mapTask(existing)], new Date())[0];
   }
 
   const row: Record<string, unknown> = {
@@ -489,7 +334,7 @@ export async function createSupabaseTask(
 
   const { data, error } = await client.from('tasks').insert(row).select('*').single();
   if (error) throw new Error(error.message);
-  return { task: applyAutoUrgency([mapTask(data)], now)[0], taskRepeat: null };
+  return applyAutoUrgency([mapTask(data)], new Date())[0];
 }
 
 export async function updateSupabaseTask(
@@ -507,196 +352,34 @@ export async function updateSupabaseTask(
     plannedStart: string | null;
     goalId: string | null;
     category: TaskCategory;
-    expectedUpdatedAt: string;
-    scope: TaskScope;
-    repeat: {
-      frequency: RepeatFrequency;
-      daysOfWeek?: number[];
-      startDate?: string;
-      endDate?: string | null;
-      timeOfDay?: string | null;
-    } | null;
   }>
-): Promise<{ conflict: true; task: Task } | { conflict: false; task: Task } | null> {
-  const { data: currentRow } = await client
+): Promise<Task | null> {
+  const { data: current } = await client
     .from('tasks')
     .select('*')
     .eq('id', taskId)
     .eq('user_id', userId)
     .maybeSingle();
-  if (!currentRow) return null;
+  if (!current) return null;
 
-  const currentTask = mapTask(currentRow);
-  if (
-    updates.expectedUpdatedAt &&
-    currentTask.updatedAt &&
-    updates.expectedUpdatedAt !== currentTask.updatedAt
-  ) {
-    return { conflict: true, task: currentTask };
-  }
-
-  const { profile } = await ensureProfile(client, userId);
-  const now = new Date();
-  const tz = profile.timezone;
-  const todayKey = getDatePartsInTimezone(now, tz).dateKey;
-
-  const isCompletedEdit = currentTask.status === 'done' && (updates.status === undefined || updates.status === 'done');
   const patch: Record<string, unknown> = {};
-
-  if (isCompletedEdit) {
-    if (updates.title !== undefined) patch.title = updates.title;
-    if (updates.notes !== undefined) patch.notes = updates.notes;
-  } else {
-    if (updates.title !== undefined) patch.title = updates.title;
-    if (updates.notes !== undefined) patch.notes = updates.notes;
-    if (updates.urgent !== undefined) patch.urgent = updates.urgent;
-    if (updates.important !== undefined) patch.important = updates.important;
-    if (updates.dueAt !== undefined) patch.due_at = updates.dueAt;
-    if (updates.estimateMin !== undefined) patch.estimate_min = updates.estimateMin;
-    if (updates.plannedStart !== undefined) patch.planned_start = updates.plannedStart;
-    if (updates.goalId !== undefined) patch.goal_id = asUuidOrUndefined(updates.goalId) ?? null;
-    if (updates.category !== undefined) patch.category = updates.category;
-    if (updates.status !== undefined) {
-      patch.status = updates.status;
-      patch.completed_at =
-        updates.status === 'done'
-          ? currentRow.completed_at || now.toISOString()
-          : updates.status === 'todo' || updates.status === 'skipped'
-            ? null
-            : currentRow.completed_at;
-    }
-
-    if (!currentTask.repeatId && updates.repeat) {
-      const occDate = currentTask.dueAt ? getDatePartsInTimezone(new Date(currentTask.dueAt), tz).dateKey : todayKey;
-      const { data: newRule, error: ruleErr } = await client
-        .from('task_repeats')
-        .insert({
-          user_id: userId,
-          title: updates.title ?? currentTask.title,
-          notes: updates.notes ?? currentTask.notes,
-          urgent: updates.urgent ?? currentTask.urgent,
-          important: updates.important ?? currentTask.important,
-          estimate_min: updates.estimateMin ?? currentTask.estimateMin,
-          time_of_day: updates.repeat.timeOfDay ?? null,
-          frequency: updates.repeat.frequency,
-          days_of_week: updates.repeat.daysOfWeek ?? [],
-          start_date: updates.repeat.startDate || occDate,
-          end_date: updates.repeat.endDate ?? null,
-          timezone: tz,
-          goal_id: asUuidOrUndefined(updates.goalId ?? currentTask.goalId) ?? null,
-        })
-        .select('*')
-        .single();
-      if (ruleErr) throw new Error(ruleErr.message);
-      patch.repeat_id = newRule.id;
-      patch.occurrence_date = occDate;
-    } else if (currentTask.repeatId && updates.scope && updates.scope !== 'one') {
-      const { data: oldRule } = await client
-        .from('task_repeats')
-        .select('*')
-        .eq('id', currentTask.repeatId)
-        .eq('user_id', userId)
-        .maybeSingle();
-
-      if (oldRule) {
-        const effectiveDate = currentTask.occurrenceDate || todayKey;
-        const nextTitle = updates.title ?? currentTask.title;
-        const nextNotes = updates.notes ?? currentTask.notes;
-        const nextUrgent = updates.urgent ?? currentTask.urgent;
-        const nextImportant = updates.important ?? currentTask.important;
-        const nextEst = updates.estimateMin ?? currentTask.estimateMin;
-
-        if (updates.scope === 'future' && String(oldRule.start_date) < effectiveDate) {
-          await client
-            .from('task_repeats')
-            .update({ end_date: addDaysToDateKey(effectiveDate, -1) })
-            .eq('id', oldRule.id)
-            .eq('user_id', userId);
-
-          if (updates.repeat === null) {
-            patch.repeat_id = null;
-          } else {
-            const { data: newRule, error: newRuleErr } = await client
-              .from('task_repeats')
-              .insert({
-                user_id: userId,
-                title: nextTitle,
-                notes: nextNotes,
-                urgent: nextUrgent,
-                important: nextImportant,
-                estimate_min: nextEst,
-                time_of_day: updates.repeat?.timeOfDay !== undefined ? updates.repeat.timeOfDay : oldRule.time_of_day,
-                frequency: updates.repeat?.frequency ?? oldRule.frequency,
-                days_of_week: updates.repeat?.daysOfWeek ?? oldRule.days_of_week,
-                start_date: effectiveDate,
-                end_date: updates.repeat?.endDate !== undefined ? updates.repeat.endDate : oldRule.end_date,
-                timezone: String(oldRule.timezone || tz),
-                goal_id: asUuidOrUndefined(updates.goalId ?? (oldRule.goal_id as string | null)) ?? null,
-              })
-              .select('*')
-              .single();
-            if (newRuleErr) throw new Error(newRuleErr.message);
-            patch.repeat_id = newRule.id;
-            await client
-              .from('tasks')
-              .update({
-                repeat_id: newRule.id,
-                title: nextTitle,
-                notes: nextNotes,
-                urgent: nextUrgent,
-                important: nextImportant,
-                estimate_min: nextEst,
-              })
-              .eq('repeat_id', oldRule.id)
-              .eq('user_id', userId)
-              .neq('id', taskId)
-              .in('status', ['todo', 'carried'])
-              .gte('occurrence_date', effectiveDate);
-          }
-        } else {
-          // 'all' or 'future' where rule started today/after
-          if (updates.repeat === null) {
-            await client.from('tasks').update({ repeat_id: null }).eq('repeat_id', oldRule.id).eq('user_id', userId);
-            await client.from('task_repeats').delete().eq('id', oldRule.id).eq('user_id', userId);
-            patch.repeat_id = null;
-          } else {
-            await client
-              .from('task_repeats')
-              .update({
-                title: nextTitle,
-                notes: nextNotes,
-                urgent: nextUrgent,
-                important: nextImportant,
-                estimate_min: nextEst,
-                time_of_day: updates.repeat?.timeOfDay !== undefined ? updates.repeat.timeOfDay : oldRule.time_of_day,
-                frequency: updates.repeat?.frequency ?? oldRule.frequency,
-                days_of_week: updates.repeat?.daysOfWeek ?? oldRule.days_of_week,
-                end_date: updates.repeat?.endDate !== undefined ? updates.repeat.endDate : oldRule.end_date,
-              })
-              .eq('id', oldRule.id)
-              .eq('user_id', userId);
-
-            await client
-              .from('tasks')
-              .update({
-                title: nextTitle,
-                notes: nextNotes,
-                urgent: nextUrgent,
-                important: nextImportant,
-                estimate_min: nextEst,
-              })
-              .eq('repeat_id', oldRule.id)
-              .eq('user_id', userId)
-              .neq('id', taskId)
-              .in('status', ['todo', 'carried']);
-          }
-        }
-      }
-    }
-  }
-
-  if (Object.keys(patch).length === 0) {
-    return { conflict: false, task: applyAutoUrgency([currentTask], now)[0] };
+  if (updates.title !== undefined) patch.title = updates.title;
+  if (updates.notes !== undefined) patch.notes = updates.notes;
+  if (updates.urgent !== undefined) patch.urgent = updates.urgent;
+  if (updates.important !== undefined) patch.important = updates.important;
+  if (updates.dueAt !== undefined) patch.due_at = updates.dueAt;
+  if (updates.estimateMin !== undefined) patch.estimate_min = updates.estimateMin;
+  if (updates.plannedStart !== undefined) patch.planned_start = updates.plannedStart;
+  if (updates.goalId !== undefined) patch.goal_id = asUuidOrUndefined(updates.goalId) ?? null;
+  if (updates.category !== undefined) patch.category = updates.category;
+  if (updates.status !== undefined) {
+    patch.status = updates.status;
+    patch.completed_at =
+      updates.status === 'done'
+        ? current.completed_at || new Date().toISOString()
+        : updates.status === 'todo'
+          ? null
+          : current.completed_at;
   }
 
   const { data, error } = await client
@@ -707,7 +390,7 @@ export async function updateSupabaseTask(
     .select('*')
     .maybeSingle();
   if (error) throw new Error(error.message);
-  return data ? { conflict: false, task: applyAutoUrgency([mapTask(data)], now)[0] } : null;
+  return data ? applyAutoUrgency([mapTask(data)], new Date())[0] : null;
 }
 
 export async function moveSupabaseTaskQuadrant(
@@ -728,118 +411,11 @@ export async function moveSupabaseTaskQuadrant(
   return data ? { ...mapTask(data), autoUrgent: false } : null;
 }
 
-export async function deleteSupabaseTask(
-  client: SupabaseClient,
-  userId: string,
-  taskId: string,
-  scope: TaskScope = 'one'
-): Promise<boolean> {
-  const { data: current } = await client
+export async function deleteSupabaseTask(client: SupabaseClient, userId: string, taskId: string): Promise<boolean> {
+  const { data, error } = await client
     .from('tasks')
-    .select('*')
+    .update({ status: 'deleted' })
     .eq('id', taskId)
-    .eq('user_id', userId)
-    .maybeSingle();
-  if (!current) return false;
-
-  const task = mapTask(current);
-  if (!task.repeatId || scope === 'one') {
-    const { data, error } = await client
-      .from('tasks')
-      .update({ status: 'deleted' })
-      .eq('id', taskId)
-      .eq('user_id', userId)
-      .select('id');
-    if (error) throw new Error(error.message);
-    return (data ?? []).length > 0;
-  }
-
-  const { profile } = await ensureProfile(client, userId);
-  const todayKey = getDatePartsInTimezone(new Date(), profile.timezone).dateKey;
-  const effectiveDate = task.occurrenceDate || todayKey;
-
-  if (scope === 'future') {
-    await client
-      .from('task_repeats')
-      .update({ end_date: addDaysToDateKey(effectiveDate, -1) })
-      .eq('id', task.repeatId)
-      .eq('user_id', userId);
-    await client
-      .from('tasks')
-      .update({ status: 'deleted' })
-      .eq('repeat_id', task.repeatId)
-      .eq('user_id', userId)
-      .in('status', ['todo', 'carried'])
-      .gte('occurrence_date', effectiveDate);
-    return true;
-  }
-
-  // scope === 'all' -> delete unfinished, keep completed/skipped history (repeat_id becomes null via ON DELETE SET NULL)
-  await client
-    .from('tasks')
-    .update({ status: 'deleted' })
-    .eq('repeat_id', task.repeatId)
-    .eq('user_id', userId)
-    .in('status', ['todo', 'carried']);
-  await client.from('task_repeats').delete().eq('id', task.repeatId).eq('user_id', userId);
-  return true;
-}
-
-export async function updateSupabaseTaskRepeat(
-  client: SupabaseClient,
-  userId: string,
-  repeatId: string,
-  updates: Partial<{
-    title: string;
-    notes: string;
-    urgent: boolean;
-    important: boolean;
-    estimateMin: number;
-    timeOfDay: string | null;
-    frequency: RepeatFrequency;
-    daysOfWeek: number[];
-    endDate: string | null;
-    paused: boolean;
-  }>
-): Promise<TaskRepeat | null> {
-  const patch: Record<string, unknown> = {};
-  if (updates.title !== undefined) patch.title = updates.title;
-  if (updates.notes !== undefined) patch.notes = updates.notes;
-  if (updates.urgent !== undefined) patch.urgent = updates.urgent;
-  if (updates.important !== undefined) patch.important = updates.important;
-  if (updates.estimateMin !== undefined) patch.estimate_min = updates.estimateMin;
-  if (updates.timeOfDay !== undefined) patch.time_of_day = updates.timeOfDay;
-  if (updates.frequency !== undefined) patch.frequency = updates.frequency;
-  if (updates.daysOfWeek !== undefined) patch.days_of_week = updates.daysOfWeek;
-  if (updates.endDate !== undefined) patch.end_date = updates.endDate;
-  if (updates.paused !== undefined) patch.paused = updates.paused;
-
-  const { data, error } = await client
-    .from('task_repeats')
-    .update(patch)
-    .eq('id', repeatId)
-    .eq('user_id', userId)
-    .select('*')
-    .maybeSingle();
-  if (error) throw new Error(error.message);
-  return data ? mapTaskRepeat(data) : null;
-}
-
-export async function deleteSupabaseTaskRepeat(
-  client: SupabaseClient,
-  userId: string,
-  repeatId: string
-): Promise<boolean> {
-  await client
-    .from('tasks')
-    .update({ status: 'deleted' })
-    .eq('repeat_id', repeatId)
-    .eq('user_id', userId)
-    .in('status', ['todo', 'carried']);
-  const { data, error } = await client
-    .from('task_repeats')
-    .delete()
-    .eq('id', repeatId)
     .eq('user_id', userId)
     .select('id');
   if (error) throw new Error(error.message);
@@ -855,7 +431,7 @@ export async function bulkCarryOverSupabaseUser(client: SupabaseClient, userId: 
     .neq('status', 'deleted');
   if (error) throw new Error(error.message);
   const current = (data ?? []).map(mapTask);
-  const carried = applyMidnightCarryOver(current, new Date(), profile.timezone);
+  const carried = applyMidnightCarryOver(current, new Date());
   for (let i = 0; i < carried.length; i += 1) {
     const u = carried[i];
     const p = current[i];

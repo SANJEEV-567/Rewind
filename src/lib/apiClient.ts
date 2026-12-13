@@ -5,26 +5,13 @@ import {
   HabitLog,
   ParsedTaskCandidate,
   Quadrant,
-  RepeatFrequency,
   Review,
   SleepLog,
   Task,
   TaskCategory,
-  TaskRepeat,
-  TaskScope,
   TimeLog,
   UserProfile,
 } from '../types/rewind';
-
-export class ApiError extends Error {
-  status: number;
-  code?: string;
-  constructor(message: string, status: number, code?: string) {
-    super(message);
-    this.status = status;
-    this.code = code;
-  }
-}
 import {
   enqueueOfflineMutation,
   listOfflineMutations,
@@ -59,7 +46,6 @@ export function setSessionExpiredHandler(handler: (() => void) | null) {
 export interface WorkspacePayload {
   profile: UserProfile;
   tasks: Task[];
-  taskRepeats?: TaskRepeat[];
   habits: (Habit & { streak?: number })[];
   habitLogs: HabitLog[];
   sleepLogs: SleepLog[];
@@ -131,10 +117,10 @@ async function apiFetch<T>(
   const contentType = res.headers.get('content-type') || '';
   if (!res.ok) {
     if (contentType.includes('application/json')) {
-      const errBody = (await res.json()) as { error?: string; code?: string };
-      throw new ApiError(errBody.error || `Could not connect (${res.status})`, res.status, errBody.code);
+      const errBody = (await res.json()) as { error?: string };
+      throw new Error(errBody.error || `Could not connect (${res.status})`);
     }
-    throw new ApiError(`Could not connect (${res.status})`, res.status);
+    throw new Error(`Could not connect (${res.status})`);
   }
 
   if (contentType.includes('application/json')) {
@@ -236,14 +222,6 @@ export function fetchWorkspace(): Promise<WorkspacePayload> {
   return apiFetch<WorkspacePayload>('/api/workspace');
 }
 
-export interface RepeatConfigInput {
-  frequency: RepeatFrequency;
-  daysOfWeek?: number[];
-  startDate?: string;
-  endDate?: string | null;
-  timeOfDay?: string | null;
-}
-
 export function createTaskApi(input: {
   id?: string;
   title: string;
@@ -255,8 +233,7 @@ export function createTaskApi(input: {
   plannedStart?: string | null;
   goalId?: string | null;
   category?: TaskCategory;
-  repeat?: RepeatConfigInput | null;
-}): Promise<{ task: Task | null; taskRepeat?: TaskRepeat | null }> {
+}): Promise<{ task: Task }> {
   return apiFetch('/api/tasks', { method: 'POST', body: JSON.stringify(input) }, true);
 }
 
@@ -267,16 +244,12 @@ export function updateTaskApi(
     notes?: string;
     urgent?: boolean;
     important?: boolean;
-    dueAt?: string | null;
     estimateMin?: number;
-    status?: 'todo' | 'done' | 'carried' | 'skipped' | 'deleted';
+    status?: 'todo' | 'done' | 'carried' | 'deleted';
     plannedStart?: string | null;
     goalId?: string | null;
     category?: TaskCategory;
     updatedAt?: string;
-    expectedUpdatedAt?: string;
-    scope?: TaskScope;
-    repeat?: RepeatConfigInput | null;
   }
 ): Promise<{ task: Task }> {
   return apiFetch(
@@ -300,37 +273,8 @@ export function moveTaskQuadrantApi(taskId: string, quadrant: Quadrant): Promise
   );
 }
 
-export function deleteTaskApi(taskId: string, scope: TaskScope = 'one'): Promise<{ ok: boolean }> {
-  const qs = scope !== 'one' ? `?scope=${encodeURIComponent(scope)}` : '';
-  return apiFetch(`/api/tasks/${encodeURIComponent(taskId)}${qs}`, { method: 'DELETE' }, true);
-}
-
-export function updateTaskRepeatApi(
-  repeatId: string,
-  updates: {
-    paused?: boolean;
-    endDate?: string | null;
-    title?: string;
-    notes?: string;
-    urgent?: boolean;
-    important?: boolean;
-    estimateMin?: number;
-    frequency?: RepeatFrequency;
-    daysOfWeek?: number[];
-  }
-): Promise<{ taskRepeat: TaskRepeat }> {
-  return apiFetch(
-    `/api/task-repeats/${encodeURIComponent(repeatId)}`,
-    {
-      method: 'PATCH',
-      body: JSON.stringify(updates),
-    },
-    true
-  );
-}
-
-export function deleteTaskRepeatApi(repeatId: string): Promise<{ ok: boolean }> {
-  return apiFetch(`/api/task-repeats/${encodeURIComponent(repeatId)}`, { method: 'DELETE' }, true);
+export function deleteTaskApi(taskId: string): Promise<{ ok: boolean }> {
+  return apiFetch(`/api/tasks/${encodeURIComponent(taskId)}`, { method: 'DELETE' }, true);
 }
 
 export function createHabitApi(
@@ -496,12 +440,7 @@ export async function flushOfflineMutations(userId?: string | null): Promise<num
       });
       await removeOfflineMutation(item.id);
       synced += 1;
-    } catch (err) {
-      if (err instanceof ApiError && (err.status === 404 || err.status === 409)) {
-        // Discard resolved/stale queued operation so subsequent offline writes can still flush
-        await removeOfflineMutation(item.id);
-        continue;
-      }
+    } catch {
       break;
     }
   }

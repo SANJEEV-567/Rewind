@@ -3,210 +3,11 @@ import {
   Habit,
   HabitLog,
   Quadrant,
-  RepeatFrequency,
   Review,
   SleepLog,
   Task,
-  TaskRepeat,
   TimeLog,
 } from '../types/rewind.js';
-
-export const DAY_SHORT_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] as const;
-
-export function getDatePartsInTimezone(
-  date: Date,
-  timezone?: string
-): { year: number; month: number; day: number; dateKey: string; dayOfWeek: number } {
-  const tz = timezone || undefined;
-  try {
-    const parts = new Intl.DateTimeFormat('en-US', {
-      timeZone: tz,
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-      weekday: 'short',
-    }).formatToParts(date);
-    const y = Number(parts.find((p) => p.type === 'year')?.value);
-    const m = Number(parts.find((p) => p.type === 'month')?.value);
-    const d = Number(parts.find((p) => p.type === 'day')?.value);
-    const wdStr = parts.find((p) => p.type === 'weekday')?.value ?? '';
-    const dayIdx = DAY_SHORT_LABELS.indexOf(wdStr as (typeof DAY_SHORT_LABELS)[number]);
-    if (y && m && d && dayIdx >= 0) {
-      return {
-        year: y,
-        month: m,
-        day: d,
-        dateKey: `${String(y).padStart(4, '0')}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`,
-        dayOfWeek: dayIdx,
-      };
-    }
-  } catch {
-    // Fallback to local date if invalid timezone
-  }
-  const y = date.getFullYear();
-  const m = date.getMonth() + 1;
-  const d = date.getDate();
-  return {
-    year: y,
-    month: m,
-    day: d,
-    dateKey: `${String(y).padStart(4, '0')}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`,
-    dayOfWeek: date.getDay(),
-  };
-}
-
-export function addDaysToDateKey(dateKey: string, deltaDays: number): string {
-  const [y, m, d] = dateKey.split('-').map(Number);
-  const dt = new Date(Date.UTC(y, (m || 1) - 1, (d || 1) + deltaDays));
-  const yy = dt.getUTCFullYear();
-  const mm = String(dt.getUTCMonth() + 1).padStart(2, '0');
-  const dd = String(dt.getUTCDate()).padStart(2, '0');
-  return `${yy}-${mm}-${dd}`;
-}
-
-export function zonedDateTimeToIso(
-  dateKey: string,
-  timeHhMm?: string | null,
-  timezone?: string
-): string {
-  const [y, m, d] = dateKey.split('-').map(Number);
-  const [hh, mm] = (timeHhMm || '18:00').split(':').map(Number);
-  const targetUtcApprox = Date.UTC(y, (m || 1) - 1, d || 1, hh || 0, mm || 0, 0, 0);
-  if (!timezone) {
-    return new Date(y, (m || 1) - 1, d || 1, hh || 0, mm || 0, 0, 0).toISOString();
-  }
-  try {
-    const getZonedMs = (ts: number) => {
-      const parts = new Intl.DateTimeFormat('en-CA', {
-        timeZone: timezone,
-        year: 'numeric',
-        month: '2-digit',
-        day: '2-digit',
-        hour: '2-digit',
-        minute: '2-digit',
-        second: '2-digit',
-        hourCycle: 'h23',
-      }).formatToParts(new Date(ts));
-      const num = (t: string) => Number(parts.find((p) => p.type === t)?.value ?? 0);
-      return Date.UTC(num('year'), num('month') - 1, num('day'), num('hour'), num('minute'), num('second'), 0);
-    };
-    let candidate = targetUtcApprox;
-    for (let i = 0; i < 2; i++) {
-      const observed = getZonedMs(candidate);
-      candidate += targetUtcApprox - observed;
-    }
-    return new Date(candidate).toISOString();
-  } catch {
-    return new Date(targetUtcApprox).toISOString();
-  }
-}
-
-export function deterministicRepeatTaskId(repeatId: string, dateKey: string): string {
-  const input = `${repeatId}:${dateKey}`;
-  const seeds = [0x811c9dc5, 0x9e3779b9, 0x85ebca6b, 0xc2b2ae35];
-  const words = seeds.map((seed, sIdx) => {
-    let h = seed >>> 0;
-    for (let i = 0; i < input.length; i++) {
-      h ^= input.charCodeAt(i) + ((sIdx + 1) * 31);
-      h = Math.imul(h, 0x01000193) >>> 0;
-    }
-    return h >>> 0;
-  });
-  const bytes = new Uint8Array(16);
-  for (let w = 0; w < 4; w++) {
-    bytes[w * 4 + 0] = (words[w] >>> 24) & 0xff;
-    bytes[w * 4 + 1] = (words[w] >>> 16) & 0xff;
-    bytes[w * 4 + 2] = (words[w] >>> 8) & 0xff;
-    bytes[w * 4 + 3] = words[w] & 0xff;
-  }
-  bytes[6] = (bytes[6] & 0x0f) | 0x40;
-  bytes[8] = (bytes[8] & 0x3f) | 0x80;
-  const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
-  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20, 32)}`;
-}
-
-export function isRepeatDueOnDate(
-  rule: Pick<TaskRepeat, 'frequency' | 'daysOfWeek' | 'startDate' | 'endDate' | 'paused'>,
-  dateKey: string,
-  dayOfWeek: number
-): boolean {
-  if (rule.paused) return false;
-  if (dateKey < rule.startDate) return false;
-  if (rule.endDate && dateKey > rule.endDate) return false;
-  if (rule.frequency === 'daily') return true;
-  if (rule.frequency === 'weekdays') return dayOfWeek >= 1 && dayOfWeek <= 5;
-  return rule.daysOfWeek.includes(dayOfWeek);
-}
-
-export function formatRepeatSummary(
-  frequency: RepeatFrequency | 'never',
-  daysOfWeek: number[] = [],
-  endDate?: string | null,
-  paused = false
-): string {
-  if (frequency === 'never') return 'Does not repeat';
-  let base = 'Every day';
-  if (frequency === 'weekdays') {
-    base = 'Mon–Fri';
-  } else if (frequency === 'custom') {
-    const sorted = [...new Set(daysOfWeek)].filter((d) => d >= 0 && d <= 6).sort((a, b) => a - b);
-    base = sorted.length > 0 ? sorted.map((d) => DAY_SHORT_LABELS[d]).join(', ') : 'Pick days';
-  }
-  if (paused) return `${base} · Paused`;
-  if (endDate) return `${base} · Until ${endDate}`;
-  return base;
-}
-
-export function generateRepeatInstancesForDate(params: {
-  rules: TaskRepeat[];
-  existingTasks: Task[];
-  userId: string;
-  now?: Date;
-  timezone?: string;
-}): Task[] {
-  const { rules, existingTasks, userId, now = new Date(), timezone } = params;
-  const seenKeys = new Set<string>();
-  for (const t of existingTasks) {
-    if (t.repeatId && t.occurrenceDate) {
-      seenKeys.add(`${t.repeatId}::${t.occurrenceDate}`);
-    }
-  }
-
-  const created: Task[] = [];
-  for (const rule of rules) {
-    const effectiveTz = rule.timezone || timezone;
-    const parts = getDatePartsInTimezone(now, effectiveTz);
-    if (!isRepeatDueOnDate(rule, parts.dateKey, parts.dayOfWeek)) continue;
-
-    const dedupeKey = `${rule.id}::${parts.dateKey}`;
-    if (seenKeys.has(dedupeKey)) continue;
-    seenKeys.add(dedupeKey);
-
-    const dueAt = zonedDateTimeToIso(parts.dateKey, rule.timeOfDay ?? null, effectiveTz);
-    const instance: Task = {
-      id: deterministicRepeatTaskId(rule.id, parts.dateKey),
-      userId,
-      title: rule.title,
-      notes: rule.notes,
-      urgent: rule.urgent,
-      important: rule.important,
-      quadrant: computeQuadrant(rule.urgent, rule.important),
-      dueAt,
-      estimateMin: rule.estimateMin,
-      status: 'todo',
-      carriedCount: 0,
-      completedAt: null,
-      createdAt: now.toISOString(),
-      goalId: rule.goalId ?? null,
-      repeatId: rule.id,
-      occurrenceDate: parts.dateKey,
-      updatedAt: now.toISOString(),
-    };
-    const [processed] = applyAutoUrgency([instance], now);
-    created.push(processed);
-  }
-  return created;
-}
 
 export const QUADRANT_META: Record<
   Quadrant,
@@ -300,7 +101,7 @@ export function isDueWithin48Hours(dueAt: string | null, now = new Date()): bool
 
 export function applyAutoUrgency(tasks: Task[], now = new Date()): Task[] {
   return tasks.map((task) => {
-    if (task.status === 'done' || task.status === 'skipped' || task.status === 'deleted') return task;
+    if (task.status === 'done' || task.status === 'deleted') return task;
     if (!task.urgent && isDueWithin48Hours(task.dueAt, now)) {
       const nextUrgent = true;
       return {
@@ -314,62 +115,24 @@ export function applyAutoUrgency(tasks: Task[], now = new Date()): Task[] {
   });
 }
 
-export function applyMidnightCarryOver(
-  tasks: Task[],
-  now = new Date(),
-  timezone?: string
-): Task[] {
-  const { dateKey: todayKey } = getDatePartsInTimezone(now, timezone);
+export function applyMidnightCarryOver(tasks: Task[], now = new Date()): Task[] {
   const startOfToday = new Date(now);
   startOfToday.setHours(0, 0, 0, 0);
   const startMs = startOfToday.getTime();
 
-  const carriedDueIso = timezone
-    ? zonedDateTimeToIso(todayKey, '18:00', timezone)
-    : (() => {
-        const d = new Date(now);
-        d.setHours(18, 0, 0, 0);
-        return d.toISOString();
-      })();
+  const carriedDue = new Date(now);
+  carriedDue.setHours(18, 0, 0, 0);
 
   const updated = tasks.map((task) => {
     if (task.status !== 'todo' && task.status !== 'carried') return task;
-
-    // Repeating instances NEVER carry over or stack up: unfinished past-day instances close quietly as 'skipped'
-    if (task.repeatId) {
-      const occDate =
-        task.occurrenceDate ||
-        (task.dueAt ? getDatePartsInTimezone(new Date(task.dueAt), timezone).dateKey : null);
-      if (occDate && occDate < todayKey) {
-        return {
-          ...task,
-          status: 'skipped' as const,
-        };
-      }
-      return task;
-    }
-
     if (!task.dueAt) return task;
-    if (timezone) {
-      const dueDateKey = getDatePartsInTimezone(new Date(task.dueAt), timezone).dateKey;
-      if (dueDateKey < todayKey) {
-        return {
-          ...task,
-          status: 'carried' as const,
-          carriedCount: task.carriedCount + 1,
-          dueAt: carriedDueIso,
-        };
-      }
-      return task;
-    }
-
     const dueMs = new Date(task.dueAt).getTime();
     if (!Number.isNaN(dueMs) && dueMs < startMs) {
       return {
         ...task,
         status: 'carried' as const,
         carriedCount: task.carriedCount + 1,
-        dueAt: carriedDueIso,
+        dueAt: carriedDue.toISOString(),
       };
     }
     return task;
@@ -435,8 +198,7 @@ export function calculateDailyScore(params: {
   reviewDone: boolean;
 } {
   const { tasks, habits, habitLogs, reviews, dateKey } = params;
-  // Exclude deleted and skipped repeat instances so quiet skips never punish the day score
-  const activeOrDone = tasks.filter((t) => t.status !== 'deleted' && t.status !== 'skipped');
+  const activeOrDone = tasks.filter((t) => t.status !== 'deleted');
   const doneTasks = activeOrDone.filter((t) => t.status === 'done');
   const q2Tasks = activeOrDone.filter((t) => t.quadrant === 'Q2');
   const q2Done = q2Tasks.filter((t) => t.status === 'done').length;
@@ -602,7 +364,7 @@ export function computeWeeklyReport(params: {
   const weekDays = getWeekDateKeys(now);
   const weekStart = weekDays[0].key;
 
-  const nonDeleted = tasks.filter((t) => t.status !== 'deleted' && t.status !== 'skipped');
+  const nonDeleted = tasks.filter((t) => t.status !== 'deleted');
   const totalTasks = nonDeleted.length || 1;
   const quadrantCounts: Record<Quadrant, number> = { Q1: 0, Q2: 0, Q3: 0, Q4: 0 };
   nonDeleted.forEach((t) => {

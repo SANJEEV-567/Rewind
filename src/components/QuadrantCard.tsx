@@ -1,20 +1,17 @@
 import React, { useState } from 'react';
 import { AlertCircle, CalendarClock, Forward, Plus, Trash2 } from 'lucide-react';
 import { QUADRANT_META } from '../lib/rewindLogic';
-import { Quadrant, Task, TaskRepeat } from '../types/rewind';
+import { Quadrant, Task } from '../types/rewind';
 import { TaskCard } from './TaskCard';
 
 interface QuadrantCardProps {
   quadrant: Quadrant;
   tasks: Task[];
-  taskRepeats?: TaskRepeat[];
   activeTimerTaskId?: string | null;
   highlighted?: boolean;
   onToggleDone: (taskId: string) => void;
   onMoveQuadrant: (taskId: string, quadrant: Quadrant) => void;
   onDelete: (taskId: string) => void;
-  onEditTask?: (task: Task) => void;
-  onSkipToday?: (taskId: string) => void;
   onStartFocus?: (task: Task) => void;
   onQuickAddInQuadrant?: (quadrant: Quadrant) => void;
 }
@@ -57,14 +54,11 @@ const QUADRANT_THEMES: Record<
 export function QuadrantCard({
   quadrant,
   tasks,
-  taskRepeats = [],
   activeTimerTaskId,
   highlighted = false,
   onToggleDone,
   onMoveQuadrant,
   onDelete,
-  onEditTask,
-  onSkipToday,
   onStartFocus,
   onQuickAddInQuadrant,
 }: QuadrantCardProps) {
@@ -158,13 +152,10 @@ export function QuadrantCard({
             <TaskCard
               key={task.id}
               task={task}
-              repeatRule={task.repeatId ? taskRepeats.find((r) => r.id === task.repeatId) ?? null : null}
               activeTimerTaskId={activeTimerTaskId}
               onToggleDone={onToggleDone}
               onMoveQuadrant={onMoveQuadrant}
               onDelete={onDelete}
-              onEditTask={onEditTask}
-              onSkipToday={onSkipToday}
               onStartFocus={onStartFocus}
               draggable
               onDragStart={handleDragStart}

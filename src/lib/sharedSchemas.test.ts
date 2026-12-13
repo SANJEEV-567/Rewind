@@ -6,8 +6,6 @@ import {
   AuthSignupFormSchema,
   ChangeEmailSchema,
   ChangePasswordSchema,
-  CreateTaskInputSchema,
-  UpdateTaskInputSchema,
   evaluatePasswordStrength,
   normalizeAuthError,
 } from './sharedSchemas';
@@ -86,49 +84,5 @@ describe('Auth Zod Schemas & Password Rules', () => {
     expect(unconfirmed.unconfirmed).toBe(true);
     expect(normalizeAuthError(new Error('over_email_send_rate_limit')).rateLimited).toBe(true);
     expect(normalizeAuthError(new Error('otp_expired')).expiredSession).toBe(true);
-  });
-
-  it('validates task creation with repeat rules and scoped edit payloads', () => {
-    const validCustom = CreateTaskInputSchema.safeParse({
-      title: '  Practice algorithms  ',
-      notes: '',
-      urgent: false,
-      important: true,
-      dueAt: null,
-      estimateMin: 30,
-      repeat: {
-        frequency: 'custom',
-        daysOfWeek: [1, 3, 5],
-        endDate: '2027-01-31',
-      },
-    });
-    expect(validCustom.success).toBe(true);
-    if (validCustom.success) {
-      expect(validCustom.data.title).toBe('Practice algorithms');
-    }
-
-    // Custom frequency with empty daysOfWeek must be rejected
-    const invalidCustom = CreateTaskInputSchema.safeParse({
-      title: 'Practice',
-      notes: '',
-      urgent: false,
-      important: true,
-      dueAt: null,
-      estimateMin: 25,
-      repeat: {
-        frequency: 'custom',
-        daysOfWeek: [],
-      },
-    });
-    expect(invalidCustom.success).toBe(false);
-
-    // Edit payload supports scope + expectedUpdatedAt + skipped status
-    const validEdit = UpdateTaskInputSchema.safeParse({
-      title: 'Updated drill',
-      scope: 'future',
-      expectedUpdatedAt: '2026-12-10T10:00:00.000Z',
-      status: 'skipped',
-    });
-    expect(validEdit.success).toBe(true);
   });
 });
