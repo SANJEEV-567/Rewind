@@ -2,6 +2,7 @@ import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AppErrorBoundary } from './components/AppErrorBoundary';
 import { AppShell } from './components/AppShell';
+import { EditTaskModal } from './components/EditTaskModal';
 import { FeedbackModal } from './components/FeedbackModal';
 import { LocalMigrationModal } from './components/LocalMigrationModal';
 import { Logo } from './components/Logo';
@@ -9,6 +10,7 @@ import { OnboardingModal } from './components/OnboardingModal';
 import { QuickAddModal } from './components/QuickAddModal';
 import { usePomodoroController } from './hooks/usePomodoroController';
 import {
+  ApiError,
   createGoalApi,
   createHabitApi,
   createTaskApi,
@@ -26,11 +28,13 @@ import {
   logoutAllSessionsApi,
   logoutSession,
   moveTaskQuadrantApi,
+  RepeatConfigInput,
   setActiveUserId,
   setAuthToken,
   setSessionExpiredHandler,
   updateSettingsApi,
   updateTaskApi,
+  updateTaskRepeatApi,
   upsertReviewApi,
   upsertSleepLogApi,
   WorkspacePayload,
@@ -43,7 +47,13 @@ import {
   readLegacyLocalBundle,
 } from './lib/offlineQueue';
 import { clearUserTimerStorage } from './lib/timerEngine';
-import { computeQuadrant, QUADRANT_META, toDateKey } from './lib/rewindLogic';
+import {
+  computeQuadrant,
+  getDatePartsInTimezone,
+  isRepeatDueOnDate,
+  QUADRANT_META,
+  toDateKey,
+} from './lib/rewindLogic';
 import { getSupabaseBrowserClient } from './lib/supabaseClient';
 import { LandingPage } from './pages/LandingPage';
 import {
@@ -64,6 +74,7 @@ import {
   RoutePath,
   RoutePathSchema,
   Task,
+  TaskScope,
 } from './types/rewind';
 
 // Code-split secondary workspace routes for fast LCP
@@ -152,7 +163,6 @@ function RewindApp() {
   authUserIdRef.current = authUserId;
 
   const [authNotice, setAuthNotice] = useState('');
-  const [searchQuery, setSearchQuery] = useState('');
   const [isOnline, setIsOnline] = useState(() =>
     typeof navigator !== 'undefined' ? navigator.onLine : true
   );
@@ -164,6 +174,7 @@ function RewindApp() {
   const [importingLocal, setImportingLocal] = useState(false);
   const [quickAddOpen, setQuickAddOpen] = useState(false);
   const [quickAddQuadrant, setQuickAddQuadrant] = useState<Quadrant>('Q2');
+  const [editingTask, setEditingTask] = useState<Task | null>(null);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
   const [forceOnboarding, setForceOnboarding] = useState(false);
   const [activeTimerTaskId, setActiveTimerTaskId] = useState<string | null>(null);
@@ -194,6 +205,7 @@ function RewindApp() {
       document.title = 'Rewind — Stop firefighting. Start planning.';
       queryClient.clear();
       setActiveTimerTaskId(null);
+      setEditingTask(null);
       setToastNotice(null);
       setMutationBannerError('');
       setPendingSyncCount(0);
@@ -362,6 +374,7 @@ function RewindApp() {
 
     const userOwnedTables = [
       'tasks',
+      'task_repeats',
       'habits',
       'habit_logs',
       'sleep_logs',
@@ -443,6 +456,42 @@ function RewindApp() {
     document.documentElement.classList.toggle('dark', theme === 'dark');
   }, [workspaceQuery.data?.profile.theme]);
 
+  // Desktop keyboard shortcut: press E to edit the focused or active task
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'e' && event.key !== 'E') return;
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
+      if (quickAddOpen || editingTask || feedbackOpen) return;
+      const target = event.target as HTMLElement | null;
+      const tag = target?.tagName;
+      if (
+        tag === 'INPUT' ||
+        tag === 'TEXTAREA' ||
+        tag === 'SELECT' ||
+        target?.isContentEditable
+      ) {
+        return;
+      }
+      const tasks = workspaceQuery.data?.tasks ?? [];
+      if (tasks.length === 0) return;
+
+      const focusedCard = target?.closest?.('[data-task-id]') as HTMLElement | null;
+      const focusedId = focusedCard?.getAttribute('data-task-id');
+      const taskToEdit =
+        (focusedId ? tasks.find((t) => t.id === focusedId) : null) ??
+        (activeTimerTaskId ? tasks.find((t) => t.id === activeTimerTaskId) : null) ??
+        tasks.find((t) => t.status === 'todo' || t.status === 'carried') ??
+        tasks[0];
+
+      if (taskToEdit) {
+        event.preventDefault();
+        setEditingTask(taskToEdit);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [quickAddOpen, editingTask, feedbackOpen, workspaceQuery.data?.tasks, activeTimerTaskId]);
+
   // Helper for optimistic workspace updates with rollback on error
   const runOptimistic = async <T,>(
     updater: (prev: WorkspacePayload) => WorkspacePayload,
@@ -465,7 +514,13 @@ function RewindApp() {
       await queryClient.invalidateQueries({ queryKey: key });
       setSyncStatus(typeof navigator !== 'undefined' && !navigator.onLine ? 'offline' : 'synced');
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Could not sync. Try again.';
+      const isStale =
+        err instanceof ApiError && (err.code === 'STALE_EDIT' || err.status === 409);
+      const msg = isStale
+        ? 'Updated on another device.'
+        : err instanceof Error
+          ? err.message
+          : 'Could not sync. Try again.';
       if (msg === 'OFFLINE_QUEUED') {
         const items = await listOfflineMutations(workspaceQuery.data?.profile.id ?? authUserIdRef.current);
         setPendingSyncCount(items.length);
@@ -474,6 +529,9 @@ function RewindApp() {
       }
       if (previous) {
         queryClient.setQueryData<WorkspacePayload>(key, previous);
+      }
+      if (isStale) {
+        await queryClient.invalidateQueries({ queryKey: key });
       }
       setSyncStatus(typeof navigator !== 'undefined' && !navigator.onLine ? 'offline' : 'synced');
       setMutationBannerError(msg);
@@ -491,20 +549,38 @@ function RewindApp() {
         dueAt: string | null;
         estimateMin: number;
         goalId?: string | null;
+        repeat?: RepeatConfigInput | null;
       }[]
     ) => {
-      const nowIso = new Date().toISOString();
+      const nowDate = new Date();
+      const nowIso = nowDate.toISOString();
+      const tz = workspaceQuery.data?.profile.timezone;
+      const todayParts = getDatePartsInTimezone(nowDate, tz);
       const tasksWithIds = items.map((item) => ({
         ...item,
         id: newClientUuid(),
         createdAt: nowIso,
       }));
+      const visibleToday = tasksWithIds.filter((it) => {
+        if (!it.repeat) return true;
+        return isRepeatDueOnDate(
+          {
+            frequency: it.repeat.frequency,
+            daysOfWeek: it.repeat.daysOfWeek ?? [],
+            startDate: it.repeat.startDate || todayParts.dateKey,
+            endDate: it.repeat.endDate ?? null,
+            paused: false,
+          },
+          todayParts.dateKey,
+          todayParts.dayOfWeek
+        );
+      });
 
       await runOptimistic(
         (prev) => ({
           ...prev,
           tasks: [
-            ...tasksWithIds.map((it) => ({
+            ...visibleToday.map((it) => ({
               id: it.id,
               userId: prev.profile.id,
               title: it.title,
@@ -518,7 +594,10 @@ function RewindApp() {
               carriedCount: 0,
               completedAt: null,
               createdAt: it.createdAt,
+              updatedAt: it.createdAt,
               goalId: it.goalId ?? null,
+              repeatId: null,
+              occurrenceDate: it.repeat ? todayParts.dateKey : null,
             })),
             ...prev.tasks,
           ],
@@ -526,6 +605,9 @@ function RewindApp() {
         async () => {
           for (const item of tasksWithIds) {
             await createTaskApi(item);
+          }
+          if (visibleToday.length === 0 && tasksWithIds.length > 0) {
+            setToastNotice({ message: 'Repeat scheduled' });
           }
         }
       );
@@ -587,13 +669,144 @@ function RewindApp() {
     );
   };
 
-  const handleDeleteTask = (taskId: string) => {
+  const handleDeleteTask = (taskId: string, scope: TaskScope = 'one') => {
+    const existing = workspaceQuery.data?.tasks.find((t) => t.id === taskId);
     void runOptimistic(
       (prev) => ({
         ...prev,
-        tasks: prev.tasks.filter((t) => t.id !== taskId),
+        tasks:
+          scope === 'all' && existing?.repeatId
+            ? prev.tasks.filter(
+                (t) =>
+                  t.id !== taskId &&
+                  !(t.repeatId === existing.repeatId && t.status !== 'done')
+              )
+            : prev.tasks.filter((t) => t.id !== taskId),
+        taskRepeats:
+          existing?.repeatId && (scope === 'future' || scope === 'all')
+            ? (prev.taskRepeats ?? []).filter((r) => r.id !== existing.repeatId)
+            : (prev.taskRepeats ?? []),
       }),
-      () => deleteTaskApi(taskId)
+      () => deleteTaskApi(taskId, scope)
+    );
+
+    if (existing && (!existing.repeatId || scope === 'one')) {
+      setToastNotice({
+        message: 'Task deleted',
+        undoAction: () => {
+          setToastNotice(null);
+          void runOptimistic(
+            (prev) => ({
+              ...prev,
+              tasks: [existing, ...prev.tasks.filter((t) => t.id !== existing.id)],
+            }),
+            () =>
+              createTaskApi({
+                id: existing.id,
+                title: existing.title,
+                notes: existing.notes,
+                urgent: existing.urgent,
+                important: existing.important,
+                dueAt: existing.dueAt,
+                estimateMin: existing.estimateMin,
+                goalId: existing.goalId ?? null,
+              })
+          );
+        },
+      });
+    } else {
+      setToastNotice({ message: 'Task deleted' });
+    }
+  };
+
+  const handleSaveEditedTask = (
+    task: Task,
+    updates: {
+      title: string;
+      notes: string;
+      urgent: boolean;
+      important: boolean;
+      dueAt: string | null;
+      estimateMin: number;
+      expectedUpdatedAt?: string;
+      scope: TaskScope;
+      repeat?: RepeatConfigInput | null;
+    }
+  ) => {
+    const nowIso = new Date().toISOString();
+    void runOptimistic(
+      (prev) => ({
+        ...prev,
+        tasks: prev.tasks.map((t) => {
+          const isTarget =
+            t.id === task.id ||
+            (updates.scope === 'all' &&
+              Boolean(task.repeatId) &&
+              t.repeatId === task.repeatId &&
+              t.status !== 'done' &&
+              t.status !== 'skipped');
+          if (!isTarget) return t;
+          if (t.status === 'done') {
+            return {
+              ...t,
+              title: updates.title,
+              notes: updates.notes,
+              updatedAt: nowIso,
+            };
+          }
+          return {
+            ...t,
+            title: updates.title,
+            notes: updates.notes,
+            urgent: updates.urgent,
+            important: updates.important,
+            quadrant: computeQuadrant(updates.urgent, updates.important),
+            dueAt: updates.dueAt,
+            estimateMin: updates.estimateMin,
+            updatedAt: nowIso,
+          };
+        }),
+      }),
+      async () => {
+        await updateTaskApi(task.id, updates);
+        setToastNotice({ message: 'Saved' });
+      }
+    );
+  };
+
+  const handleSkipToday = (taskId: string) => {
+    const target = workspaceQuery.data?.tasks.find((t) => t.id === taskId);
+    void runOptimistic(
+      (prev) => ({
+        ...prev,
+        tasks: prev.tasks.map((t) =>
+          t.id === taskId
+            ? { ...t, status: 'skipped' as const, updatedAt: new Date().toISOString() }
+            : t
+        ),
+      }),
+      () =>
+        updateTaskApi(taskId, {
+          status: 'skipped',
+          expectedUpdatedAt: target?.updatedAt,
+          scope: 'one',
+        })
+    );
+    setToastNotice({ message: 'Skipped today' });
+  };
+
+  const handleTogglePauseRepeat = (repeatId: string, paused: boolean) => {
+    void runOptimistic(
+      (prev) => ({
+        ...prev,
+        taskRepeats: (prev.taskRepeats ?? []).map((r) =>
+          r.id === repeatId ? { ...r, paused, updatedAt: new Date().toISOString() } : r
+        ),
+      }),
+      async () => {
+        await updateTaskRepeatApi(repeatId, { paused });
+        setToastNotice({ message: paused ? 'Repeat paused' : 'Repeat resumed' });
+      }
     );
   };
 
@@ -963,6 +1176,7 @@ function RewindApp() {
         profile: ws.profile,
         authenticated: isAuthenticated,
         tasks: ws.tasks,
+        taskRepeats: ws.taskRepeats ?? [],
         habits: ws.habits,
         habitLogs: ws.habitLogs,
         sleepLogs: ws.sleepLogs ?? [],
@@ -993,7 +1207,6 @@ function RewindApp() {
     <AppShell
       route={route}
       theme={storeState?.profile.theme ?? 'light'}
-      searchQuery={searchQuery}
       isOnline={isOnline}
       syncStatus={syncStatus}
       pendingSyncCount={pendingSyncCount}
@@ -1002,7 +1215,6 @@ function RewindApp() {
         storeState?.tasks.filter((t) => t.status === 'todo' || t.status === 'carried').length ?? 0
       }
       onNavigate={navigate}
-      onSearchChange={setSearchQuery}
       onToggleTheme={() => {
         if (!storeState) return;
         const nextTheme = storeState.profile.theme === 'dark' ? 'light' : 'dark';
@@ -1078,12 +1290,13 @@ function RewindApp() {
           {(route === '/today' || route === '/welcome') && (
             <TodayPage
               state={storeState}
-              searchQuery={searchQuery}
               activeTimerTask={activeTimerTask}
               timerController={timerController}
               onToggleTaskDone={handleToggleTaskDone}
               onMoveQuadrant={handleMoveQuadrant}
               onDeleteTask={handleDeleteTask}
+              onEditTask={setEditingTask}
+              onSkipToday={handleSkipToday}
               onToggleTop3={handleToggleTop3}
               onStartFocus={(task) => setActiveTimerTaskId(task.id)}
               onClearFocus={() => setActiveTimerTaskId(null)}
@@ -1101,11 +1314,12 @@ function RewindApp() {
             {route === '/matrix' && (
               <MatrixPage
                 state={storeState}
-                searchQuery={searchQuery}
                 activeTimerTask={activeTimerTask}
                 onToggleTaskDone={handleToggleTaskDone}
                 onMoveQuadrant={handleMoveQuadrant}
                 onDeleteTask={handleDeleteTask}
+                onEditTask={setEditingTask}
+                onSkipToday={handleSkipToday}
                 onStartFocus={(task) => setActiveTimerTaskId(task.id)}
                 onOpenQuickAdd={(q) => {
                   setQuickAddQuadrant(q);
@@ -1119,6 +1333,7 @@ function RewindApp() {
                 state={storeState}
                 onAssignSlot={handleAssignSlot}
                 onUpdateEstimate={handleUpdateEstimate}
+                onEditTask={setEditingTask}
                 onUpdateAvailableHours={(hours) => {
                   void runOptimistic(
                     (prev) => ({
@@ -1150,6 +1365,7 @@ function RewindApp() {
             {route === '/week' && (
               <WeekPage
                 state={storeState}
+                onEditTask={setEditingTask}
                 onCacheWeeklyInsight={(weekStart, insightText) => {
                   queryClient.setQueryData<WorkspacePayload>(['workspace', authUserId], (prev) =>
                     prev ? { ...prev, cachedWeeklyInsight: { weekStart, insightText } } : prev
@@ -1250,6 +1466,21 @@ function RewindApp() {
             initialQuadrant={quickAddQuadrant}
             onClose={() => setQuickAddOpen(false)}
             onCreateTasks={(items) => void createTasksMutation.mutateAsync(items)}
+          />
+
+          <EditTaskModal
+            task={editingTask}
+            repeatRule={
+              editingTask?.repeatId
+                ? (storeState.taskRepeats ?? []).find((r) => r.id === editingTask.repeatId) ?? null
+                : null
+            }
+            timezone={storeState.profile.timezone}
+            onClose={() => setEditingTask(null)}
+            onSaveTask={handleSaveEditedTask}
+            onDeleteTask={(targetTask, scope) => handleDeleteTask(targetTask.id, scope)}
+            onSkipToday={handleSkipToday}
+            onTogglePauseRepeat={handleTogglePauseRepeat}
           />
 
           <FeedbackModal

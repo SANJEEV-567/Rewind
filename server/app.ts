@@ -23,6 +23,7 @@ import {
   deleteSupabaseGoal,
   deleteSupabaseHabit,
   deleteSupabaseTask,
+  deleteSupabaseTaskRepeat,
   exportSupabaseUserData,
   getSupabaseWorkspace,
   importLocalToSupabaseWorkspace,
@@ -34,10 +35,12 @@ import {
   submitSupabaseFeedback,
   updateSupabaseSettings,
   updateSupabaseTask,
+  updateSupabaseTaskRepeat,
   upsertSupabaseReview,
   upsertSupabaseSleepLog,
 } from './supabaseStore.js';
 import { tasksToCsv } from '../src/lib/rewindLogic.js';
+import { TaskScopeSchema } from '../src/types/rewind.js';
 import {
   AuthForgotPasswordSchema,
   AuthPasswordLoginSchema,
@@ -58,6 +61,7 @@ import {
   SleepLogInputSchema,
   TaskQuerySchema,
   TimeLogInputSchema,
+  UpdateRepeatRuleInputSchema,
   UpdateSettingsInputSchema,
   UpdateTaskInputSchema,
   UpsertReviewInputSchema,
@@ -444,7 +448,7 @@ export function createApiRouter() {
   });
 
   // Cron route (protected by CRON_SECRET, uses service-role when configured)
-  router.post('/cron/carryover', async (req: Request, res: Response) => {
+  const handleCarryOverCron = async (req: Request, res: Response) => {
     if (!verifyCronSecret(req.header('authorization'))) {
       res.status(401).json({ error: 'Invalid cron secret.' });
       return;
@@ -459,9 +463,16 @@ export function createApiRouter() {
       res.json({ ok: true, target: 'supabase' });
       return;
     }
-    const summary = rewindRepo.runGlobalCarryOverCron();
+    const rawNow =
+      req.body && typeof req.body === 'object' && typeof (req.body as { nowIso?: unknown }).nowIso === 'string'
+        ? new Date(String((req.body as { nowIso: string }).nowIso))
+        : new Date();
+    const now = Number.isNaN(rawNow.getTime()) ? new Date() : rawNow;
+    const summary = rewindRepo.runGlobalCarryOverCron(now);
     res.json({ ok: true, target: 'server-repo', ...summary });
-  });
+  };
+  router.post('/cron/carryover', handleCarryOverCron);
+  router.get('/cron/carryover', handleCarryOverCron);
 
   // Protected Workspace Bootstrap (zero demo seeding — brand new users start empty)
   router.get('/workspace', requireAuth, async (req: AuthedRequest, res: Response) => {
@@ -536,10 +547,10 @@ export function createApiRouter() {
     const user = req.authUser!;
     const sb = getSupabaseForUser(user);
     try {
-      const task = sb
+      const created = sb
         ? await createSupabaseTask(sb, user.userId, parsed.data)
         : rewindRepo.createTask(user.userId, parsed.data);
-      res.status(201).json({ task });
+      res.status(201).json({ task: created.task, taskRepeat: created.taskRepeat });
     } catch (err) {
       res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to create task.' });
     }
@@ -554,14 +565,22 @@ export function createApiRouter() {
     const user = req.authUser!;
     const sb = getSupabaseForUser(user);
     try {
-      const updated = sb
+      const result = sb
         ? await updateSupabaseTask(sb, user.userId, String(req.params.id), parsed.data)
         : rewindRepo.updateTask(user.userId, String(req.params.id), parsed.data);
-      if (!updated) {
+      if (!result) {
         res.status(404).json({ error: 'Task not found.' });
         return;
       }
-      res.json({ task: updated });
+      if (result.conflict) {
+        res.status(409).json({
+          error: 'Updated on another device.',
+          code: 'STALE_EDIT',
+          task: result.task,
+        });
+        return;
+      }
+      res.json({ task: result.task });
     } catch (err) {
       res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to update task.' });
     }
@@ -590,12 +609,19 @@ export function createApiRouter() {
   });
 
   router.delete('/tasks/:id', requireAuth, enforceWriteRateLimit, async (req: AuthedRequest, res: Response) => {
+    const parsedScope = TaskScopeSchema.safeParse(
+      typeof req.query.scope === 'string' ? req.query.scope : 'one'
+    );
+    if (!parsedScope.success) {
+      res.status(400).json({ error: 'Invalid delete scope.' });
+      return;
+    }
     const user = req.authUser!;
     const sb = getSupabaseForUser(user);
     try {
       const deleted = sb
-        ? await deleteSupabaseTask(sb, user.userId, String(req.params.id))
-        : rewindRepo.deleteTask(user.userId, String(req.params.id));
+        ? await deleteSupabaseTask(sb, user.userId, String(req.params.id), parsedScope.data)
+        : rewindRepo.deleteTask(user.userId, String(req.params.id), parsedScope.data);
       if (!deleted) {
         res.status(404).json({ error: 'Task not found.' });
         return;
@@ -603,6 +629,46 @@ export function createApiRouter() {
       res.json({ ok: true });
     } catch (err) {
       res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to delete task.' });
+    }
+  });
+
+  // Repeating Task Rules API (pause/resume/edit/delete rule)
+  router.patch('/task-repeats/:id', requireAuth, enforceWriteRateLimit, async (req: AuthedRequest, res: Response) => {
+    const parsed = UpdateRepeatRuleInputSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid repeat rule update.' });
+      return;
+    }
+    const user = req.authUser!;
+    const sb = getSupabaseForUser(user);
+    try {
+      const rule = sb
+        ? await updateSupabaseTaskRepeat(sb, user.userId, String(req.params.id), parsed.data)
+        : rewindRepo.updateTaskRepeat(user.userId, String(req.params.id), parsed.data);
+      if (!rule) {
+        res.status(404).json({ error: 'Repeat rule not found.' });
+        return;
+      }
+      res.json({ taskRepeat: rule });
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to update repeat rule.' });
+    }
+  });
+
+  router.delete('/task-repeats/:id', requireAuth, enforceWriteRateLimit, async (req: AuthedRequest, res: Response) => {
+    const user = req.authUser!;
+    const sb = getSupabaseForUser(user);
+    try {
+      const ok = sb
+        ? await deleteSupabaseTaskRepeat(sb, user.userId, String(req.params.id))
+        : rewindRepo.deleteTaskRepeat(user.userId, String(req.params.id));
+      if (!ok) {
+        res.status(404).json({ error: 'Repeat rule not found.' });
+        return;
+      }
+      res.json({ ok: true });
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to delete repeat rule.' });
     }
   });
 

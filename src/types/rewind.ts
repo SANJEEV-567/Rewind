@@ -3,8 +3,14 @@ import { z } from 'zod';
 export const QuadrantSchema = z.enum(['Q1', 'Q2', 'Q3', 'Q4']);
 export type Quadrant = z.infer<typeof QuadrantSchema>;
 
-export const TaskStatusSchema = z.enum(['todo', 'done', 'carried', 'deleted']);
+export const TaskStatusSchema = z.enum(['todo', 'done', 'carried', 'skipped', 'deleted']);
 export type TaskStatus = z.infer<typeof TaskStatusSchema>;
+
+export const RepeatFrequencySchema = z.enum(['daily', 'weekdays', 'custom']);
+export type RepeatFrequency = z.infer<typeof RepeatFrequencySchema>;
+
+export const TaskScopeSchema = z.enum(['one', 'future', 'all']);
+export type TaskScope = z.infer<typeof TaskScopeSchema>;
 
 export const TaskCategorySchema = z.enum([
   'assignment',
@@ -62,8 +68,32 @@ export const TaskSchema = z.object({
   plannedStart: z.string().nullable().optional(), // HH:MM slot on day timeline
   goalId: z.string().nullable().optional(),
   category: TaskCategorySchema.optional(),
+  repeatId: z.string().nullable().optional(),
+  occurrenceDate: z.string().nullable().optional(), // YYYY-MM-DD in user timezone
+  updatedAt: z.string().optional(),
 });
 export type Task = z.infer<typeof TaskSchema>;
+
+export const TaskRepeatSchema = z.object({
+  id: z.string(),
+  userId: z.string(),
+  title: z.string().min(1).max(200),
+  notes: z.string().default(''),
+  urgent: z.boolean(),
+  important: z.boolean(),
+  estimateMin: z.number().int().min(5).max(480),
+  timeOfDay: z.string().nullable().optional(), // HH:MM or null
+  frequency: RepeatFrequencySchema,
+  daysOfWeek: z.array(z.number().int().min(0).max(6)).default([]),
+  startDate: z.string(), // YYYY-MM-DD
+  endDate: z.string().nullable().optional(),
+  paused: z.boolean().default(false),
+  timezone: z.string(),
+  goalId: z.string().nullable().optional(),
+  createdAt: z.string(),
+  updatedAt: z.string().optional(),
+});
+export type TaskRepeat = z.infer<typeof TaskRepeatSchema>;
 
 export const HabitSchema = z.object({
   id: z.string(),
@@ -183,6 +213,7 @@ export interface RewindStoreState {
   profile: UserProfile;
   authenticated: boolean;
   tasks: Task[];
+  taskRepeats: TaskRepeat[];
   habits: Habit[];
   habitLogs: HabitLog[];
   sleepLogs: SleepLog[];

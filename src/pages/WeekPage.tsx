@@ -10,19 +10,20 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { Award, Clock, Flame, RefreshCw, Sparkles, Target, TrendingUp } from 'lucide-react';
+import { Award, Clock, Flame, Pencil, RefreshCw, Repeat, Sparkles, Target, TrendingUp } from 'lucide-react';
 import { InfoTip } from '../components/InfoTip';
 import { StatBar } from '../components/StatBar';
 import { weeklyInsightAiApi } from '../lib/apiClient';
-import { calculateForgivingStreak, computeWeeklyReport } from '../lib/rewindLogic';
-import { Quadrant, RewindStoreState } from '../types/rewind';
+import { calculateForgivingStreak, computeWeeklyReport, QUADRANT_META } from '../lib/rewindLogic';
+import { Quadrant, RewindStoreState, Task } from '../types/rewind';
 
 interface WeekPageProps {
   state: RewindStoreState;
   onCacheWeeklyInsight: (weekStart: string, insightText: string) => void;
+  onEditTask?: (task: Task) => void;
 }
 
-export function WeekPage({ state, onCacheWeeklyInsight }: WeekPageProps) {
+export function WeekPage({ state, onCacheWeeklyInsight, onEditTask }: WeekPageProps) {
   const [aiLoading, setAiLoading] = useState(false);
   const [aiError, setAiError] = useState('');
 
@@ -334,6 +335,56 @@ export function WeekPage({ state, onCacheWeeklyInsight }: WeekPageProps) {
           )}
         </section>
       </div>
+
+      {/* Week Tasks History (clickable to Edit) */}
+      <section className="bento-panel p-5 sm:p-6 space-y-3.5">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-base font-bold text-[var(--ink-primary)]">Week tasks</h2>
+          <span className="text-xs text-[var(--ink-muted)] tabular-nums">
+            {state.tasks.filter((t) => t.status !== 'deleted').length}
+          </span>
+        </div>
+        {state.tasks.filter((t) => t.status !== 'deleted').length === 0 ? (
+          <p className="text-xs text-[var(--ink-muted)]">No tasks yet.</p>
+        ) : (
+          <div className="space-y-2">
+            {state.tasks
+              .filter((t) => t.status !== 'deleted')
+              .slice(0, 12)
+              .map((task) => (
+                <button
+                  key={task.id}
+                  type="button"
+                  onClick={() => onEditTask?.(task)}
+                  aria-label={`Edit "${task.title}"`}
+                  className="w-full text-left flex items-center justify-between gap-3 p-3.5 rounded-[16px] bg-[var(--bg-subtle)] border border-[var(--border-hairline)] hover:border-[var(--brand-primary)]/50 min-h-[44px] text-xs transition-colors"
+                >
+                  <div className="min-w-0 flex items-center gap-2">
+                    <span className="px-2 py-0.5 rounded-full bg-[var(--pill-todo-bg)] text-[var(--pill-todo-ink)] font-semibold shrink-0">
+                      {QUADRANT_META[task.quadrant].label}
+                    </span>
+                    <span
+                      className={`font-semibold truncate ${
+                        task.status === 'done' || task.status === 'skipped'
+                          ? 'line-through text-[var(--ink-muted)]'
+                          : 'text-[var(--ink-primary)]'
+                      }`}
+                    >
+                      {task.title}
+                    </span>
+                    {task.repeatId && (
+                      <Repeat size={12} className="text-[var(--brand-accent-ink)] shrink-0" aria-hidden="true" />
+                    )}
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0 text-[var(--ink-muted)]">
+                    <span className="capitalize">{task.status}</span>
+                    <Pencil size={13} aria-hidden="true" />
+                  </div>
+                </button>
+              ))}
+          </div>
+        )}
+      </section>
     </div>
   );
 }

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { CalendarClock, Clock, Lightbulb, Sparkles, X } from 'lucide-react';
+import { CalendarClock, Clock, Lightbulb, Pencil, Sparkles, X } from 'lucide-react';
 import { InfoTip } from '../components/InfoTip';
 import { StatBar } from '../components/StatBar';
 import { computeEstimateAccuracy, computeOverloadSummary, QUADRANT_META } from '../lib/rewindLogic';
@@ -27,6 +27,7 @@ interface PlanPageProps {
   onAssignSlot: (taskId: string, slot: string | null) => void;
   onUpdateEstimate: (taskId: string, estimateMin: number) => void;
   onUpdateAvailableHours: (hours: number) => void;
+  onEditTask: (task: Task) => void;
   onNavigate: (route: RoutePath) => void;
 }
 
@@ -35,6 +36,7 @@ export function PlanPage({
   onAssignSlot,
   onUpdateEstimate,
   onUpdateAvailableHours,
+  onEditTask,
   onNavigate,
 }: PlanPageProps) {
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
@@ -192,9 +194,23 @@ export function PlanPage({
                       <span className="text-sm font-semibold text-[var(--ink-primary)] truncate">
                         {task.title}
                       </span>
-                      <span className="px-2 py-0.5 rounded-full bg-[var(--pill-todo-bg)] text-[var(--pill-todo-ink)] text-[11px] font-bold shrink-0">
-                        {QUADRANT_META[task.quadrant].label}
-                      </span>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <span className="px-2 py-0.5 rounded-full bg-[var(--pill-todo-bg)] text-[var(--pill-todo-ink)] text-[11px] font-bold">
+                          {QUADRANT_META[task.quadrant].label}
+                        </span>
+                        <button
+                          type="button"
+                          aria-label={`Edit "${task.title}"`}
+                          title="Edit"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onEditTask(task);
+                          }}
+                          className="min-w-[36px] min-h-[36px] rounded-lg flex items-center justify-center text-[var(--ink-muted)] hover:text-[var(--ink-primary)]"
+                        >
+                          <Pencil size={13} aria-hidden="true" />
+                        </button>
+                      </div>
                     </div>
                     <div className="flex items-center justify-between gap-2 mt-1.5 text-xs text-[var(--ink-muted)]">
                       <span className="inline-flex items-center gap-1 tabular-nums">
@@ -251,7 +267,11 @@ export function PlanPage({
                         key={t.id}
                         draggable
                         onDragStart={(e) => handleDragStart(e, t.id)}
-                        className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-hairline)] text-xs"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onEditTask(t);
+                        }}
+                        className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-hairline)] text-xs cursor-pointer hover:border-[var(--brand-primary)]/50"
                       >
                         <div className="min-w-0">
                           <span className="font-semibold text-[var(--ink-primary)] break-words">{t.title}</span>
