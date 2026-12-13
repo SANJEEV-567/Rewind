@@ -21,7 +21,11 @@ export default defineConfig({
     ? undefined
     : {
         command: 'node ./node_modules/tsx/dist/cli.mjs server.ts',
-        env: { PORT: port, NODE_ENV: 'production' },
+        env: {
+          PORT: port,
+          NODE_ENV: 'production',
+          CRON_SECRET: process.env.CRON_SECRET || 'test-cron-secret-value',
+        },
         url: `${baseURL}/api/health`,
         reuseExistingServer: false,
         timeout: 30_000,

@@ -98,11 +98,11 @@ export function HelpPage({ onNavigate, onOpenFeedback }: HelpPageProps) {
 
           <div className="pt-3 border-t border-[var(--border-hairline)] space-y-2 text-xs">
             <a
-              href="mailto:sanjeevkumarxcg@gmail.com"
-              className="inline-flex items-center gap-1.5 font-semibold text-[var(--brand-accent-ink)] hover:underline min-h-[44px]"
+              href="mailto:sanjeev.verma32917@gmail.com"
+              className="inline-flex items-center gap-1.5 font-semibold text-[var(--brand-accent-ink)] hover:underline min-h-[44px] break-all"
             >
-              <Mail size={14} aria-hidden="true" />
-              support@rewindplanner.app
+              <Mail size={14} className="shrink-0" aria-hidden="true" />
+              sanjeev.verma32917@gmail.com
             </a>
             <div className="flex flex-wrap gap-2 pt-1 text-[var(--ink-muted)]">
               <button type="button" onClick={() => onNavigate('/changelog')} className="min-w-[44px] min-h-[44px] px-2 hover:underline">

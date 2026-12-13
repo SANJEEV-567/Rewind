@@ -1,10 +1,11 @@
 import crypto from 'crypto';
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
+import { getValidatedServerEnv } from './env.js';
 
 const EPHEMERAL_SECRET = crypto.randomBytes(32).toString('hex');
 
 function getSessionSecret(): string {
-  return process.env.SESSION_SECRET || process.env.CRON_SECRET || EPHEMERAL_SECRET;
+  return getValidatedServerEnv().sessionSecret || EPHEMERAL_SECRET;
 }
 
 const SESSION_COOKIE_NAME = 'rewind_session';
@@ -18,31 +19,12 @@ export interface AuthSessionUser {
   rawToken?: string;
 }
 
-function isValidHttpUrl(value?: string): value is string {
-  if (!value) return false;
-  try {
-    const parsed = new URL(value.trim());
-    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return false;
-    if (parsed.hostname.includes('your-project') || parsed.hostname === 'example.supabase.co') {
-      return false;
-    }
-    return true;
-  } catch {
-    return false;
-  }
-}
-
 function getSupabaseUrl(): string | undefined {
-  const candidate = (process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.VITE_SUPABASE_URL)?.trim();
-  return isValidHttpUrl(candidate) ? candidate : undefined;
+  return getValidatedServerEnv().supabaseUrl;
 }
 
 function getSupabaseAnonKey(): string | undefined {
-  const key = (
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY
-  )?.trim();
-  if (!key || key.startsWith('MY_') || key.includes('your-')) return undefined;
-  return key;
+  return getValidatedServerEnv().supabaseAnonKey;
 }
 
 export function createUserSupabaseClient(bearerToken?: string): SupabaseClient | null {
@@ -64,9 +46,8 @@ export function createUserSupabaseClient(bearerToken?: string): SupabaseClient |
 }
 
 export function getSupabaseServiceClient(): SupabaseClient | null {
-  const url = getSupabaseUrl();
-  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim();
-  if (!url || !serviceRoleKey || serviceRoleKey.startsWith('MY_')) return null;
+  const { supabaseUrl: url, supabaseServiceRoleKey: serviceRoleKey } = getValidatedServerEnv();
+  if (!url || !serviceRoleKey) return null;
   try {
     return createClient(url, serviceRoleKey, {
       auth: { autoRefreshToken: false, persistSession: false },
@@ -227,7 +208,7 @@ export async function authenticateRequest(
 }
 
 export async function verifyTurnstileToken(token?: string, remoteIp?: string): Promise<boolean> {
-  const secret = process.env.TURNSTILE_SECRET_KEY?.trim();
+  const secret = getValidatedServerEnv().turnstileSecretKey;
   if (!secret) return true;
   if (!token) return false;
   try {
@@ -265,7 +246,7 @@ export function verifyPassword(password: string, storedHash: string): boolean {
 }
 
 export function verifyCronSecret(authHeader?: string): boolean {
-  const expected = process.env.CRON_SECRET;
+  const expected = getValidatedServerEnv().cronSecret;
   if (!expected || !authHeader || !authHeader.startsWith('Bearer ')) return false;
   const provided = authHeader.slice(7).trim();
   const a = Buffer.from(provided);

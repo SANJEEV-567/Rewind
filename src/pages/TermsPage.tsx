@@ -73,7 +73,7 @@ export function TermsPage({ onNavigate }: TermsPageProps) {
             </summary>
             <p className="text-xs mt-2">
               Export your dataset in CSV, JSON, or PDF or delete your account anytime from Settings.
-              Contact: support@rewindplanner.app.
+              Contact: sanjeev.verma32917@gmail.com.
             </p>
           </details>
         </div>

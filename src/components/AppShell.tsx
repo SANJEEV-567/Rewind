@@ -138,6 +138,14 @@ export function AppShell({
   }, [onNavigate, onOpenQuickAdd]);
 
   const initials = getInitials(userName);
+  const currentPageLabel =
+    [...PRIMARY_NAV, ...TRACKING_NAV, ...MORE_ITEMS].find((item) => item.route === route)?.label ??
+    (route === '/changelog' ? 'Changelog' : 'Rewind');
+  const todayLabel = new Date().toLocaleDateString('en-US', {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+  });
 
   const renderSidebarButton = (
     item: { route: RoutePath; label: string; icon: typeof CheckSquare },
@@ -270,92 +278,122 @@ export function AppShell({
 
       {/* Main Content Column */}
       <div className="flex-1 min-w-0 flex flex-col pb-[calc(5.75rem+env(safe-area-inset-bottom,0px))] lg:pb-6">
-        {/* Top Floating Utility Strip */}
-        <header className="sticky top-2 sm:top-3 lg:top-4 z-[var(--z-header)] mx-3 sm:mx-5 lg:mx-0 lg:self-end lg:w-auto mt-2 sm:mt-3 lg:mt-0 pt-[env(safe-area-inset-top,0px)] bento-panel px-2.5 sm:px-4 py-2 flex items-center justify-between gap-2 sm:gap-3">
-          <div className="flex items-center gap-2 sm:gap-3 min-w-0 flex-1 lg:hidden">
-            <div className="hidden sm:inline-flex lg:hidden shrink-0">
-              <Logo variant="lockup" size="sm" isAuthenticated onNavigate={onNavigate} />
+        {/* Top Floating Utility Strip: aligned left, horizontal center, right & vertically centered */}
+        <header className="sticky top-2 sm:top-3 lg:top-4 z-[var(--z-header)] w-full max-w-[1440px] mx-auto px-3 sm:px-5 lg:px-0 mt-2 sm:mt-3 lg:mt-0">
+          <div className="bento-panel w-full min-h-[64px] px-3 sm:px-4 pt-[calc(0.625rem+env(safe-area-inset-top,0px))] pb-2.5 rounded-[22px] flex items-center justify-between lg:grid lg:grid-cols-[1fr_auto_1fr] lg:items-center gap-2 sm:gap-3">
+            {/* Left: Logo on mobile/tablet, Page + Date badge on desktop */}
+            <div className="flex items-center gap-2 sm:gap-3 min-w-0 lg:justify-self-start">
+              <div className="hidden sm:inline-flex lg:hidden shrink-0">
+                <Logo variant="lockup" size="sm" isAuthenticated onNavigate={onNavigate} />
+              </div>
+              <div className="inline-flex sm:hidden shrink-0">
+                <Logo variant="mark" size="sm" isAuthenticated onNavigate={onNavigate} />
+              </div>
+
+              <div className="hidden lg:inline-flex items-center gap-2 h-11 px-3.5 rounded-[14px] bg-[var(--bg-subtle)] border border-[var(--border-hairline)] text-xs font-semibold leading-none whitespace-nowrap">
+                <span className="text-[var(--ink-primary)] font-bold">{currentPageLabel}</span>
+                <span aria-hidden="true" className="text-[var(--ink-muted)]">·</span>
+                <span className="text-[var(--ink-secondary)] tabular-nums">{todayLabel}</span>
+              </div>
             </div>
-            <div className="inline-flex sm:hidden shrink-0">
-              <Logo variant="mark" size="sm" isAuthenticated onNavigate={onNavigate} />
+
+            {/* Horizontal Center (Desktop): Sync status pill centered */}
+            <div className="hidden lg:flex items-center justify-center lg:justify-self-center">
+              {!isOnline ? (
+                <span
+                  role="status"
+                  className="inline-flex items-center justify-center gap-1.5 h-10 px-4 rounded-full bg-[var(--q3-bg)] border border-[var(--q3-border)] text-[var(--q3-ink)] text-xs font-semibold leading-none"
+                >
+                  <WifiOff size={13} aria-hidden="true" />
+                  <span>Offline. Will sync.</span>
+                  {pendingSyncCount > 0 ? ` (${pendingSyncCount})` : ''}
+                </span>
+              ) : syncStatus === 'syncing' ? (
+                <span
+                  role="status"
+                  className="inline-flex items-center justify-center gap-1.5 h-10 px-4 rounded-full bg-[var(--pill-todo-bg)] text-[var(--pill-todo-ink)] text-xs font-semibold leading-none"
+                >
+                  Syncing
+                </span>
+              ) : (
+                <span
+                  role="status"
+                  className="inline-flex items-center justify-center gap-1.5 h-10 px-4 rounded-full bg-[var(--success-bg)] text-[var(--success-ink)] text-xs font-semibold leading-none"
+                >
+                  Synced
+                </span>
+              )}
             </div>
-          </div>
 
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-            {!isOnline ? (
-              <span
-                role="status"
-                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-[var(--q3-bg)] text-[var(--q3-ink)] text-xs font-semibold"
-              >
-                <Logo variant="mono" size="sm" decorative className="hidden xl:inline-flex" />
-                <WifiOff size={13} />
-                <span className="hidden sm:inline">Offline. Will sync.</span>
-                {pendingSyncCount > 0 ? ` (${pendingSyncCount})` : ''}
-              </span>
-            ) : syncStatus === 'syncing' ? (
-              <span
-                role="status"
-                className="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[var(--pill-todo-bg)] text-[var(--pill-todo-ink)] text-xs font-semibold"
-              >
-                Syncing
-              </span>
-            ) : (
-              <span
-                role="status"
-                className="hidden xl:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[var(--success-bg)] text-[var(--success-ink)] text-xs font-semibold"
-              >
-                Synced
-              </span>
-            )}
+            {/* Right: Mobile/tablet status + Theme toggle + Profile + Quick Add */}
+            <div className="flex items-center justify-end lg:justify-self-end gap-2 shrink-0">
+              {!isOnline ? (
+                <span
+                  role="status"
+                  className="lg:hidden inline-flex items-center justify-center gap-1.5 h-10 px-3 rounded-full bg-[var(--q3-bg)] text-[var(--q3-ink)] text-xs font-semibold leading-none"
+                >
+                  <WifiOff size={13} aria-hidden="true" />
+                  <span className="hidden sm:inline">Offline. Will sync.</span>
+                  {pendingSyncCount > 0 ? ` (${pendingSyncCount})` : ''}
+                </span>
+              ) : syncStatus === 'syncing' ? (
+                <span
+                  role="status"
+                  className="lg:hidden hidden md:inline-flex items-center justify-center gap-1.5 h-10 px-3.5 rounded-full bg-[var(--pill-todo-bg)] text-[var(--pill-todo-ink)] text-xs font-semibold leading-none"
+                >
+                  Syncing
+                </span>
+              ) : null}
 
-            {/* Theme toggle inside reference soft lavender squircle */}
-            <button
-              type="button"
-              onClick={onToggleTheme}
-              title={theme === 'dark' ? 'Light theme' : 'Dark theme'}
-              aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
-              className="min-w-[44px] min-h-[44px] rounded-[14px] bg-[var(--brand-primary-soft)] text-[var(--brand-accent-ink)] hover:brightness-95 flex items-center justify-center transition-all shrink-0"
-            >
-              {theme === 'dark' ? <Sun size={17} /> : <Moon size={17} />}
-            </button>
-
-            {/* User Profile Pill (real initials & display name, navigates to Settings) */}
-            {userName && (
+              {/* Theme toggle inside reference soft lavender squircle */}
               <button
                 type="button"
-                onClick={() => onNavigate('/settings')}
-                aria-label="Open profile settings"
-                className="hidden md:inline-flex items-center gap-2 pl-1.5 pr-3 py-1 rounded-[14px] border border-[var(--border-hairline)] bg-[var(--bg-subtle)] hover:border-[var(--brand-primary)]/40 min-h-[44px] transition-colors shrink-0"
+                onClick={onToggleTheme}
+                title={theme === 'dark' ? 'Light theme' : 'Dark theme'}
+                aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+                className="min-w-[44px] min-h-[44px] h-11 w-11 rounded-[14px] bg-[var(--brand-primary-soft)] text-[var(--brand-accent-ink)] hover:brightness-95 flex items-center justify-center transition-all shrink-0"
               >
-                <span className="w-8 h-8 rounded-full bg-[var(--mint-bg)] text-[var(--mint-ink)] text-xs font-bold flex items-center justify-center shrink-0 tabular-nums">
-                  {initials}
-                </span>
-                <span className="text-left leading-tight max-w-[112px]">
-                  <span className="block text-xs font-bold text-[var(--ink-primary)] truncate">
-                    {userName}
-                  </span>
-                </span>
+                {theme === 'dark' ? <Sun size={17} aria-hidden="true" /> : <Moon size={17} aria-hidden="true" />}
               </button>
-            )}
 
-            <button
-              type="button"
-              onClick={onOpenQuickAdd}
-              title="Quick Add"
-              aria-label="Quick Add"
-              className="sm:hidden inline-flex items-center justify-center min-w-[44px] min-h-[44px] rounded-[14px] bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-ink)] shrink-0 transition-colors"
-            >
-              <Plus size={18} strokeWidth={2.4} />
-            </button>
+              {/* User Profile Pill (real initials & display name, navigates to Settings) */}
+              {userName && (
+                <button
+                  type="button"
+                  onClick={() => onNavigate('/settings')}
+                  aria-label="Open profile settings"
+                  className="hidden md:inline-flex items-center gap-2 pl-1.5 pr-3.5 py-1 rounded-[14px] border border-[var(--border-hairline)] bg-[var(--bg-subtle)] hover:border-[var(--brand-primary)]/40 min-h-[44px] h-11 transition-colors shrink-0"
+                >
+                  <span className="w-8 h-8 rounded-full bg-[var(--mint-bg)] text-[var(--mint-ink)] text-xs font-bold flex items-center justify-center shrink-0 tabular-nums leading-none">
+                    {initials}
+                  </span>
+                  <span className="text-left leading-none max-w-[128px]">
+                    <span className="block text-xs font-bold text-[var(--ink-primary)] truncate">
+                      {userName}
+                    </span>
+                  </span>
+                </button>
+              )}
 
-            <button
-              type="button"
-              onClick={onOpenQuickAdd}
-              className="hidden sm:inline-flex items-center gap-1.5 px-4 py-2 rounded-[14px] bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-ink)] text-sm font-semibold whitespace-nowrap shrink-0 min-h-[44px] transition-colors"
-            >
-              <Plus size={16} strokeWidth={2.4} />
-              Quick Add
-            </button>
+              <button
+                type="button"
+                onClick={onOpenQuickAdd}
+                title="Quick Add"
+                aria-label="Quick Add"
+                className="sm:hidden inline-flex items-center justify-center min-w-[44px] min-h-[44px] h-11 w-11 rounded-[14px] bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-ink)] shrink-0 transition-colors"
+              >
+                <Plus size={18} strokeWidth={2.4} aria-hidden="true" />
+              </button>
+
+              <button
+                type="button"
+                onClick={onOpenQuickAdd}
+                className="hidden sm:inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-[14px] bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-ink)] text-sm font-semibold whitespace-nowrap shrink-0 min-h-[44px] h-11 leading-none transition-colors"
+              >
+                <Plus size={16} strokeWidth={2.4} aria-hidden="true" />
+                Quick Add
+              </button>
+            </div>
           </div>
         </header>
 
