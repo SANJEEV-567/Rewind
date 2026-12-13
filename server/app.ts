@@ -15,7 +15,6 @@ import {
   verifyTurnstileToken,
 } from './auth.js';
 import { rewindRepo } from './repository.js';
-import { getValidatedServerEnv } from './env.js';
 import {
   bulkCarryOverSupabaseUser,
   createSupabaseGoal,
@@ -124,12 +123,6 @@ async function delayAuthResponse(ms = 120): Promise<void> {
   await new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-function sendServerError(res: Response, err: unknown, fallbackMessage: string): void {
-  const detail = err instanceof Error ? err.message : String(err ?? 'unknown error');
-  console.error(`[rewind-api] ${fallbackMessage}: ${detail}`);
-  res.status(500).json({ error: fallbackMessage });
-}
-
 interface AuthedRequest extends Request {
   authUser?: AuthSessionUser;
 }
@@ -199,8 +192,8 @@ function checkWriteRateLimit(userId: string): boolean {
 }
 
 function getGenAIClient(): GoogleGenAI | null {
-  const apiKey = getValidatedServerEnv().geminiApiKey;
-  if (!apiKey) {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey || apiKey === 'MY_GEMINI_API_KEY') {
     return null;
   }
   return new GoogleGenAI({
@@ -464,7 +457,7 @@ export function createApiRouter() {
     if (admin) {
       const { error } = await admin.rpc('run_midnight_carryover');
       if (error) {
-        sendServerError(res, new Error(error.message), 'Unable to run midnight carryover.');
+        res.status(500).json({ error: error.message });
         return;
       }
       res.json({ ok: true, target: 'supabase' });
@@ -497,7 +490,7 @@ export function createApiRouter() {
       });
       res.json(workspace);
     } catch (err) {
-      sendServerError(res, err, 'Unable to load workspace.');
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to load workspace.' });
     }
   });
 
@@ -519,7 +512,7 @@ export function createApiRouter() {
       const workspace = rewindRepo.importLocalWorkspace(user.userId, parsed.data);
       res.json(workspace);
     } catch (err) {
-      sendServerError(res, err, 'Unable to import local workspace.');
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to import local workspace.' });
     }
   });
 
@@ -541,7 +534,7 @@ export function createApiRouter() {
         : rewindRepo.listTasks(user.userId, parsedQuery.data);
       res.json({ tasks });
     } catch (err) {
-      sendServerError(res, err, 'Unable to list tasks.');
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to list tasks.' });
     }
   });
 
@@ -559,7 +552,7 @@ export function createApiRouter() {
         : rewindRepo.createTask(user.userId, parsed.data);
       res.status(201).json({ task: created.task, taskRepeat: created.taskRepeat });
     } catch (err) {
-      sendServerError(res, err, 'Unable to create task.');
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to create task.' });
     }
   });
 
@@ -589,7 +582,7 @@ export function createApiRouter() {
       }
       res.json({ task: result.task });
     } catch (err) {
-      sendServerError(res, err, 'Unable to update task.');
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to update task.' });
     }
   });
 
@@ -611,7 +604,7 @@ export function createApiRouter() {
       }
       res.json({ task: moved });
     } catch (err) {
-      sendServerError(res, err, 'Unable to move task.');
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to move task.' });
     }
   });
 
@@ -635,7 +628,7 @@ export function createApiRouter() {
       }
       res.json({ ok: true });
     } catch (err) {
-      sendServerError(res, err, 'Unable to delete task.');
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to delete task.' });
     }
   });
 
@@ -658,7 +651,7 @@ export function createApiRouter() {
       }
       res.json({ taskRepeat: rule });
     } catch (err) {
-      sendServerError(res, err, 'Unable to update repeat rule.');
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to update repeat rule.' });
     }
   });
 
@@ -675,7 +668,7 @@ export function createApiRouter() {
       }
       res.json({ ok: true });
     } catch (err) {
-      sendServerError(res, err, 'Unable to delete repeat rule.');
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to delete repeat rule.' });
     }
   });
 
@@ -688,7 +681,7 @@ export function createApiRouter() {
         : rewindRepo.bulkCarryOverUser(user.userId);
       res.json({ tasks });
     } catch (err) {
-      sendServerError(res, err, 'Unable to carry over tasks.');
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to carry over tasks.' });
     }
   });
 
@@ -707,7 +700,7 @@ export function createApiRouter() {
         : rewindRepo.createHabit(user.userId, parsed.data.name, parsed.data.targetPerDay, parsed.data.id);
       res.status(201).json({ habit });
     } catch (err) {
-      sendServerError(res, err, 'Unable to create habit.');
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to create habit.' });
     }
   });
 
@@ -724,7 +717,7 @@ export function createApiRouter() {
       }
       res.json({ ok: true });
     } catch (err) {
-      sendServerError(res, err, 'Unable to delete habit.');
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to delete habit.' });
     }
   });
 
@@ -746,7 +739,7 @@ export function createApiRouter() {
       }
       res.json({ log });
     } catch (err) {
-      sendServerError(res, err, 'Unable to log habit.');
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to log habit.' });
     }
   });
 
@@ -765,7 +758,7 @@ export function createApiRouter() {
         : rewindRepo.upsertSleepLog(user.userId, parsed.data.date, parsed.data.bedtime, parsed.data.hours);
       res.json({ sleepLog });
     } catch (err) {
-      sendServerError(res, err, 'Unable to save sleep log.');
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to save sleep log.' });
     }
   });
 
@@ -784,7 +777,7 @@ export function createApiRouter() {
         : rewindRepo.createGoal(user.userId, parsed.data.title, parsed.data.category, parsed.data.weeklyTargetHours, parsed.data.id);
       res.status(201).json({ goal });
     } catch (err) {
-      sendServerError(res, err, 'Unable to create goal.');
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to create goal.' });
     }
   });
 
@@ -801,7 +794,7 @@ export function createApiRouter() {
       }
       res.json({ ok: true });
     } catch (err) {
-      sendServerError(res, err, 'Unable to delete goal.');
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to delete goal.' });
     }
   });
 
@@ -824,7 +817,7 @@ export function createApiRouter() {
       }
       res.status(201).json({ timeLog: entry });
     } catch (err) {
-      sendServerError(res, err, 'Unable to log focus session.');
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to log focus session.' });
     }
   });
 
@@ -843,7 +836,7 @@ export function createApiRouter() {
         : rewindRepo.upsertReview(user.userId, parsed.data);
       res.json(result);
     } catch (err) {
-      sendServerError(res, err, 'Unable to save review.');
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to save review.' });
     }
   });
 
@@ -862,7 +855,7 @@ export function createApiRouter() {
         : rewindRepo.submitFeedback(user.userId, parsed.data);
       res.status(201).json({ ok: true, id: entry.id });
     } catch (err) {
-      sendServerError(res, err, 'Unable to submit feedback.');
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to submit feedback.' });
     }
   });
 
@@ -880,7 +873,7 @@ export function createApiRouter() {
         : rewindRepo.getWorkspace(user.userId);
       res.json({ weeklyReport: ws.weeklyReport, cachedWeeklyInsight: ws.cachedWeeklyInsight });
     } catch (err) {
-      sendServerError(res, err, 'Unable to load weekly report.');
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to load weekly report.' });
     }
   });
 
@@ -898,7 +891,7 @@ export function createApiRouter() {
         : rewindRepo.updateSettings(user.userId, parsed.data);
       res.json({ profile });
     } catch (err) {
-      sendServerError(res, err, 'Unable to update settings.');
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to update settings.' });
     }
   });
 
@@ -928,7 +921,7 @@ export function createApiRouter() {
       res.setHeader('Content-Disposition', 'attachment; filename="rewind-export.json"');
       res.json(data);
     } catch (err) {
-      sendServerError(res, err, 'Unable to export user data.');
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to export user data.' });
     }
   });
 
@@ -1103,7 +1096,6 @@ export function createApiRouter() {
 }
 
 export function createBaseApp() {
-  getValidatedServerEnv();
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', 1);

@@ -110,9 +110,7 @@ test.describe('Cloud Sync, Empty Onboarding & Strict Two-User Isolation', () => 
     await device1.getByLabel('Global quick-add bar').fill(offlineTask);
     await device1.getByRole('button', { name: 'Add', exact: true }).click();
     await device1.getByRole('button', { name: 'Save', exact: true }).click();
-    await expect(
-      device1.locator('[role="status"]:visible', { hasText: /Offline\. Will sync\. \(1\)/ })
-    ).toBeVisible();
+    await expect(device1.getByText(/Offline\. Will sync\. \(1\)/)).toBeVisible();
 
     await ctxDesktop.setOffline(false);
     await device1.evaluate(() => window.dispatchEvent(new Event('online')));

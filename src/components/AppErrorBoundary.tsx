@@ -6,14 +6,8 @@ interface State {
   hasError: boolean;
 }
 
-interface AppErrorBoundaryProps {
-  children: React.ReactNode;
-  variant?: 'fullscreen' | 'inline';
-  onRetry?: () => void;
-}
-
-export class AppErrorBoundary extends React.Component<AppErrorBoundaryProps, State> {
-  constructor(props: AppErrorBoundaryProps) {
+export class AppErrorBoundary extends React.Component<{ children: React.ReactNode }, State> {
+  constructor(props: { children: React.ReactNode }) {
     super(props);
     this.state = { hasError: false };
   }
@@ -28,15 +22,8 @@ export class AppErrorBoundary extends React.Component<AppErrorBoundaryProps, Sta
 
   render() {
     if (this.state.hasError) {
-      const inline = this.props.variant === 'inline';
       return (
-        <div
-          className={
-            inline
-              ? 'py-8 px-4 flex items-center justify-center'
-              : 'min-h-dvh bg-[var(--bg-canvas)] text-[var(--ink-primary)] flex items-center justify-center p-4'
-          }
-        >
+        <div className="min-h-screen bg-[var(--bg-canvas)] text-[var(--ink-primary)] flex items-center justify-center p-4">
           <div className="max-w-md w-full bento-panel p-6 sm:p-8 text-center space-y-4">
             <div className="flex justify-center">
               <Logo variant="mark" size="lg" decorative />
@@ -50,15 +37,11 @@ export class AppErrorBoundary extends React.Component<AppErrorBoundaryProps, Sta
                 type="button"
                 onClick={() => {
                   this.setState({ hasError: false });
-                  if (this.props.onRetry) {
-                    this.props.onRetry();
-                  } else if (!inline) {
-                    window.location.assign('/today');
-                  }
+                  window.location.assign('/today');
                 }}
                 className="inline-flex items-center gap-2 px-5 py-2.5 rounded-[14px] bg-[var(--brand-primary)] text-[var(--brand-primary-ink)] text-sm font-semibold min-h-[44px]"
               >
-                <RotateCcw size={15} aria-hidden="true" />
+                <RotateCcw size={15} />
                 Try again
               </button>
             </div>

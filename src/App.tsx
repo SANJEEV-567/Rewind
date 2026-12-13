@@ -1272,7 +1272,7 @@ function RewindApp() {
         workspaceQuery.isError ? (
           <div className="bento-panel p-6 text-center space-y-3">
             <p className="text-sm font-semibold text-[var(--q1-ink)]">
-              Could not load workspace. Check your connection and try again.
+              {(workspaceQuery.error as Error)?.message || 'Could not load workspace.'}
             </p>
             <button
               type="button"
@@ -1287,8 +1287,7 @@ function RewindApp() {
         )
       ) : (
         <>
-          <AppErrorBoundary key={route} variant="inline">
-            {(route === '/today' || route === '/welcome') && (
+          {(route === '/today' || route === '/welcome') && (
             <TodayPage
               state={storeState}
               activeTimerTask={activeTimerTask}
@@ -1461,7 +1460,6 @@ function RewindApp() {
 
             {route === '/changelog' && <ChangelogPage onNavigate={navigate} />}
           </Suspense>
-          </AppErrorBoundary>
 
           <QuickAddModal
             isOpen={quickAddOpen}
