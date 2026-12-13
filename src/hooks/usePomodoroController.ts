@@ -232,10 +232,7 @@ export function usePomodoroController({
           current.distractedCount
         );
         const minsLogged = Math.max(1, Math.round(elapsedMs / 60_000));
-        const taskTitle = tasksRef.current.find((t) => t.id === currentTaskId)?.title;
-        setStatusMessage(
-          taskTitle ? `Logged ${minsLogged}m to "${taskTitle}".` : `Logged ${minsLogged}m focus session.`
-        );
+        setStatusMessage(`Saved ${minsLogged}m focus.`);
       }
 
       if (s.pomodoroSoundEnabled) {
@@ -251,9 +248,9 @@ export function usePomodoroController({
       const phaseLabel =
         current.phase === 'focus'
           ? nextPhase === 'longBreak'
-            ? 'Focus session complete. Time for a long break.'
-            : 'Focus session complete. Time for a short break.'
-          : 'Break complete. Ready for your next focus session.';
+            ? 'Focus done. Long break.'
+            : 'Focus done. Short break.'
+          : 'Break done. Back to focus.';
 
       sendPhaseNotification('Rewind Timer', phaseLabel);
       setPhaseAnnouncement(phaseLabel);
@@ -409,8 +406,8 @@ export function usePomodoroController({
   }, []);
 
   const skipBreak = useCallback(() => {
-    setStatusMessage('Break skipped. Ready to focus.');
-    setPhaseAnnouncement('Break skipped. Focus phase ready.');
+    setStatusMessage('Break skipped.');
+    setPhaseAnnouncement('Break skipped. Ready to focus.');
     setSession((prev) =>
       createIdleSession(
         'focus',
@@ -433,14 +430,9 @@ export function usePomodoroController({
         const endedAt = new Date(now).toISOString();
         const minsLogged = Math.max(1, Math.round(safeElapsedMs / 60_000));
         onLogRef.current(taskId, startedAt, endedAt, prev.distractedCount);
-        const taskTitle = tasksRef.current.find((t) => t.id === taskId)?.title;
-        setStatusMessage(
-          taskTitle
-            ? `Logged ${minsLogged}m elapsed to "${taskTitle}".`
-            : `Logged ${minsLogged}m elapsed focus time.`
-        );
+        setStatusMessage(`Saved ${minsLogged}m focus.`);
       } else {
-        setStatusMessage('Select Play on a task and start the timer first.');
+        setStatusMessage('Pick a task first.');
       }
 
       const { nextPhase, nextCompletedFocusCount } =

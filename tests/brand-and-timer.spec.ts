@@ -45,12 +45,12 @@ test.describe('Rewind Brand Assets & Adjustable Pomodoro Timer', () => {
     // Sign up & skip onboarding
     await page.goto('/signup');
     await page.getByLabel('Name').fill('Timer Tester');
-    await page.getByLabel('Email Address').fill(email);
+    await page.getByLabel('Email').fill(email);
     await page.getByLabel('Password', { exact: true }).fill(password);
-    await page.getByLabel('Confirm Password', { exact: true }).fill(password);
-    await page.getByRole('button', { name: 'Create Account' }).click();
+    await page.getByLabel('Confirm', { exact: true }).fill(password);
+    await page.getByRole('button', { name: 'Sign up' }).click();
     await expect(page).toHaveURL(/\/welcome$/);
-    await page.getByRole('button', { name: 'Skip for now' }).click();
+    await page.getByRole('button', { name: 'Skip' }).click();
     await expect(page).toHaveURL(/\/today$/);
 
     // Logo visible in sidebar/header
@@ -58,10 +58,10 @@ test.describe('Rewind Brand Assets & Adjustable Pomodoro Timer', () => {
 
     // Brand-new account starts empty (zero sample tasks); create one real task first
     const taskTitle = `Real Focus Task ${unique}`;
-    await expect(page.getByText('Your active queue is clear.')).toBeVisible();
+    await expect(page.getByText('No tasks yet.')).toBeVisible();
     await page.getByLabel('Global quick-add bar').fill(taskTitle);
     await page.getByRole('button', { name: 'Add', exact: true }).click();
-    await page.getByRole('button', { name: 'Confirm & Save' }).click();
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(page.getByRole('heading', { name: taskTitle })).toBeVisible();
 
     // Link that task to the Pomodoro timer
@@ -88,16 +88,16 @@ test.describe('Rewind Brand Assets & Adjustable Pomodoro Timer', () => {
     await page.getByRole('button', { name: 'Increase remaining time by 5 minutes' }).click();
     await expect(page.getByText(/34:|35:/)).toBeVisible();
     await page.getByRole('button', { name: 'Stop and log focus session' }).click();
-    await expect(page.getByText(new RegExp(`Logged .* to "${taskTitle}"`))).toBeVisible();
+    await expect(page.getByText(/Saved .* focus/)).toBeVisible();
 
     // Log out & log back in -> confirm saved 30m focus setting persists per account
     await page.goto('/settings');
-    await page.getByRole('button', { name: 'Sign Out', exact: true }).click();
+    await page.getByRole('button', { name: 'Sign out', exact: true }).click();
     await expect(page).toHaveURL(/\/login$/);
 
-    await page.getByLabel('Email Address', { exact: true }).fill(email);
+    await page.getByLabel('Email', { exact: true }).fill(email);
     await page.getByLabel('Password', { exact: true }).fill(password);
-    await page.getByRole('button', { name: 'Log In' }).click();
+    await page.getByRole('button', { name: 'Log in' }).click();
     await expect(page).toHaveURL(/\/today$/);
     await expect(page.getByText('30:00')).toBeVisible();
   });

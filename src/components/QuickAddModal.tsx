@@ -1,17 +1,24 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
+  Calendar,
   Check,
+  ChevronDown,
+  Clock,
   Mic,
   MicOff,
   Sparkles,
+  Target,
   X,
 } from 'lucide-react';
 import { parseTasksAiApi } from '../lib/apiClient';
 import { useBodyScrollLock } from '../hooks/useBodyScrollLock';
 import { useEscapeKey } from '../hooks/useEscapeKey';
 import { computeQuadrant, isDueWithin48Hours, QUADRANT_META } from '../lib/rewindLogic';
+import { RepeatConfigInput } from '../lib/apiClient';
 import { ParsedTaskCandidate, Quadrant } from '../types/rewind';
+import { InfoTip } from './InfoTip';
+import { RepeatSelector } from './RepeatSelector';
 
 interface QuickAddModalProps {
   isOpen: boolean;
@@ -25,6 +32,7 @@ interface QuickAddModalProps {
       important: boolean;
       dueAt: string | null;
       estimateMin: number;
+      repeat?: RepeatConfigInput | null;
     }[]
   ) => void;
 }
@@ -65,6 +73,8 @@ export function QuickAddModal({
   const [important, setImportant] = useState(true);
   const [dueLocal, setDueLocal] = useState('');
   const [estimateMin, setEstimateMin] = useState(30);
+  const [repeat, setRepeat] = useState<RepeatConfigInput | null>(null);
+  const [showMoreOptions, setShowMoreOptions] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
   // AI + Voice State
@@ -102,6 +112,8 @@ export function QuickAddModal({
     setImportant(meta.important);
     setDueLocal('');
     setEstimateMin(30);
+    setRepeat(null);
+    setShowMoreOptions(false);
     setErrorMsg('');
     setAiError('');
     setCandidates(null);
@@ -142,6 +154,7 @@ export function QuickAddModal({
       return;
     }
 
+    const timeMatch = dueLocal ? dueLocal.match(/T(\d{2}:\d{2})$/) : null;
     onCreateTasks([
       {
         title: trimmed,
@@ -150,6 +163,12 @@ export function QuickAddModal({
         important,
         dueAt: dueIso,
         estimateMin,
+        repeat: repeat
+          ? {
+              ...repeat,
+              timeOfDay: timeMatch ? timeMatch[1] : repeat.timeOfDay ?? null,
+            }
+          : null,
       },
     ]);
     sessionStorage.removeItem('rewind_quickadd_draft');
@@ -246,17 +265,13 @@ export function QuickAddModal({
         <div className="p-5 pb-[max(1.25rem,env(safe-area-inset-bottom,0px))] sm:p-6 space-y-5">
           {/* Header */}
           <div className="flex items-center justify-between gap-3">
-            <div>
-              <h2 id="quick-add-heading" className="text-lg font-bold text-[var(--ink-primary)]">
-                Add Task
-              </h2>
-              <p className="text-xs text-[var(--ink-muted)] mt-0.5">
-                Title + two toggles. Auto-placed in under 5 seconds.
-              </p>
-            </div>
+            <h2 id="quick-add-heading" className="text-lg font-bold text-[var(--ink-primary)]">
+              Add task
+            </h2>
             <button
               type="button"
               onClick={onClose}
+              title="Close"
               aria-label="Close modal"
               className="min-w-[44px] min-h-[44px] rounded-[14px] flex items-center justify-center text-[var(--ink-muted)] hover:bg-[var(--bg-subtle)]"
             >
@@ -275,7 +290,7 @@ export function QuickAddModal({
                   : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
               }`}
             >
-              Fast Entry
+              Fast
             </button>
             <button
               type="button"
@@ -286,8 +301,8 @@ export function QuickAddModal({
                   : 'text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]'
               }`}
             >
-              <Sparkles size={13} />
-              AI &amp; Voice Parse
+              <Sparkles size={13} aria-hidden="true" />
+              AI &amp; Voice
             </button>
           </div>
 
@@ -306,32 +321,32 @@ export function QuickAddModal({
                     setTitle(e.target.value);
                     if (errorMsg) setErrorMsg('');
                   }}
-                  placeholder="e.g., Outline System Design slides"
+                  placeholder="What needs doing?"
                   className="w-full min-h-[44px] px-4 py-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-base text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:outline-none focus:border-[var(--brand-primary)]"
                 />
                 {errorMsg && <p className="text-xs text-red-600 mt-1">{errorMsg}</p>}
               </div>
 
-              {/* Two Instant Toggles: Urgent? & Important? */}
+              {/* Two Instant Toggles: Due soon? & Matters? */}
               <div className="grid grid-cols-2 gap-3">
                 <button
                   type="button"
                   role="switch"
                   aria-checked={effectiveUrgent}
                   onClick={() => setUrgent((prev) => !prev)}
-                  className={`p-3.5 rounded-xl border text-left transition-all min-h-[64px] ${
+                  className={`p-3.5 rounded-[16px] border text-left transition-all min-h-[56px] flex items-center justify-between gap-2 ${
                     effectiveUrgent
                       ? 'bg-[var(--q1-bg)] border-[var(--q1-border)] text-[var(--q1-ink)]'
                       : 'bg-[var(--bg-subtle)] border-[var(--border-hairline)] text-[var(--ink-secondary)]'
                   }`}
                 >
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm font-bold">Urgent?</span>
-                    <span className="text-xs font-semibold">
-                      {effectiveUrgent ? 'Yes' : 'No'}
-                    </span>
-                  </div>
-                  <p className="text-[11px] mt-1 opacity-85">Due within 48h or crisis</p>
+                  <span className="inline-flex items-center gap-1.5 text-sm font-bold">
+                    <Clock size={15} aria-hidden="true" />
+                    Due soon?
+                  </span>
+                  <span className="text-xs font-semibold shrink-0">
+                    {effectiveUrgent ? 'Yes' : 'No'}
+                  </span>
                 </button>
 
                 <button
@@ -339,94 +354,121 @@ export function QuickAddModal({
                   role="switch"
                   aria-checked={important}
                   onClick={() => setImportant((prev) => !prev)}
-                  className={`p-3.5 rounded-xl border text-left transition-all min-h-[64px] ${
+                  className={`p-3.5 rounded-[16px] border text-left transition-all min-h-[56px] flex items-center justify-between gap-2 ${
                     important
                       ? 'bg-[var(--q2-bg)] border-[var(--q2-border)] text-[var(--q2-ink)]'
                       : 'bg-[var(--bg-subtle)] border-[var(--border-hairline)] text-[var(--ink-secondary)]'
                   }`}
                 >
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm font-bold">Important?</span>
-                    <span className="text-xs font-semibold">{important ? 'Yes' : 'No'}</span>
-                  </div>
-                  <p className="text-[11px] mt-1 opacity-85">Long-term value &amp; goals</p>
+                  <span className="inline-flex items-center gap-1.5 text-sm font-bold">
+                    <Target size={15} aria-hidden="true" />
+                    Matters?
+                  </span>
+                  <span className="text-xs font-semibold shrink-0">{important ? 'Yes' : 'No'}</span>
                 </button>
               </div>
 
-              {/* Live Quadrant Preview */}
-              <div className="rounded-xl p-3.5 bg-[var(--bg-subtle)] border border-[var(--border-hairline)] flex items-center justify-between gap-3">
-                <div>
-                  <p className="text-xs font-semibold text-[var(--ink-muted)]">Auto-placed in</p>
-                  <p className="text-sm font-bold text-[var(--ink-primary)] mt-0.5">
-                    {qMeta.code} · {qMeta.label} ({qMeta.action})
-                  </p>
-                </div>
-                {autoUrgentTriggered && (
-                  <span className="text-[11px] font-semibold text-[var(--q1-ink)] bg-[var(--q1-bg)] px-2.5 py-1 rounded-lg">
-                    Auto-urgent (&lt;48h)
+              {/* Live Box Preview + Auto Due Soon InfoTip */}
+              <div className="rounded-[16px] px-3.5 py-2.5 bg-[var(--bg-subtle)] border border-[var(--border-hairline)] flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="text-xs font-medium text-[var(--ink-muted)]">Box:</span>
+                  <span className="text-sm font-bold text-[var(--ink-primary)] truncate">
+                    {qMeta.label}
                   </span>
-                )}
+                  {autoUrgentTriggered && (
+                    <span className="text-[11px] font-semibold text-[var(--q1-ink)] bg-[var(--q1-bg)] px-2 py-0.5 rounded-full">
+                      &lt;48h
+                    </span>
+                  )}
+                </div>
+                <InfoTip
+                  label="How box sorting works"
+                  content="Tasks due within 48 hours turn Due soon automatically. Matters + later goes to Plan it."
+                />
               </div>
 
+              <RepeatSelector value={repeat} onChange={setRepeat} />
+
               {computedQuadrant === 'Q4' && (
-                <div className="rounded-xl bg-[var(--q3-bg)] border border-[var(--q3-border)] p-3 flex items-center gap-2.5 text-xs text-[var(--q3-ink)]">
-                  <AlertTriangle size={16} className="shrink-0" />
-                  <span>Neither urgent nor important. Sure you should not just skip this?</span>
+                <div className="rounded-[14px] bg-[var(--q3-bg)] border border-[var(--q3-border)] p-3 flex items-center gap-2 text-xs text-[var(--q3-ink)]">
+                  <AlertTriangle size={15} className="shrink-0" aria-hidden="true" />
+                  <span>Low urgency and impact. Skip this?</span>
                 </div>
               )}
 
-              {/* Optional Due Time & Estimate */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label htmlFor="quick-due" className="block text-xs font-semibold text-[var(--ink-secondary)] mb-1">
-                    Due (optional — &lt;48h auto-urgent)
-                  </label>
-                  <input
-                    id="quick-due"
-                    type="datetime-local"
-                    value={dueLocal}
-                    onChange={(e) => setDueLocal(e.target.value)}
-                    className="w-full min-h-[44px] px-3 py-2.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-base text-[var(--ink-primary)]"
-                  />
-                </div>
-                <div>
-                  <label htmlFor="quick-est" className="block text-xs font-semibold text-[var(--ink-secondary)] mb-1">
-                    Estimate (minutes)
-                  </label>
-                  <select
-                    id="quick-est"
-                    value={estimateMin}
-                    onChange={(e) => setEstimateMin(Number(e.target.value))}
-                    className="w-full min-h-[44px] px-3 py-2.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-base text-[var(--ink-primary)]"
-                  >
-                    <option value={15}>15 min</option>
-                    <option value={25}>25 min (1 Pomodoro)</option>
-                    <option value={45}>45 min</option>
-                    <option value={60}>60 min</option>
-                    <option value={90}>90 min</option>
-                  </select>
-                </div>
-              </div>
-
+              {/* Progressive Disclosure: Optional Due Date, Estimate, Notes */}
               <div>
-                <label htmlFor="quick-notes" className="block text-xs font-semibold text-[var(--ink-secondary)] mb-1">
-                  Notes (optional)
-                </label>
-                <input
-                  id="quick-notes"
-                  type="text"
-                  value={notes}
-                  onChange={(e) => setNotes(e.target.value)}
-                  placeholder="Context or deliverable link"
-                  className="w-full min-h-[44px] px-3 py-2.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-base text-[var(--ink-primary)]"
-                />
+                <button
+                  type="button"
+                  onClick={() => setShowMoreOptions((prev) => !prev)}
+                  aria-expanded={showMoreOptions}
+                  className="inline-flex items-center gap-1.5 min-h-[44px] px-1 text-xs font-semibold text-[var(--ink-secondary)] hover:text-[var(--ink-primary)]"
+                >
+                  <Calendar size={14} aria-hidden="true" />
+                  <span>More options</span>
+                  <ChevronDown
+                    size={14}
+                    aria-hidden="true"
+                    className={`transition-transform ${showMoreOptions ? 'rotate-180' : ''}`}
+                  />
+                </button>
+
+                {showMoreOptions && (
+                  <div className="mt-2 space-y-3 pt-2 border-t border-[var(--border-hairline)]">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div>
+                        <label htmlFor="quick-due" className="block text-xs font-semibold text-[var(--ink-secondary)] mb-1">
+                          Due date
+                        </label>
+                        <input
+                          id="quick-due"
+                          type="datetime-local"
+                          value={dueLocal}
+                          onChange={(e) => setDueLocal(e.target.value)}
+                          className="w-full min-h-[44px] px-3 py-2.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-base text-[var(--ink-primary)]"
+                        />
+                      </div>
+                      <div>
+                        <label htmlFor="quick-est" className="block text-xs font-semibold text-[var(--ink-secondary)] mb-1">
+                          Estimate
+                        </label>
+                        <select
+                          id="quick-est"
+                          value={estimateMin}
+                          onChange={(e) => setEstimateMin(Number(e.target.value))}
+                          className="w-full min-h-[44px] px-3 py-2.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-base text-[var(--ink-primary)]"
+                        >
+                          <option value={15}>15 min</option>
+                          <option value={25}>25 min</option>
+                          <option value={45}>45 min</option>
+                          <option value={60}>60 min</option>
+                          <option value={90}>90 min</option>
+                        </select>
+                      </div>
+                    </div>
+
+                    <div>
+                      <label htmlFor="quick-notes" className="block text-xs font-semibold text-[var(--ink-secondary)] mb-1">
+                        Notes
+                      </label>
+                      <input
+                        id="quick-notes"
+                        type="text"
+                        value={notes}
+                        onChange={(e) => setNotes(e.target.value)}
+                        placeholder="Short note"
+                        className="w-full min-h-[44px] px-3 py-2.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-base text-[var(--ink-primary)]"
+                      />
+                    </div>
+                  </div>
+                )}
               </div>
 
               <button
                 type="submit"
-                className="w-full py-3 rounded-[14px] bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-ink)] text-sm font-semibold min-h-[46px] transition-colors"
+                className="w-full py-3 rounded-full bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-ink)] text-sm font-semibold min-h-[46px] transition-colors"
               >
-                Save to {qMeta.code} · {qMeta.label}
+                Save task
               </button>
             </form>
           ) : (
@@ -435,7 +477,7 @@ export function QuickAddModal({
                 <>
                   <div>
                     <label htmlFor="ai-nl-input" className="block text-sm font-semibold text-[var(--ink-primary)] mb-1.5">
-                      Speak or type your brain dump
+                      Brain dump
                     </label>
                     <div className="relative">
                       <textarea
@@ -443,12 +485,13 @@ export function QuickAddModal({
                         rows={3}
                         value={aiInput}
                         onChange={(e) => setAiInput(e.target.value)}
-                        placeholder='e.g., "gym at 6, finish DBMS report tomorrow, reply to club email"'
+                        placeholder='Write tasks, separated by commas'
                         className="w-full px-4 py-3 pr-14 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-base text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:outline-none focus:border-[var(--brand-primary)]"
                       />
                       <button
                         type="button"
                         onClick={handleVoiceToggle}
+                        title={isListening ? 'Stop voice' : 'Voice capture'}
                         aria-label={isListening ? 'Stop voice dictation' : 'Start voice dictation'}
                         className={`absolute right-1.5 top-1.5 w-11 h-11 rounded-lg flex items-center justify-center transition-colors ${
                           isListening
@@ -460,8 +503,8 @@ export function QuickAddModal({
                       </button>
                     </div>
                     {isListening && (
-                      <p className="text-xs text-[var(--brand-primary)] mt-1 font-medium">
-                        Listening via browser microphone...
+                      <p className="text-xs text-[var(--brand-accent-ink)] mt-1 font-medium">
+                        Listening...
                       </p>
                     )}
                     {aiError && (
@@ -475,7 +518,7 @@ export function QuickAddModal({
                           }}
                           className="font-bold underline"
                         >
-                          Switch to Fast Entry
+                          Use Fast
                         </button>
                       </div>
                     )}
@@ -485,23 +528,23 @@ export function QuickAddModal({
                     type="button"
                     onClick={handleAiParse}
                     disabled={aiLoading}
-                    className="w-full py-3 rounded-[14px] bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] disabled:opacity-60 text-[var(--brand-primary-ink)] text-sm font-semibold min-h-[46px] transition-colors"
+                    className="w-full py-3 rounded-full bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] disabled:opacity-60 text-[var(--brand-primary-ink)] text-sm font-semibold min-h-[46px] transition-colors"
                   >
-                    {aiLoading ? 'Parsing into quadrants...' : 'Parse Tasks (Preview Before Saving)'}
+                    {aiLoading ? 'Splitting...' : 'Split tasks'}
                   </button>
                 </>
               ) : (
                 <div className="space-y-3">
                   <div className="flex items-center justify-between">
                     <h3 className="text-sm font-bold text-[var(--ink-primary)]">
-                      Confirm Parsed Tasks ({candidates.length})
+                      Review tasks ({candidates.length})
                     </h3>
                     <button
                       type="button"
                       onClick={() => setCandidates(null)}
-                      className="text-xs font-semibold text-[var(--brand-primary)] hover:underline"
+                      className="text-xs font-semibold text-[var(--brand-accent-ink)] hover:underline min-h-[44px] px-1"
                     >
-                      Edit prompt
+                      Edit
                     </button>
                   </div>
 
@@ -529,7 +572,7 @@ export function QuickAddModal({
                               className="flex-1 min-w-0 text-base font-semibold bg-transparent text-[var(--ink-primary)] focus:outline-none min-h-[44px]"
                             />
                             <span className="text-xs font-bold px-2 py-0.5 rounded bg-[var(--bg-surface)] border border-[var(--border-hairline)]">
-                              {q}
+                              {QUADRANT_META[q].label}
                             </span>
                           </div>
                           <div className="flex flex-wrap items-center gap-2 text-xs">
@@ -550,7 +593,7 @@ export function QuickAddModal({
                                   : 'bg-[var(--bg-surface)] border-[var(--border-hairline)] text-[var(--ink-muted)]'
                               }`}
                             >
-                              Urgent: {item.urgent ? 'Yes' : 'No'}
+                              Due soon: {item.urgent ? 'Yes' : 'No'}
                             </button>
                             <button
                               type="button"
@@ -569,7 +612,7 @@ export function QuickAddModal({
                                   : 'bg-[var(--bg-surface)] border-[var(--border-hairline)] text-[var(--ink-muted)]'
                               }`}
                             >
-                              Important: {item.important ? 'Yes' : 'No'}
+                              Matters: {item.important ? 'Yes' : 'No'}
                             </button>
                             <span className="text-[var(--ink-muted)] ml-auto tabular-nums">
                               {item.estimateMin}m
@@ -584,17 +627,17 @@ export function QuickAddModal({
                     <button
                       type="button"
                       onClick={() => setCandidates(null)}
-                      className="px-4 py-3 rounded-xl border border-[var(--border-hairline)] text-xs font-semibold text-[var(--ink-secondary)] min-h-[44px]"
+                      className="px-4 py-3 rounded-full border border-[var(--border-hairline)] text-xs font-semibold text-[var(--ink-secondary)] min-h-[44px]"
                     >
                       Back
                     </button>
                     <button
                       type="button"
                       onClick={handleConfirmCandidates}
-                      className="flex-1 py-3 rounded-[14px] bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-ink)] text-sm font-semibold inline-flex items-center justify-center gap-1.5 min-h-[44px]"
+                      className="flex-1 py-3 rounded-full bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-ink)] text-sm font-semibold inline-flex items-center justify-center gap-1.5 min-h-[44px]"
                     >
                       <Check size={16} />
-                      Confirm &amp; Save Tasks
+                      Save all
                     </button>
                   </div>
                 </div>

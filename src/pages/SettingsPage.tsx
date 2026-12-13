@@ -24,6 +24,7 @@ import {
 } from '../lib/sharedSchemas';
 import { getSupabaseBrowserClient } from '../lib/supabaseClient';
 import { tasksToCsv } from '../lib/rewindLogic';
+import { InfoTip } from '../components/InfoTip';
 import { RewindStoreState, RoutePath } from '../types/rewind';
 import { PasswordField, PasswordStrengthHint } from './LoginPage';
 
@@ -300,17 +301,18 @@ export function SettingsPage({
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
       {/* Left: Profile, Timezone, Theme, Reminders & Quiet Hours */}
       <section className="lg:col-span-7 print:hidden bento-panel p-5 sm:p-6 space-y-6">
-        <div>
-          <h1 className="fluid-h1 font-bold text-[var(--ink-primary)]">Settings &amp; Privacy</h1>
-          <p className="text-sm text-[var(--ink-secondary)] mt-1">
-            Profile, timezone, theme, reminders, quiet hours, exports, and account deletion.
-          </p>
+        <div className="flex items-center gap-2">
+          <h1 className="fluid-h1 font-bold text-[var(--ink-primary)]">Settings</h1>
+          <InfoTip
+            label="Profile settings"
+            text="Timezone controls midnight task rollover. Your data stays private to your account."
+          />
         </div>
 
         <form onSubmit={handleSaveProfile} className="space-y-4">
           <div>
             <label htmlFor="settings-name" className="block text-sm font-semibold mb-1.5">
-              Display Name
+              Name
             </label>
             <input
               id="settings-name"
@@ -344,7 +346,7 @@ export function SettingsPage({
 
             <div>
               <label htmlFor="settings-timezone" className="block text-sm font-semibold mb-1.5">
-                Timezone (for midnight carry-over)
+                Timezone
               </label>
               <select
                 id="settings-timezone"
@@ -364,7 +366,7 @@ export function SettingsPage({
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
               <label htmlFor="settings-reminder" className="block text-xs font-semibold mb-1">
-                Night Review Reminder
+                Review time
               </label>
               <input
                 id="settings-reminder"
@@ -376,7 +378,7 @@ export function SettingsPage({
             </div>
             <div>
               <label htmlFor="settings-quiet-start" className="block text-xs font-semibold mb-1">
-                Quiet Hours Start
+                Quiet start
               </label>
               <input
                 id="settings-quiet-start"
@@ -388,7 +390,7 @@ export function SettingsPage({
             </div>
             <div>
               <label htmlFor="settings-quiet-end" className="block text-xs font-semibold mb-1">
-                Quiet Hours End
+                Quiet end
               </label>
               <input
                 id="settings-quiet-end"
@@ -403,13 +405,14 @@ export function SettingsPage({
           <div className="flex items-center gap-3 pt-1">
             <button
               type="submit"
+              aria-label="Save profile"
               className="px-5 py-2.5 rounded-[14px] bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-ink)] text-sm font-semibold min-h-[44px]"
             >
-              Save Profile
+              Save
             </button>
             {saved && (
               <span className="inline-flex items-center gap-1 text-xs font-semibold text-[var(--success-ink)]">
-                <Check size={15} />
+                <Check size={15} aria-hidden="true" />
                 Saved
               </span>
             )}
@@ -419,9 +422,9 @@ export function SettingsPage({
         <div className="pt-5 border-t border-[var(--border-hairline)] space-y-3">
           <div className="flex items-center justify-between gap-3">
             <div>
-              <p className="text-sm font-semibold text-[var(--ink-primary)]">Browser Reminders</p>
+              <p className="text-sm font-semibold text-[var(--ink-primary)]">Reminders</p>
               <p className="text-xs text-[var(--ink-muted)]">
-                Evening nudge for your 30-second Night Review (muted during quiet hours).
+                Evening review nudge.
               </p>
             </div>
             <button
@@ -429,17 +432,17 @@ export function SettingsPage({
               onClick={handleTogglePush}
               className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-xs font-semibold min-h-[44px] shrink-0"
             >
-              <Bell size={14} />
-              {state.profile.pushEnabled ? 'Enabled' : 'Enable Notifications'}
+              <Bell size={14} aria-hidden="true" />
+              {state.profile.pushEnabled ? 'Enabled' : 'Enable'}
             </button>
           </div>
           {pushStatus && <p className="text-xs text-[var(--ink-secondary)]">{pushStatus}</p>}
         </div>
       </section>
 
-      {/* Right: Export, Install-as-App Help & Account Deletion */}
+      {/* Right: Export, Install & Account */}
       <aside className="lg:col-span-5 print:hidden bento-panel p-5 sm:p-6 space-y-5">
-        <h2 className="text-base font-bold text-[var(--ink-primary)]">Export &amp; App Install</h2>
+        <h2 className="text-base font-bold text-[var(--ink-primary)]">Data &amp; account</h2>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
           <button
@@ -447,7 +450,7 @@ export function SettingsPage({
             onClick={handleExportCsv}
             className="flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-[14px] border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-xs font-semibold min-h-[44px] hover:border-[var(--brand-primary)]"
           >
-            <FileSpreadsheet size={15} />
+            <FileSpreadsheet size={15} aria-hidden="true" />
             Export CSV
           </button>
 
@@ -456,28 +459,28 @@ export function SettingsPage({
             onClick={() => window.print()}
             className="flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-[14px] border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-xs font-semibold min-h-[44px] hover:border-[var(--brand-primary)]"
           >
-            <Printer size={15} />
+            <Printer size={15} aria-hidden="true" />
             Export PDF
           </button>
         </div>
 
         {/* Install-as-App Help */}
-        <div className="rounded-[18px] bg-[var(--bg-subtle)] border border-[var(--border-hairline)] p-4 space-y-2">
+        <div className="rounded-[18px] bg-[var(--bg-subtle)] border border-[var(--border-hairline)] p-4 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2 text-xs font-bold text-[var(--ink-primary)]">
-            <Smartphone size={15} className="text-[var(--brand-accent-ink)]" />
-            Install REWIND as an App (PWA)
+            <Smartphone size={15} className="text-[var(--brand-accent-ink)]" aria-hidden="true" />
+            <span>Install app</span>
+            <InfoTip
+              label="PWA install"
+              text="Desktop: click Install in the address bar. iOS: Share → Add to Home Screen."
+            />
           </div>
-          <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">
-            On Chrome/Edge desktop, click the install icon in the address bar. On iOS Safari, tap
-            Share → Add to Home Screen. Works offline and syncs on reconnect.
-          </p>
           {deferredInstall && (
             <button
               type="button"
               onClick={handleInstallPwa}
               className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[var(--brand-primary-soft)] text-[var(--brand-accent-ink)] text-xs font-semibold min-h-[44px]"
             >
-              Install Now
+              Install
             </button>
           )}
         </div>
@@ -486,66 +489,63 @@ export function SettingsPage({
           <button
             type="button"
             onClick={() => onNavigate('/privacy')}
-            className="inline-flex items-center gap-1 font-semibold text-[var(--brand-accent-ink)] hover:underline"
+            className="inline-flex items-center gap-1 font-semibold text-[var(--brand-accent-ink)] hover:underline min-h-[44px]"
           >
-            <Shield size={13} />
-            Privacy (DPDP)
+            <Shield size={13} aria-hidden="true" />
+            Privacy
           </button>
-          <button type="button" onClick={() => onNavigate('/terms')} className="text-[var(--ink-secondary)] hover:underline">
+          <button type="button" onClick={() => onNavigate('/terms')} className="text-[var(--ink-secondary)] hover:underline min-h-[44px]">
             Terms
           </button>
-          <button type="button" onClick={() => onNavigate('/help')} className="text-[var(--ink-secondary)] hover:underline">
-            Help &amp; FAQ
+          <button type="button" onClick={() => onNavigate('/help')} className="text-[var(--ink-secondary)] hover:underline min-h-[44px]">
+            Help
           </button>
-          <button type="button" onClick={() => onNavigate('/changelog')} className="text-[var(--ink-secondary)] hover:underline">
+          <button type="button" onClick={() => onNavigate('/changelog')} className="text-[var(--ink-secondary)] hover:underline min-h-[44px]">
             Changelog
           </button>
         </div>
 
         <div className="space-y-5 pt-3 border-t border-[var(--border-hairline)]">
           <div>
-            <h3 className="text-sm font-bold text-[var(--ink-primary)]">Account &amp; Security</h3>
-            <p className="text-xs text-[var(--ink-muted)] mt-0.5">
-              Signed in as{' '}
-              <span className="font-semibold text-[var(--ink-primary)]">
-                {state.profile.email || 'Active account'}
-              </span>
+            <h3 className="text-sm font-bold text-[var(--ink-primary)]">Account</h3>
+            <p className="text-xs text-[var(--ink-muted)] mt-0.5 truncate">
+              {state.profile.email || 'Signed in'}
             </p>
           </div>
 
           {/* Change Password */}
           <form onSubmit={handleChangePassword} className="space-y-3 p-4 rounded-[18px] bg-[var(--bg-subtle)] border border-[var(--border-hairline)]">
             <div className="flex items-center gap-2 text-xs font-bold text-[var(--ink-primary)]">
-              <KeyRound size={14} className="text-[var(--brand-accent-ink)]" />
-              Change Password
+              <KeyRound size={14} className="text-[var(--brand-accent-ink)]" aria-hidden="true" />
+              Password
             </div>
             <PasswordField
               id="settings-current-password"
-              label="Current Password"
+              label="Current"
               value={currentPassword}
               onChange={setCurrentPassword}
               autoComplete="current-password"
-              placeholder="Enter current password"
+              placeholder="Current password"
             />
             <div>
               <PasswordField
                 id="settings-new-password"
-                label="New Password"
+                label="New"
                 value={newPassword}
                 onChange={setNewPassword}
                 autoComplete="new-password"
-                placeholder="At least 8 characters"
+                placeholder="8+ characters"
                 describedBy="settings-password-strength"
               />
               <PasswordStrengthHint id="settings-password-strength" password={newPassword} />
             </div>
             <PasswordField
               id="settings-confirm-password"
-              label="Confirm New Password"
+              label="Confirm"
               value={confirmNewPassword}
               onChange={setConfirmNewPassword}
               autoComplete="new-password"
-              placeholder="Re-enter new password"
+              placeholder="Repeat password"
             />
             {pwdMsg && (
               <p
@@ -562,19 +562,19 @@ export function SettingsPage({
               disabled={pwdSaving}
               className="px-4 py-2.5 rounded-[14px] bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] disabled:opacity-60 text-[var(--brand-primary-ink)] text-xs font-semibold min-h-[44px]"
             >
-              {pwdSaving ? 'Updating...' : 'Update Password'}
+              {pwdSaving ? 'Saving...' : 'Update password'}
             </button>
           </form>
 
           {/* Change Email */}
           <form onSubmit={handleChangeEmail} className="space-y-3 p-4 rounded-[18px] bg-[var(--bg-subtle)] border border-[var(--border-hairline)]">
             <div className="flex items-center gap-2 text-xs font-bold text-[var(--ink-primary)]">
-              <Mail size={14} className="text-[var(--brand-accent-ink)]" />
-              Change Email Address
+              <Mail size={14} className="text-[var(--brand-accent-ink)]" aria-hidden="true" />
+              Email
             </div>
             <div>
               <label htmlFor="settings-new-email" className="block text-xs font-semibold mb-1">
-                New Email Address
+                New email
               </label>
               <input
                 id="settings-new-email"
@@ -588,11 +588,11 @@ export function SettingsPage({
             </div>
             <PasswordField
               id="settings-email-password"
-              label="Current Password"
+              label="Password"
               value={emailPassword}
               onChange={setEmailPassword}
               autoComplete="current-password"
-              placeholder="Confirm with current password"
+              placeholder="Current password"
             />
             {emailMsg && (
               <p
@@ -609,7 +609,7 @@ export function SettingsPage({
               disabled={emailSaving}
               className="px-4 py-2.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] hover:border-[var(--brand-primary)] disabled:opacity-60 text-xs font-semibold min-h-[44px]"
             >
-              {emailSaving ? 'Saving...' : 'Update Email'}
+              {emailSaving ? 'Saving...' : 'Update email'}
             </button>
           </form>
 
@@ -620,16 +620,18 @@ export function SettingsPage({
               onClick={onLogout}
               className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-[var(--border-hairline)] text-xs font-semibold text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] min-h-[44px]"
             >
-              <LogOut size={14} />
-              Sign Out
+              <LogOut size={14} aria-hidden="true" />
+              Sign out
             </button>
             <button
               type="button"
               onClick={onLogoutAll}
+              aria-label="Sign out of all devices"
+              title="Sign out of all devices"
               className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-[var(--border-hairline)] text-xs font-semibold text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] min-h-[44px]"
             >
-              <LogOut size={14} />
-              Sign Out All Devices
+              <LogOut size={14} aria-hidden="true" />
+              End all
             </button>
           </div>
         </div>
@@ -641,20 +643,21 @@ export function SettingsPage({
               onClick={() => setConfirmDelete(true)}
               className="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-[var(--q1-bg)] border border-[var(--q1-border)] text-[var(--q1-ink)] text-xs font-semibold min-h-[44px]"
             >
-              <Trash2 size={15} />
-              Delete Account &amp; All Data
+              <Trash2 size={15} aria-hidden="true" />
+              Delete account
             </button>
           ) : (
             <form
               onSubmit={handleConfirmDeleteAccount}
               className="p-4 rounded-xl bg-[var(--q1-bg)] border border-[var(--q1-border)] space-y-3"
             >
-              <p className="text-xs font-semibold text-[var(--q1-ink)]">
-                This permanently erases all tasks, habits, sleep logs, goals, reviews, and focus logs.
+              <p className="text-sm font-bold text-[var(--q1-ink)]">Delete account?</p>
+              <p className="text-xs text-[var(--q1-ink)]">
+                All data is removed.
               </p>
               <div>
                 <label htmlFor="delete-account-confirm" className="block text-xs font-semibold mb-1 text-[var(--q1-ink)]">
-                  Type your email ({state.profile.email || 'account email'}) or current password to confirm
+                  Type email or password
                 </label>
                 <input
                   id="delete-account-confirm"
@@ -662,7 +665,7 @@ export function SettingsPage({
                   required
                   value={deleteConfirmationText}
                   onChange={(e) => setDeleteConfirmationText(e.target.value)}
-                  placeholder={state.profile.email || 'Enter email or password'}
+                  placeholder={state.profile.email || 'Email or password'}
                   className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--q1-border)] bg-[var(--bg-surface)] text-base min-h-[44px]"
                 />
               </div>
@@ -673,13 +676,6 @@ export function SettingsPage({
               )}
               <div className="flex gap-2">
                 <button
-                  type="submit"
-                  disabled={deletingAccount || !deleteConfirmationText.trim()}
-                  className="px-4 py-2 rounded-lg bg-red-600 disabled:opacity-60 text-white text-xs font-semibold min-h-[44px]"
-                >
-                  {deletingAccount ? 'Deleting...' : 'Confirm Delete'}
-                </button>
-                <button
                   type="button"
                   onClick={() => {
                     setConfirmDelete(false);
@@ -689,6 +685,13 @@ export function SettingsPage({
                   className="px-4 py-2 rounded-lg bg-[var(--bg-surface)] text-xs font-semibold min-h-[44px]"
                 >
                   Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={deletingAccount || !deleteConfirmationText.trim()}
+                  className="px-4 py-2 rounded-lg bg-red-600 disabled:opacity-60 text-white text-xs font-semibold min-h-[44px]"
+                >
+                  {deletingAccount ? 'Deleting...' : 'Delete'}
                 </button>
               </div>
             </form>

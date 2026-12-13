@@ -144,12 +144,12 @@ test.describe('Responsive Layout, Touch Targets & Visual Integrity', () => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto('/signup');
     await page.getByLabel('Name').fill('Responsive Tester');
-    await page.getByLabel('Email Address').fill(`resp.${unique}@university.edu`);
+    await page.getByLabel('Email').fill(`resp.${unique}@university.edu`);
     await page.getByLabel('Password', { exact: true }).fill('calm planning session 2026');
-    await page.getByLabel('Confirm Password', { exact: true }).fill('calm planning session 2026');
-    await page.getByRole('button', { name: 'Create Account' }).click();
+    await page.getByLabel('Confirm', { exact: true }).fill('calm planning session 2026');
+    await page.getByRole('button', { name: 'Sign up' }).click();
     await expect(page).toHaveURL(/\/welcome$/);
-    await page.getByRole('button', { name: 'Skip for now' }).click();
+    await page.getByRole('button', { name: 'Skip' }).click();
     await expect(page).toHaveURL(/\/today$/);
 
     // Add a task with a long unspaced token to stress line wrapping at 320px
@@ -206,20 +206,20 @@ test.describe('Responsive Layout, Touch Targets & Visual Integrity', () => {
       await expect(bottomNav.getByRole('button', { name: label })).toBeVisible();
     }
 
-    // Open More sheet -> body scroll locked -> navigate to Planner
+    // Open More sheet -> body scroll locked -> navigate to Plan
     await bottomNav.getByRole('button', { name: 'More' }).click();
-    await expect(page.getByRole('dialog', { name: 'More Workspace Views' })).toBeVisible();
+    await expect(page.getByRole('dialog', { name: 'More views' })).toBeVisible();
     await expect(page.evaluate(() => document.body.style.overflow)).resolves.toBe('hidden');
-    await page.getByRole('button', { name: 'Planner' }).click();
+    await page.getByRole('button', { name: 'Plan', exact: true }).click();
     await expect(page).toHaveURL(/\/plan$/);
     await expect(page.evaluate(() => document.body.style.overflow)).resolves.toBe('');
 
     // Open Quick Add modal -> bottom sheet fits & locks scroll -> Escape closes
     await page.getByRole('button', { name: 'Quick Add', exact: true }).click();
-    await expect(page.getByRole('dialog', { name: 'Add Task' })).toBeVisible();
+    await expect(page.getByRole('dialog', { name: 'Add task' })).toBeVisible();
     await expect(page.evaluate(() => document.body.style.overflow)).resolves.toBe('hidden');
     await page.keyboard.press('Escape');
-    await expect(page.getByRole('dialog', { name: 'Add Task' })).toBeHidden();
+    await expect(page.getByRole('dialog', { name: 'Add task' })).toBeHidden();
 
     // Switch to dark mode & verify no overflow at 320px
     await page.setViewportSize({ width: 320, height: 640 });

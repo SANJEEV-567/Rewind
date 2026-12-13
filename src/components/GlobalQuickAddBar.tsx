@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { Check, Mic, MicOff, Plus, Sparkles, X } from 'lucide-react';
 import { parseTasksAiApi } from '../lib/apiClient';
-import { computeQuadrant, isDueWithin48Hours } from '../lib/rewindLogic';
+import { computeQuadrant, isDueWithin48Hours, QUADRANT_META } from '../lib/rewindLogic';
 import { ParsedTaskCandidate } from '../types/rewind';
 
 interface SpeechRecognitionInstanceLike {
@@ -121,7 +121,7 @@ export function GlobalQuickAddBar({
           notes: '',
         }))
       );
-      setNotice('AI unavailable — split locally. Confirm quadrant placement below.');
+      setNotice('AI unavailable. Check below to save.');
     } finally {
       setLoading(false);
     }
@@ -159,12 +159,13 @@ export function GlobalQuickAddBar({
             value={input}
             onChange={(e) => setInput(e.target.value)}
             aria-label="Global quick-add bar"
-            placeholder='Type naturally: "gym at 6, call mom, finish report" (or press N)'
+            placeholder='Add task or split with commas (N)'
             className="w-full pl-3.5 pr-12 py-2 rounded-[14px] border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-base text-[var(--ink-primary)] placeholder:text-[var(--ink-muted)] focus:outline-none focus:border-[var(--brand-primary)] min-h-[44px]"
           />
           <button
             type="button"
             onClick={handleVoice}
+            title={listening ? 'Stop voice' : 'Voice add'}
             aria-label={listening ? 'Stop voice capture' : 'Voice quick add'}
             className={`absolute right-0.5 top-1/2 -translate-y-1/2 w-11 h-11 rounded-[12px] flex items-center justify-center ${
               listening
@@ -202,7 +203,7 @@ export function GlobalQuickAddBar({
         <div className="rounded-xl bg-[var(--bg-subtle)] border border-[var(--border-hairline)] p-3 space-y-2.5">
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs font-bold text-[var(--ink-primary)]">
-              Confirm before saving ({candidates.length})
+              Save tasks ({candidates.length})
             </span>
             <button
               type="button"
@@ -241,7 +242,7 @@ export function GlobalQuickAddBar({
                           : 'bg-[var(--bg-subtle)] border-[var(--border-hairline)] text-[var(--ink-muted)]'
                       }`}
                     >
-                      Urgent: {item.urgent ? 'Yes' : 'No'}
+                      Due soon: {item.urgent ? 'Yes' : 'No'}
                     </button>
                     <button
                       type="button"
@@ -260,10 +261,10 @@ export function GlobalQuickAddBar({
                           : 'bg-[var(--bg-subtle)] border-[var(--border-hairline)] text-[var(--ink-muted)]'
                       }`}
                     >
-                      Important: {item.important ? 'Yes' : 'No'}
+                      Matters: {item.important ? 'Yes' : 'No'}
                     </button>
                     <span className="px-2 py-1 rounded bg-[var(--bg-subtle)] font-bold">
-                      {q}
+                      {QUADRANT_META[q].label}
                     </span>
                   </div>
                 </div>
@@ -276,8 +277,8 @@ export function GlobalQuickAddBar({
               onClick={handleConfirm}
               className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-ink)] text-xs font-semibold min-h-[44px]"
             >
-              <Check size={14} />
-              Confirm &amp; Save
+              <Check size={14} aria-hidden="true" />
+              Save
             </button>
           </div>
         </div>

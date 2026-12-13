@@ -10,24 +10,24 @@ interface HelpPageProps {
 
 const FAQS = [
   {
-    q: 'Why does Today only show 3 Q1 tasks by default?',
-    a: 'Showing 10 urgent tasks creates crisis paralysis. REWIND caps Q1 at 3 items by default (expandable anytime) while keeping your Q2 scheduled work front and center.',
+    q: 'Why max 3 Do now tasks?',
+    a: 'Fewer urgent items prevent overload while highlighting Plan it work.',
   },
   {
-    q: 'How does 48-hour auto-urgency work?',
-    a: 'Any active task with a due timestamp within 48 hours automatically becomes Urgent so deadlines do not surprise you the night before.',
+    q: 'How does auto Due soon work?',
+    a: 'Tasks due within 48h mark Due soon automatically.',
   },
   {
-    q: 'Do missed days reset my habit streak to zero?',
-    a: 'No. REWIND uses forgiving streaks: missing one busy day leaves your streak intact. Only two consecutive missed days break a streak.',
+    q: 'What if I take a rest day?',
+    a: 'Rest days pause streaks cleanly; only two consecutive rest days reset.',
   },
   {
-    q: 'What happens to unfinished tasks at midnight?',
-    a: 'Unfinished past-due tasks automatically roll forward into today labeled "Carried over" — never "failed". Completing your Night Review also carries them cleanly.',
+    q: 'What happens to unfinished tasks?',
+    a: 'They roll forward gently at midnight labeled Moved tomorrow.',
   },
   {
-    q: 'Does REWIND work offline or without AI?',
-    a: 'Yes. Offline edits queue safely in IndexedDB and sync on reconnect without duplicates. Fast Entry (title + Urgent/Important toggles) works completely offline and with AI turned off.',
+    q: 'Does it work offline?',
+    a: 'Yes. Edits queue locally in IndexedDB and sync on reconnect.',
   },
 ];
 
@@ -38,9 +38,9 @@ export function HelpPage({ onNavigate, onOpenFeedback }: HelpPageProps) {
     <div className="space-y-6">
       <section className="bento-panel p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="fluid-h1 font-bold text-[var(--ink-primary)]">Help &amp; FAQ</h1>
-          <p className="text-sm text-[var(--ink-secondary)] mt-1">
-            Learn the Eisenhower workflow, keyboard shortcuts, and offline sync behavior.
+          <h1 className="fluid-h1 font-bold text-[var(--ink-primary)]">Help</h1>
+          <p className="text-xs text-[var(--ink-secondary)] mt-0.5">
+            Guides, shortcuts, and answers.
           </p>
         </div>
 
@@ -50,51 +50,58 @@ export function HelpPage({ onNavigate, onOpenFeedback }: HelpPageProps) {
             onClick={() => setExplainerOpen(true)}
             className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-xs font-semibold text-[var(--brand-accent-ink)] min-h-[44px]"
           >
-            <HelpCircle size={15} />
-            Interactive Quadrant Guide
+            <HelpCircle size={15} aria-hidden="true" />
+            Guide
           </button>
           <button
             type="button"
             onClick={onOpenFeedback}
             className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-[var(--brand-primary)] text-[var(--brand-primary-ink)] text-xs font-semibold min-h-[44px]"
           >
-            <MessageSquarePlus size={15} />
-            Report Bug / Feedback
+            <MessageSquarePlus size={15} aria-hidden="true" />
+            Feedback
           </button>
         </div>
       </section>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        <section className="lg:col-span-8 bento-panel p-5 sm:p-6 space-y-4">
-          <h2 className="text-base font-bold text-[var(--ink-primary)]">Frequently Asked Questions</h2>
-          <div className="space-y-3">
+        <section className="lg:col-span-8 bento-panel p-5 sm:p-6 space-y-3">
+          <h2 className="text-base font-bold text-[var(--ink-primary)]">FAQ</h2>
+          <div className="space-y-2.5">
             {FAQS.map((item) => (
-              <div
+              <details
                 key={item.q}
-                className="p-4 rounded-[18px] bg-[var(--bg-subtle)] border border-[var(--border-hairline)] space-y-1.5"
+                className="p-4 rounded-[18px] bg-[var(--bg-subtle)] border border-[var(--border-hairline)] group"
               >
-                <h3 className="text-sm font-bold text-[var(--ink-primary)]">{item.q}</h3>
-                <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">{item.a}</p>
-              </div>
+                <summary className="text-sm font-bold text-[var(--ink-primary)] cursor-pointer list-none flex items-center justify-between gap-2 min-h-[32px]">
+                  <span>{item.q}</span>
+                  <span className="text-xs font-semibold text-[var(--brand-accent-ink)] shrink-0">
+                    Learn more
+                  </span>
+                </summary>
+                <p className="text-xs text-[var(--ink-secondary)] leading-relaxed mt-2">
+                  {item.a}
+                </p>
+              </details>
             ))}
           </div>
         </section>
 
         <aside className="lg:col-span-4 bento-panel p-5 sm:p-6 space-y-4">
-          <h2 className="text-base font-bold text-[var(--ink-primary)]">Shortcuts &amp; Support</h2>
+          <h2 className="text-base font-bold text-[var(--ink-primary)]">Shortcuts</h2>
           <ul className="text-xs text-[var(--ink-secondary)] space-y-2">
-            <li><strong className="text-[var(--ink-primary)]">N</strong> — Open Quick Add anywhere</li>
-            <li><strong className="text-[var(--ink-primary)]">/</strong> — Focus task search</li>
-            <li><strong className="text-[var(--ink-primary)]">1–4</strong> — Jump to Matrix Q1–Q4</li>
-            <li><strong className="text-[var(--ink-primary)]">Swipe right</strong> — Complete task on touch</li>
+            <li><strong className="text-[var(--ink-primary)]">N</strong> — Add task</li>
+            <li><strong className="text-[var(--ink-primary)]">/</strong> — Search</li>
+            <li><strong className="text-[var(--ink-primary)]">1–4</strong> — Priority box</li>
+            <li><strong className="text-[var(--ink-primary)]">Swipe</strong> — Complete task</li>
           </ul>
 
           <div className="pt-3 border-t border-[var(--border-hairline)] space-y-2 text-xs">
             <a
-              href="mailto:support@rewindplanner.app"
+              href="mailto:sanjeevkumarxcg@gmail.com"
               className="inline-flex items-center gap-1.5 font-semibold text-[var(--brand-accent-ink)] hover:underline min-h-[44px]"
             >
-              <Mail size={14} />
+              <Mail size={14} aria-hidden="true" />
               support@rewindplanner.app
             </a>
             <div className="flex flex-wrap gap-2 pt-1 text-[var(--ink-muted)]">
@@ -102,7 +109,7 @@ export function HelpPage({ onNavigate, onOpenFeedback }: HelpPageProps) {
                 Changelog
               </button>
               <button type="button" onClick={() => onNavigate('/privacy')} className="min-w-[44px] min-h-[44px] px-2 hover:underline">
-                Privacy Policy
+                Privacy
               </button>
               <button type="button" onClick={() => onNavigate('/terms')} className="min-w-[44px] min-h-[44px] px-2 hover:underline">
                 Terms

@@ -1,4 +1,5 @@
 import { ArrowRight, BookOpen, Compass, Flame, Moon, Target } from 'lucide-react';
+import { InfoTip } from '../components/InfoTip';
 import { calculateForgivingStreak, calculateLoggedMinutes, computeRealInsights } from '../lib/rewindLogic';
 import { RewindStoreState, RoutePath } from '../types/rewind';
 
@@ -29,14 +30,13 @@ export function InsightsPage({ state, onNavigate }: InsightsPageProps) {
 
   return (
     <div className="space-y-5">
-      <section className="bento-panel p-5 sm:p-6 space-y-2">
-        <div className="flex items-center gap-2">
-          <Compass size={20} className="text-[var(--brand-accent-ink)]" />
-          <h1 className="fluid-h1 font-bold text-[var(--ink-primary)]">Life Balance &amp; Insights</h1>
-        </div>
-        <p className="text-sm text-[var(--ink-secondary)]">
-          Computed strictly from your real logs — sleep, health, study, and personal goals side by side.
-        </p>
+      <section className="bento-panel p-5 sm:p-6 flex items-center gap-2">
+        <Compass size={20} className="text-[var(--brand-accent-ink)]" aria-hidden="true" />
+        <h1 className="fluid-h1 font-bold text-[var(--ink-primary)]">Insights</h1>
+        <InfoTip
+          label="Real data only"
+          text="Calculated strictly from your sleep, habits, focus, and review logs."
+        />
       </section>
 
       {/* Side-by-side Life Balance Strip */}
@@ -44,72 +44,70 @@ export function InsightsPage({ state, onNavigate }: InsightsPageProps) {
         <div className="rounded-[22px] bg-[var(--lavender-bg)] border border-[var(--lavender-border)] text-[var(--lavender-card-ink)] p-5 space-y-1.5">
           <div className="flex items-center justify-between text-xs font-semibold opacity-85">
             <span>Sleep</span>
-            <Moon size={15} />
+            <Moon size={15} aria-hidden="true" />
           </div>
           <p className="text-2xl font-bold tabular-nums">
-            {avgSleepHours ? `${avgSleepHours}h avg` : 'No logs'}
+            {avgSleepHours ? `${avgSleepHours}h` : '—'}
           </p>
           <button
             type="button"
             onClick={() => onNavigate('/habits')}
             className="min-h-[44px] text-xs font-bold hover:underline inline-flex items-center gap-1"
           >
-            Log sleep <ArrowRight size={12} />
+            Log sleep <ArrowRight size={12} aria-hidden="true" />
           </button>
         </div>
 
         <div className="bento-card p-5 space-y-1.5">
           <div className="flex items-center justify-between text-xs font-semibold text-[var(--ink-muted)]">
-            <span>Health &amp; Habits</span>
-            <Flame size={15} className="text-amber-500" />
+            <span>Habits</span>
+            <Flame size={15} className="text-amber-500" aria-hidden="true" />
           </div>
           <p className="text-2xl font-bold tabular-nums text-[var(--ink-primary)]">
-            {bestStreak}d top streak
+            {bestStreak}d
           </p>
-          <p className="text-xs text-[var(--ink-muted)]">{state.habits.length} habits active</p>
+          <p className="text-xs text-[var(--ink-muted)]">{state.habits.length} active</p>
         </div>
 
         <div className="rounded-[22px] bg-[var(--mint-bg)] border border-[var(--mint-border)] text-[var(--mint-ink)] p-5 space-y-1.5">
           <div className="flex items-center justify-between text-xs font-semibold opacity-85">
-            <span>Study &amp; Work</span>
-            <BookOpen size={15} />
+            <span>Focus</span>
+            <BookOpen size={15} aria-hidden="true" />
           </div>
           <p className="text-2xl font-bold tabular-nums">
-            {studyDone} done · {focusMins}m
+            {studyDone} · {focusMins}m
           </p>
-          <p className="text-xs opacity-85">Total tasks &amp; focus logged</p>
+          <p className="text-xs opacity-85">Done &amp; logged</p>
         </div>
 
         <div className="bento-card p-5 space-y-1.5">
           <div className="flex items-center justify-between text-xs font-semibold text-[var(--ink-muted)]">
-            <span>Personal Goals</span>
-            <Target size={15} className="text-[var(--brand-accent-ink)]" />
+            <span>Goals</span>
+            <Target size={15} className="text-[var(--brand-accent-ink)]" aria-hidden="true" />
           </div>
           <p className="text-2xl font-bold tabular-nums text-[var(--ink-primary)]">
-            {state.goals.length} active
+            {state.goals.length}
           </p>
           <button
             type="button"
             onClick={() => onNavigate('/goals')}
             className="min-h-[44px] text-xs font-semibold text-[var(--brand-accent-ink)] hover:underline inline-flex items-center gap-1"
           >
-            Manage goals <ArrowRight size={12} />
+            Manage <ArrowRight size={12} aria-hidden="true" />
           </button>
         </div>
       </div>
 
-      {/* Real-Data Pattern Cards (never invented) */}
+      {/* Real-Data Pattern Cards */}
       <section className="bento-panel p-5 sm:p-6 space-y-4">
-        <h2 className="text-base font-bold text-[var(--ink-primary)]">Real-Data Pattern Cards</h2>
+        <h2 className="text-base font-bold text-[var(--ink-primary)]">Patterns</h2>
         {!insights.enoughData ? (
-          <div className="rounded-[18px] bg-[var(--bg-subtle)]/50 border border-dashed border-[var(--border-hairline)] p-6 text-center space-y-2">
+          <div className="rounded-[18px] bg-[var(--bg-subtle)]/50 border border-dashed border-[var(--border-hairline)] p-6 text-center space-y-1.5">
             <p className="text-sm font-bold text-[var(--ink-primary)]">
-              Not enough data yet ({insights.daysTracked}/{insights.requiredDays} days tracked)
+              Not enough data yet
             </p>
-            <p className="text-xs text-[var(--ink-secondary)] max-w-md mx-auto">
-              REWIND never invents fake patterns. Keep logging sleep, tasks, and night reviews for{' '}
-              {Math.max(1, insights.requiredDays - insights.daysTracked)} more day(s) to unlock
-              personalized correlations.
+            <p className="text-xs text-[var(--ink-secondary)]">
+              Keep logging, patterns show after 2 weeks.
             </p>
           </div>
         ) : (

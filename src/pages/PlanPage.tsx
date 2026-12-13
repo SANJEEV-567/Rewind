@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
-import { CalendarClock, Clock, Lightbulb, Sparkles, X } from 'lucide-react';
+import { CalendarClock, Clock, Lightbulb, Pencil, Sparkles, X } from 'lucide-react';
+import { InfoTip } from '../components/InfoTip';
 import { StatBar } from '../components/StatBar';
-import { computeEstimateAccuracy, computeOverloadSummary } from '../lib/rewindLogic';
+import { computeEstimateAccuracy, computeOverloadSummary, QUADRANT_META } from '../lib/rewindLogic';
 import { RewindStoreState, RoutePath, Task } from '../types/rewind';
 
 const TIME_SLOTS = [
@@ -26,6 +27,7 @@ interface PlanPageProps {
   onAssignSlot: (taskId: string, slot: string | null) => void;
   onUpdateEstimate: (taskId: string, estimateMin: number) => void;
   onUpdateAvailableHours: (hours: number) => void;
+  onEditTask: (task: Task) => void;
   onNavigate: (route: RoutePath) => void;
 }
 
@@ -34,6 +36,7 @@ export function PlanPage({
   onAssignSlot,
   onUpdateEstimate,
   onUpdateAvailableHours,
+  onEditTask,
   onNavigate,
 }: PlanPageProps) {
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
@@ -79,20 +82,19 @@ export function PlanPage({
       {/* Header + Planned vs Available Hours */}
       <section className="bento-panel p-5 sm:p-6 space-y-4">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div>
-            <div className="flex items-center gap-2">
-              <CalendarClock size={20} className="text-[var(--brand-accent-ink)]" />
-              <h1 className="fluid-h1 font-bold text-[var(--ink-primary)]">Day Planner &amp; Time Blocks</h1>
-            </div>
-            <p className="text-sm text-[var(--ink-secondary)] mt-1">
-              Drag tasks (or tap a task then tap a slot) to map realistic hours for today.
-            </p>
+          <div className="flex items-center gap-2">
+            <CalendarClock size={20} className="text-[var(--brand-accent-ink)]" aria-hidden="true" />
+            <h1 className="fluid-h1 font-bold text-[var(--ink-primary)]">Plan</h1>
+            <InfoTip
+              label="Scheduling guide"
+              text="Drag a task onto a time slot, or tap a task then tap a slot."
+            />
           </div>
 
           <div className="flex flex-wrap items-center gap-4">
             <div>
               <label htmlFor="plan-avail-hours" className="block text-xs font-semibold text-[var(--ink-secondary)] mb-1">
-                Available Focus Hours
+                Daily hours
               </label>
               <select
                 id="plan-avail-hours"
@@ -102,14 +104,14 @@ export function PlanPage({
               >
                 {[3, 4, 5, 6, 8, 10, 12].map((h) => (
                   <option key={h} value={h}>
-                    {h}h available
+                    {h}h
                   </option>
                 ))}
               </select>
             </div>
             <div className="w-full sm:w-56">
               <StatBar
-                label="Planned vs Available"
+                label="Capacity"
                 valueText={`${plannedHours}h / ${availableHours}h`}
                 percentage={fillPct}
                 accentColor={overload.isOverloaded ? 'var(--q1-accent)' : undefined}
@@ -120,7 +122,7 @@ export function PlanPage({
 
         {overload.isOverloaded && (
           <div className="rounded-[16px] bg-[var(--q3-bg)] border border-[var(--q3-border)] p-3.5 text-xs font-semibold text-[var(--q3-ink)]">
-            You planned {plannedHours}h in a {availableHours}h day. Move Q3/Q4 tasks out or increase your buffer.
+            {plannedHours}h planned in {availableHours}h. Move low-priority tasks.
           </div>
         )}
 
@@ -128,10 +130,8 @@ export function PlanPage({
         {estimateInsight && (
           <div className="rounded-[16px] bg-[var(--q2-bg)] border border-[var(--q2-border)] p-4 flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2.5 text-xs text-[var(--q2-ink)]">
-              <Lightbulb size={17} className="shrink-0" />
-              <span>
-                <strong>Estimate calibration:</strong> {estimateInsight.suggestionText}
-              </span>
+              <Lightbulb size={17} className="shrink-0" aria-hidden="true" />
+              <span>{estimateInsight.suggestionText}</span>
             </div>
             {estimateInsight.averageRatio >= 1.25 && unscheduled.length > 0 && (
               <button
@@ -139,8 +139,8 @@ export function PlanPage({
                 onClick={applySuggestedMultiplier}
                 className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-full bg-[var(--brand-primary)] text-[var(--brand-primary-ink)] text-xs font-semibold min-h-[44px]"
               >
-                <Sparkles size={13} />
-                Adjust unscheduled estimates
+                <Sparkles size={13} aria-hidden="true" />
+                Adjust times
               </button>
             )}
           </div>
@@ -152,19 +152,19 @@ export function PlanPage({
         <aside className="lg:col-span-5 bento-panel p-5 space-y-3.5">
           <div className="flex items-center justify-between">
             <h2 className="text-base font-bold text-[var(--ink-primary)]">
-              Unscheduled Tasks ({unscheduled.length})
+              Queue ({unscheduled.length})
             </h2>
             <button
               type="button"
               onClick={() => onNavigate('/focus')}
               className="min-h-[44px] px-1 text-xs font-semibold text-[var(--brand-accent-ink)] hover:underline"
             >
-              Start Focus Timer
+              Focus
             </button>
           </div>
           {unscheduled.length === 0 ? (
             <p className="text-xs text-[var(--ink-muted)] py-6 text-center border border-dashed border-[var(--border-hairline)] bg-[var(--bg-subtle)]/40 rounded-[18px]">
-              Every active task has a time block on today&apos;s timeline.
+              All tasks scheduled.
             </p>
           ) : (
             <div className="space-y-2">
@@ -194,16 +194,30 @@ export function PlanPage({
                       <span className="text-sm font-semibold text-[var(--ink-primary)] truncate">
                         {task.title}
                       </span>
-                      <span className="px-2 py-0.5 rounded-full bg-[var(--pill-todo-bg)] text-[var(--pill-todo-ink)] text-[11px] font-bold shrink-0">
-                        {task.quadrant}
-                      </span>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <span className="px-2 py-0.5 rounded-full bg-[var(--pill-todo-bg)] text-[var(--pill-todo-ink)] text-[11px] font-bold">
+                          {QUADRANT_META[task.quadrant].label}
+                        </span>
+                        <button
+                          type="button"
+                          aria-label={`Edit "${task.title}"`}
+                          title="Edit"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onEditTask(task);
+                          }}
+                          className="min-w-[36px] min-h-[36px] rounded-lg flex items-center justify-center text-[var(--ink-muted)] hover:text-[var(--ink-primary)]"
+                        >
+                          <Pencil size={13} aria-hidden="true" />
+                        </button>
+                      </div>
                     </div>
                     <div className="flex items-center justify-between gap-2 mt-1.5 text-xs text-[var(--ink-muted)]">
                       <span className="inline-flex items-center gap-1 tabular-nums">
-                        <Clock size={12} />
+                        <Clock size={12} aria-hidden="true" />
                         {task.estimateMin}m
                       </span>
-                      <span>{selected ? 'Tap a time slot →' : 'Drag or tap to schedule'}</span>
+                      <span>{selected ? 'Tap slot →' : 'Schedule'}</span>
                     </div>
                   </div>
                 );
@@ -212,9 +226,9 @@ export function PlanPage({
           )}
         </aside>
 
-        {/* Day Timeline ("My schedule" clean rounded rows) */}
+        {/* Day Timeline */}
         <section className="lg:col-span-7 bento-panel p-5 space-y-2.5">
-          <h2 className="text-base font-bold text-[var(--ink-primary)] mb-2">Today&apos;s Timeline</h2>
+          <h2 className="text-base font-bold text-[var(--ink-primary)] mb-2">Timeline</h2>
           {TIME_SLOTS.map((slot) => {
             const slotTasks = tasksInSlot(slot);
             const isOver = dragOverSlot === slot;
@@ -245,7 +259,7 @@ export function PlanPage({
                 <div className="flex-1 space-y-1.5">
                   {slotTasks.length === 0 ? (
                     <span className="text-xs text-[var(--ink-muted)] block pt-1.5">
-                      {selectedTaskId ? 'Tap to place here' : 'Open slot'}
+                      {selectedTaskId ? 'Tap slot' : 'Free'}
                     </span>
                   ) : (
                     slotTasks.map((t) => (
@@ -253,15 +267,16 @@ export function PlanPage({
                         key={t.id}
                         draggable
                         onDragStart={(e) => handleDragStart(e, t.id)}
-                        className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-hairline)] text-xs"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onEditTask(t);
+                        }}
+                        className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-hairline)] text-xs cursor-pointer hover:border-[var(--brand-primary)]/50"
                       >
                         <div className="min-w-0">
-                          <span className="font-bold text-[var(--brand-primary)] mr-1.5">
-                            {t.quadrant}
-                          </span>
                           <span className="font-semibold text-[var(--ink-primary)] break-words">{t.title}</span>
                           <span className="text-[var(--ink-muted)] ml-2 tabular-nums">
-                            ({t.estimateMin}m)
+                            {t.estimateMin}m
                           </span>
                         </div>
                         <button

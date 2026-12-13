@@ -25,6 +25,7 @@ import {
   TimerPresetId,
 } from '../lib/timerEngine';
 import { Task } from '../types/rewind';
+import { InfoTip } from './InfoTip';
 
 interface PomodoroTimerProps {
   variant?: 'compact' | 'full';
@@ -302,14 +303,14 @@ export function PomodoroTimer({
               <Timer size={16} aria-hidden="true" />
             </span>
             <h3 className="text-base font-bold text-[var(--ink-primary)]">
-              {variant === 'full' ? 'Single-Task Focus Mode' : 'Focus Pomodoro'}
+              {variant === 'full' ? 'Focus' : 'Pomodoro'}
             </h3>
             <span className="px-2.5 py-0.5 rounded-full bg-[var(--pill-todo-bg)] text-[var(--pill-todo-ink)] text-[11px] font-semibold">
-              {phaseTitle} · #{(session.completedFocusCount % settings.pomodoroSessionsBeforeLong) + 1}/{settings.pomodoroSessionsBeforeLong}
+              {phaseTitle} · {(session.completedFocusCount % settings.pomodoroSessionsBeforeLong) + 1}/{settings.pomodoroSessionsBeforeLong}
             </span>
           </div>
           <p className="text-[11px] text-[var(--ink-muted)] mt-1 tabular-nums">
-            Today&apos;s focus total: {todayMinutesLogged}m
+            Today: {todayMinutesLogged}m
           </p>
         </div>
 
@@ -359,7 +360,7 @@ export function PomodoroTimer({
       {variant === 'full' && !isRunning && (
         <div className="text-left">
           <label htmlFor="focus-task-select" className="block text-xs font-semibold text-[var(--ink-secondary)] mb-1">
-            One active task at a time
+            Task
           </label>
           <select
             id="focus-task-select"
@@ -373,7 +374,7 @@ export function PomodoroTimer({
             {activeTasks.length === 0 && <option value="">No active tasks</option>}
             {activeTasks.map((t) => (
               <option key={t.id} value={t.id}>
-                [{t.quadrant}] {t.title} ({t.estimateMin}m est)
+                {t.title} ({t.estimateMin}m)
               </option>
             ))}
           </select>
@@ -430,7 +431,7 @@ export function PomodoroTimer({
                   {formattedTime}
                 </p>
                 <p className="text-xs text-[var(--ink-secondary)] truncate mt-1">
-                  {linkedTask ? `Linked: ${linkedTask.title}` : 'Select Play on any task to link'}
+                  {linkedTask ? linkedTask.title : 'Pick a task'}
                 </p>
               </div>
             )}
@@ -438,7 +439,7 @@ export function PomodoroTimer({
 
           {variant === 'full' && (
             <p className="text-sm font-semibold text-[var(--ink-primary)] max-w-md truncate">
-              {linkedTask ? linkedTask.title : 'Add a task on Today to link your session'}
+              {linkedTask ? linkedTask.title : 'Pick a task'}
             </p>
           )}
 
@@ -527,10 +528,11 @@ export function PomodoroTimer({
               type="button"
               onClick={skipBreak}
               aria-label="Skip break"
+              title="Skip break"
               className="min-w-[44px] min-h-[44px] px-3.5 rounded-[14px] border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-xs font-semibold text-[var(--ink-primary)] inline-flex items-center justify-center gap-1.5"
             >
-              <SkipForward size={15} />
-              <span>Skip Break</span>
+              <SkipForward size={15} aria-hidden="true" />
+              <span>Skip</span>
             </button>
           ) : (
             linkedTask && (
@@ -538,11 +540,11 @@ export function PomodoroTimer({
                 type="button"
                 onClick={finishEarly}
                 aria-label="Stop and log focus session"
-                title="Finish early & log actual elapsed minutes"
+                title="Finish and log elapsed minutes"
                 className="min-w-[44px] min-h-[44px] px-3.5 rounded-[14px] border border-[var(--mint-border)] bg-[var(--mint-bg)] text-[var(--mint-ink)] text-xs font-semibold inline-flex items-center justify-center gap-1.5"
               >
-                <CheckCircle2 size={15} />
-                <span>Finish &amp; Log</span>
+                <CheckCircle2 size={15} aria-hidden="true" />
+                <span>Finish</span>
               </button>
             )
           )}
@@ -551,10 +553,11 @@ export function PomodoroTimer({
             <button
               type="button"
               onClick={recordDistraction}
+              title="Count distractions"
               className="min-w-[44px] min-h-[44px] px-3.5 rounded-[14px] bg-[var(--q3-bg)] border border-[var(--q3-border)] text-[var(--q3-ink)] text-xs font-semibold inline-flex items-center justify-center gap-1.5"
             >
-              <AlertCircle size={15} />
-              <span>I got distracted ({session.distractedCount})</span>
+              <AlertCircle size={15} aria-hidden="true" />
+              <span>Distracted ({session.distractedCount})</span>
             </button>
           )}
         </div>
@@ -562,10 +565,14 @@ export function PomodoroTimer({
 
       {/* Real-data duration suggestion (only shown when >= 3 real sessions exist) */}
       {focusSuggestion && focusSuggestion.suggestedMin !== settings.pomodoroFocusMin && (
-        <div className="rounded-xl bg-[var(--q2-bg)] border border-[var(--q2-border)] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--q2-ink)]">
+        <div className="rounded-xl bg-[var(--q2-bg)] border border-[var(--q2-border)] px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--q2-ink)]">
           <span className="inline-flex items-center gap-1.5 font-medium">
             <Sparkles size={14} aria-hidden="true" />
-            Your longest completed sessions were around {focusSuggestion.suggestedMin} minutes.
+            <span>{focusSuggestion.suggestedMin}m matches past sessions</span>
+            <InfoTip
+              label="Focus length suggestion"
+              text="Based on your longest completed sessions."
+            />
           </span>
           <button
             type="button"
@@ -583,7 +590,7 @@ export function PomodoroTimer({
           {/* Quick Presets */}
           <div className="space-y-1.5">
             <span className="block text-xs font-semibold text-[var(--ink-secondary)]">
-              Quick Presets
+              Presets
             </span>
             <div className="flex flex-wrap gap-1.5">
               {(Object.values(POMODORO_PRESETS) as (typeof POMODORO_PRESETS)[keyof typeof POMODORO_PRESETS][]).map(
@@ -618,7 +625,7 @@ export function PomodoroTimer({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <DurationStepper
               id={`focus-len-${variant}`}
-              label="Focus length"
+              label="Focus"
               value={settings.pomodoroFocusMin}
               min={POMODORO_LIMITS.focus.min}
               max={POMODORO_LIMITS.focus.max}
@@ -651,7 +658,7 @@ export function PomodoroTimer({
             />
             <DurationStepper
               id={`cycles-long-${variant}`}
-              label="Sessions before long break"
+              label="Sessions"
               value={settings.pomodoroSessionsBeforeLong}
               min={POMODORO_LIMITS.sessionsBeforeLong.min}
               max={POMODORO_LIMITS.sessionsBeforeLong.max}
@@ -665,14 +672,14 @@ export function PomodoroTimer({
           {settingsChangedWhileActive && (
             <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-hairline)] text-xs">
               <span className="text-[var(--ink-secondary)]">
-                New durations will apply next phase.
+                Applies next phase.
               </span>
               <button
                 type="button"
                 onClick={applySettingsToActive}
                 className="font-semibold text-[var(--brand-primary)] hover:underline min-h-[44px] px-1"
               >
-                Apply to current session
+                Apply now
               </button>
             </div>
           )}
@@ -680,7 +687,7 @@ export function PomodoroTimer({
           {/* Auto-start & Sound & Notification Controls */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
             <label className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-hairline)] cursor-pointer min-h-[44px]">
-              <span className="font-medium text-[var(--ink-primary)]">Auto-start breaks</span>
+              <span className="font-medium text-[var(--ink-primary)]">Auto breaks</span>
               <input
                 type="checkbox"
                 checked={settings.pomodoroAutoStartBreaks}
@@ -692,7 +699,7 @@ export function PomodoroTimer({
             </label>
 
             <label className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-[var(--bg-surface)] border border-[var(--border-hairline)] cursor-pointer min-h-[44px]">
-              <span className="font-medium text-[var(--ink-primary)]">Auto-start next focus</span>
+              <span className="font-medium text-[var(--ink-primary)]">Auto focus</span>
               <input
                 type="checkbox"
                 checked={settings.pomodoroAutoStartNext}
@@ -712,9 +719,10 @@ export function PomodoroTimer({
                   updatePomodoroSettings({ pomodoroSoundEnabled: !settings.pomodoroSoundEnabled })
                 }
                 aria-label={settings.pomodoroSoundEnabled ? 'Mute phase chime' : 'Enable phase chime'}
+                title={settings.pomodoroSoundEnabled ? 'Mute' : 'Unmute'}
                 className="min-w-[44px] min-h-[44px] rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] flex items-center justify-center text-[var(--ink-primary)]"
               >
-                {settings.pomodoroSoundEnabled ? <Volume2 size={16} /> : <VolumeX size={16} />}
+                {settings.pomodoroSoundEnabled ? <Volume2 size={16} aria-hidden="true" /> : <VolumeX size={16} aria-hidden="true" />}
               </button>
               <label htmlFor={`timer-vol-${variant}`} className="sr-only">
                 Chime volume
@@ -739,7 +747,7 @@ export function PomodoroTimer({
               className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-xs font-semibold text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] min-h-[44px]"
             >
               <Bell size={14} aria-hidden="true" />
-              <span>Phase Alerts</span>
+              <span>Alerts</span>
             </button>
           </div>
           {notifStatus && <p className="text-[11px] text-[var(--ink-muted)]">{notifStatus}</p>}
@@ -749,7 +757,7 @@ export function PomodoroTimer({
       {(statusMessage || linkedTask) && (
         <div className="flex items-center justify-between gap-2 text-xs">
           <span className="text-[var(--ink-muted)]">
-            {statusMessage || 'Logs real elapsed minutes directly to today & weekly report.'}
+            {statusMessage || 'Tracks elapsed focus time.'}
           </span>
           {linkedTask && onClearTask && !isRunning && (
             <button

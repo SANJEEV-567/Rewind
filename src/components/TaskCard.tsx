@@ -4,23 +4,29 @@ import {
   CalendarPlus,
   Check,
   Clock,
+  Pencil,
   Play,
+  Repeat,
   RotateCcw,
+  SkipForward,
   Star,
   Trash2,
 } from 'lucide-react';
 import { downloadTaskIcs } from '../lib/calendarExport';
-import { QUADRANT_META } from '../lib/rewindLogic';
-import { Quadrant, Task } from '../types/rewind';
+import { formatRepeatSummary, QUADRANT_META } from '../lib/rewindLogic';
+import { Quadrant, Task, TaskRepeat } from '../types/rewind';
 
 interface TaskCardProps {
   task: Task;
+  repeatRule?: TaskRepeat | null;
   activeTimerTaskId?: string | null;
   isTop3?: boolean;
   onToggleTop3?: (taskId: string) => void;
   onToggleDone: (taskId: string) => void;
   onMoveQuadrant: (taskId: string, quadrant: Quadrant) => void;
   onDelete: (taskId: string) => void;
+  onEditTask?: (task: Task) => void;
+  onSkipToday?: (taskId: string) => void;
   onStartFocus?: (task: Task) => void;
   draggable?: boolean;
   onDragStart?: (e: React.DragEvent, taskId: string) => void;
@@ -35,12 +41,15 @@ const QUADRANT_BADGE_STYLE: Record<Quadrant, string> = {
 
 export function TaskCard({
   task,
+  repeatRule,
   activeTimerTaskId,
   isTop3 = false,
   onToggleTop3,
   onToggleDone,
   onMoveQuadrant,
   onDelete,
+  onEditTask,
+  onSkipToday,
   onStartFocus,
   draggable = false,
   onDragStart,
@@ -70,9 +79,21 @@ export function TaskCard({
   const isDone = task.status === 'done';
   const isCarried = task.status === 'carried';
   const isFocusing = activeTimerTaskId === task.id;
+  const repeatSummary = task.repeatId
+    ? repeatRule
+      ? formatRepeatSummary(repeatRule.frequency, repeatRule.daysOfWeek, repeatRule.endDate, repeatRule.paused)
+      : 'Repeats daily'
+    : null;
+  const repeatAria = task.repeatId
+    ? repeatRule?.frequency === 'weekdays'
+      ? 'Repeats weekdays'
+      : repeatRule?.frequency === 'custom'
+        ? `Repeats ${repeatSummary}`
+        : 'Repeats daily'
+    : undefined;
 
   const formatDue = (iso: string | null) => {
-    if (!iso) return 'No due time';
+    if (!iso) return 'No date';
     const d = new Date(iso);
     if (Number.isNaN(d.getTime())) return 'Scheduled';
     return d.toLocaleDateString('en-US', {
@@ -99,6 +120,7 @@ export function TaskCard({
 
   return (
     <article
+      data-task-id={task.id}
       draggable={draggable}
       onDragStart={(e) => onDragStart?.(e, task.id)}
       onTouchStart={handleTouchStart}
@@ -130,8 +152,11 @@ export function TaskCard({
             </span>
           </button>
 
-          {/* Task Content */}
-          <div className="min-w-0 flex-1">
+          {/* Task Content (click/tap opens Edit modal) */}
+          <div
+            onClick={() => onEditTask?.(task)}
+            className={`min-w-0 flex-1 ${onEditTask ? 'cursor-pointer' : ''}`}
+          >
             <div className="flex flex-wrap items-center gap-2">
               <h3
                 className={`text-[15px] font-semibold leading-snug line-clamp-2 break-words ${
@@ -148,28 +173,44 @@ export function TaskCard({
               <p className="text-xs text-[var(--ink-secondary)] mt-1 line-clamp-2 break-words">{task.notes}</p>
             )}
 
-            {/* Clean Metadata Row with reference pill badges */}
+            {/* Clean Metadata Row (helper <= 3 words) */}
             <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 mt-2 text-xs text-[var(--ink-muted)] tabular-nums">
               <span
                 className={`inline-flex items-center px-2.5 py-0.5 rounded-full border text-[11px] font-semibold ${QUADRANT_BADGE_STYLE[task.quadrant]}`}
               >
-                {task.quadrant} · {QUADRANT_META[task.quadrant].label}
+                {QUADRANT_META[task.quadrant].label}
               </span>
 
               <span className="inline-flex items-center gap-1">
-                <Clock size={12} />
+                <Clock size={12} aria-hidden="true" />
                 {task.estimateMin}m
               </span>
 
-              <span aria-hidden="true">·</span>
-              <span>{formatDue(task.dueAt)}</span>
+              {repeatAria && (
+                <span
+                  aria-label={repeatAria}
+                  title={repeatSummary ?? 'Repeats'}
+                  className="inline-flex items-center gap-1 text-[var(--brand-accent-ink)] font-semibold"
+                >
+                  <Repeat size={12} aria-hidden="true" />
+                  <span className="sr-only">{repeatAria}</span>
+                  {repeatRule?.paused && <span className="text-[11px]">Paused</span>}
+                </span>
+              )}
+
+              {task.dueAt && (
+                <>
+                  <span aria-hidden="true">·</span>
+                  <span>{formatDue(task.dueAt)}</span>
+                </>
+              )}
 
               {isCarried && (
                 <>
                   <span aria-hidden="true">·</span>
                   <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full font-semibold bg-[var(--pill-progress-bg)] text-[var(--pill-progress-ink)]">
-                    <RotateCcw size={11} />
-                    Fresh start{task.carriedCount > 1 ? ` (${task.carriedCount}x)` : ''}
+                    <RotateCcw size={11} aria-hidden="true" />
+                    Moved tomorrow{task.carriedCount > 1 ? ` (${task.carriedCount}x)` : ''}
                   </span>
                 </>
               )}
@@ -220,6 +261,7 @@ export function TaskCard({
               type="button"
               onClick={() => onStartFocus(task)}
               aria-label={`Start focus timer for ${task.title}`}
+              title="Start focus"
               className={`min-w-[44px] min-h-[44px] rounded-[12px] flex items-center justify-center transition-colors focus-visible:outline-2 focus-visible:outline-[var(--brand-primary)] ${
                 isFocusing
                   ? 'bg-[var(--brand-primary)] text-[var(--brand-primary-ink)]'
@@ -230,11 +272,24 @@ export function TaskCard({
             </button>
           )}
 
+          {onEditTask && (
+            <button
+              type="button"
+              onClick={() => onEditTask(task)}
+              aria-label={`Edit "${task.title}"`}
+              title="Edit (E)"
+              className="min-w-[44px] min-h-[44px] rounded-[12px] flex items-center justify-center text-[var(--ink-muted)] hover:text-[var(--ink-primary)] hover:bg-[var(--bg-surface)] opacity-80 group-hover:opacity-100 focus:opacity-100 transition-opacity focus-visible:outline-2 focus-visible:outline-[var(--brand-primary)]"
+            >
+              <Pencil size={15} aria-hidden="true" />
+            </button>
+          )}
+
           <div ref={moveMenuRef} className="relative">
             <button
               type="button"
               onClick={() => setShowMoveMenu((prev) => !prev)}
               aria-label={`Move ${task.title} to another quadrant`}
+              title="Move box"
               className="min-w-[44px] min-h-[44px] rounded-[12px] flex items-center justify-center text-[var(--ink-muted)] hover:text-[var(--ink-primary)] hover:bg-[var(--bg-surface)] transition-colors focus-visible:outline-2 focus-visible:outline-[var(--brand-primary)]"
             >
               <ArrowRightLeft size={15} />
@@ -246,6 +301,7 @@ export function TaskCard({
                   <button
                     key={q}
                     type="button"
+                    aria-label={`Move to ${QUADRANT_META[q].label}`}
                     onClick={() => {
                       onMoveQuadrant(task.id, q);
                       setShowMoveMenu(false);
@@ -256,12 +312,26 @@ export function TaskCard({
                         : 'text-[var(--ink-primary)] hover:bg-[var(--bg-subtle)]'
                     }`}
                   >
-                    <span>
-                      {q} · {QUADRANT_META[q].label}
-                    </span>
-                    {task.quadrant === q && <Check size={13} />}
+                    <span>{QUADRANT_META[q].label}</span>
+                    {task.quadrant === q && <Check size={13} aria-hidden="true" />}
                   </button>
                 ))}
+                {onSkipToday && task.repeatId && !isDone && (
+                  <>
+                    <div className="my-1 border-t border-[var(--border-hairline)]" />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onSkipToday(task.id);
+                        setShowMoveMenu(false);
+                      }}
+                      className="w-full text-left px-3 py-2.5 rounded-[12px] text-xs font-semibold flex items-center gap-2 text-[var(--ink-secondary)] hover:text-[var(--ink-primary)] hover:bg-[var(--bg-subtle)] min-h-[44px]"
+                    >
+                      <SkipForward size={13} aria-hidden="true" />
+                      Skip today
+                    </button>
+                  </>
+                )}
               </div>
             )}
           </div>
@@ -270,6 +340,7 @@ export function TaskCard({
             type="button"
             onClick={() => onDelete(task.id)}
             aria-label={`Delete ${task.title}`}
+            title="Delete task"
             className="min-w-[44px] min-h-[44px] rounded-[12px] flex items-center justify-center text-[var(--ink-muted)] hover:text-red-600 hover:bg-[var(--q1-bg)] transition-colors focus-visible:outline-2 focus-visible:outline-[var(--brand-primary)]"
           >
             <Trash2 size={15} />

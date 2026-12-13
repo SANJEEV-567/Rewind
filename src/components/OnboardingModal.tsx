@@ -108,12 +108,12 @@ export function OnboardingModal({
               <Logo variant="lockup" size="sm" decorative />
             </div>
             <span className="text-xs font-bold text-[var(--brand-accent-ink)] tabular-nums">
-              Step {step} of 3 · Quick Setup
+              Step {step}/3
             </span>
             <h2 id="onboarding-title" className="text-xl font-bold text-[var(--ink-primary)] mt-0.5">
-              {step === 1 && 'What is your main focus right now?'}
-              {step === 2 && 'Add your first 3 tasks'}
-              {step === 3 && 'Set your 30-second Night Review'}
+              {step === 1 && 'Pick your focus'}
+              {step === 2 && 'Add first tasks'}
+              {step === 3 && 'Set night review'}
             </h2>
           </div>
           <button
@@ -121,7 +121,7 @@ export function OnboardingModal({
             onClick={onSkip}
             className="text-xs font-semibold text-[var(--ink-muted)] hover:text-[var(--ink-primary)] min-h-[44px] px-2"
           >
-            Skip for now
+            Skip
           </button>
         </div>
 
@@ -140,15 +140,15 @@ export function OnboardingModal({
         {step === 1 && (
           <div className="space-y-4">
             <p className="text-sm text-[var(--ink-secondary)]">
-              REWIND sorts every task into Q1–Q4 and protects your Q2 deep work so deadlines stop sneaking up.
+              Sets helpful task hints for your week.
             </p>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
               {(
                 [
-                  { id: 'study', label: 'Study & Exams', desc: 'Assignments, labs, revision', icon: BookOpen },
-                  { id: 'fitness', label: 'Fitness & Health', desc: 'Workouts, sleep, hydration', icon: Dumbbell },
-                  { id: 'work', label: 'Work & Projects', desc: 'Projects, resumes, sprints', icon: Briefcase },
-                  { id: 'mix', label: 'Balanced Mix', desc: 'Study, health, and projects', icon: Layers },
+                  { id: 'study', label: 'Study', desc: 'Classes & exams', icon: BookOpen },
+                  { id: 'fitness', label: 'Health', desc: 'Sleep & training', icon: Dumbbell },
+                  { id: 'work', label: 'Work', desc: 'Projects & jobs', icon: Briefcase },
+                  { id: 'mix', label: 'Mix', desc: 'All areas', icon: Layers },
                 ] as const
               ).map((item) => {
                 const Icon = item.icon;
@@ -180,7 +180,7 @@ export function OnboardingModal({
         {step === 2 && (
           <div className="space-y-3">
             <p className="text-sm text-[var(--ink-secondary)]">
-              Enter your own tasks below, or leave them blank to start with an empty Today queue.
+              Optional. Leave blank to start empty.
             </p>
             <div className="space-y-2.5">
               {tasks.map((task, idx) => {
@@ -223,7 +223,7 @@ export function OnboardingModal({
                             : 'bg-[var(--bg-surface)] border-[var(--border-hairline)] text-[var(--ink-muted)]'
                         }`}
                       >
-                        Urgent: {task.urgent ? 'Yes' : 'No'}
+                        Due soon: {task.urgent ? 'Yes' : 'No'}
                       </button>
                       <button
                         type="button"
@@ -240,7 +240,7 @@ export function OnboardingModal({
                             : 'bg-[var(--bg-surface)] border-[var(--border-hairline)] text-[var(--ink-muted)]'
                         }`}
                       >
-                        Important: {task.important ? 'Yes' : 'No'}
+                        Matters: {task.important ? 'Yes' : 'No'}
                       </button>
                     </div>
                   </div>
@@ -254,9 +254,9 @@ export function OnboardingModal({
           <div className="space-y-4">
             <div className="p-4 rounded-xl bg-[var(--bg-subtle)] border border-[var(--border-hairline)] space-y-2">
               <div className="flex items-center gap-2">
-                <MoonStar size={18} className="text-[var(--brand-primary)]" />
+                <MoonStar size={18} className="text-[var(--brand-accent-ink)]" aria-hidden="true" />
                 <label htmlFor="onboard-reminder" className="text-sm font-bold text-[var(--ink-primary)]">
-                  Night Review Reminder Time
+                  Reminder time
                 </label>
               </div>
               <input
@@ -267,7 +267,7 @@ export function OnboardingModal({
                 className="px-3.5 py-2.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-base font-mono-tabular min-h-[44px]"
               />
               <p className="text-xs text-[var(--ink-muted)]">
-                30 seconds before bed to log your win, carry over unfinished tasks gently, and plan tomorrow.
+                30-second check-in before bed.
               </p>
             </div>
 
@@ -279,8 +279,8 @@ export function OnboardingModal({
                 className="mt-0.5 w-4 h-4 accent-[var(--brand-primary)]"
               />
               <span className="text-xs text-[var(--ink-secondary)]">
-                <strong className="text-[var(--ink-primary)] block">Privacy-safe product analytics (optional)</strong>
-                Helps improve REWIND retention metrics. Task titles and review text are never logged.
+                <strong className="text-[var(--ink-primary)] block">Anonymous usage stats</strong>
+                Task text stays private.
               </span>
             </label>
           </div>
@@ -291,14 +291,14 @@ export function OnboardingModal({
             <button
               type="button"
               onClick={() => setStep((s) => (s === 3 ? 2 : 1))}
-              className="px-4 py-2.5 rounded-xl border border-[var(--border-hairline)] text-xs font-semibold text-[var(--ink-secondary)] min-h-[44px]"
+              className="px-4 py-2.5 rounded-full border border-[var(--border-hairline)] text-xs font-semibold text-[var(--ink-secondary)] min-h-[44px]"
             >
               Back
             </button>
           ) : (
             <span className="inline-flex items-center gap-1.5 text-xs text-[var(--ink-muted)]">
-              <Sparkles size={14} className="text-[var(--brand-primary)]" />
-              Ready in under 60 seconds
+              <Sparkles size={14} className="text-[var(--brand-accent-ink)]" aria-hidden="true" />
+              Takes 1 minute
             </span>
           )}
 
@@ -308,7 +308,7 @@ export function OnboardingModal({
               onClick={() => setStep((s) => (s === 1 ? 2 : 3))}
               className="px-5 py-2.5 rounded-[14px] bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-ink)] text-sm font-semibold min-h-[44px]"
             >
-              Continue
+              Next
             </button>
           ) : (
             <button
@@ -317,8 +317,8 @@ export function OnboardingModal({
               onClick={() => void handleFinish()}
               className="px-5 py-2.5 rounded-[14px] bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] disabled:opacity-60 text-[var(--brand-primary-ink)] text-sm font-semibold inline-flex items-center gap-1.5 min-h-[44px]"
             >
-              <Check size={16} />
-              {saving ? 'Setting up...' : 'Launch Today'}
+              <Check size={16} aria-hidden="true" />
+              {saving ? 'Saving...' : 'Finish'}
             </button>
           )}
         </div>

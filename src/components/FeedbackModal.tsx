@@ -67,12 +67,13 @@ export function FeedbackModal({ isOpen, currentRoute, onClose }: FeedbackModalPr
           <div className="flex items-center gap-2">
             <MessageSquarePlus size={18} className="text-[var(--brand-primary)]" />
             <h2 id="feedback-heading" className="text-lg font-bold text-[var(--ink-primary)]">
-              Feedback &amp; Bug Report
+              Send feedback
             </h2>
           </div>
           <button
             type="button"
             onClick={handleClose}
+            title="Close"
             aria-label="Close feedback modal"
             className="min-w-[44px] min-h-[44px] rounded-xl flex items-center justify-center text-[var(--ink-muted)] hover:bg-[var(--bg-subtle)]"
           >
@@ -82,11 +83,8 @@ export function FeedbackModal({ isOpen, currentRoute, onClose }: FeedbackModalPr
 
         {submitted ? (
           <div className="py-6 text-center space-y-3">
-            <CheckCircle2 size={32} className="mx-auto text-[var(--success-ink)]" />
-            <p className="text-sm font-bold text-[var(--ink-primary)]">Thanks for helping improve REWIND</p>
-            <p className="text-xs text-[var(--ink-secondary)]">
-              Your report was recorded for review. No private task or journal text was attached.
-            </p>
+            <CheckCircle2 size={32} className="mx-auto text-[var(--success-ink)]" aria-hidden="true" />
+            <p className="text-sm font-bold text-[var(--ink-primary)]">Thanks for the note.</p>
             <button
               type="button"
               onClick={() => {
@@ -103,9 +101,9 @@ export function FeedbackModal({ isOpen, currentRoute, onClose }: FeedbackModalPr
             <div className="grid grid-cols-3 gap-2">
               {(
                 [
-                  { id: 'bug', label: 'Bug Report' },
+                  { id: 'bug', label: 'Bug' },
                   { id: 'feedback', label: 'Feedback' },
-                  { id: 'feature', label: 'Feature Idea' },
+                  { id: 'feature', label: 'Idea' },
                 ] as const
               ).map((item) => (
                 <button
@@ -114,7 +112,7 @@ export function FeedbackModal({ isOpen, currentRoute, onClose }: FeedbackModalPr
                   onClick={() => setCategory(item.id)}
                   className={`py-2 rounded-xl border text-xs font-semibold min-h-[44px] ${
                     category === item.id
-                      ? 'border-[var(--brand-primary)] bg-[var(--brand-primary-soft)] text-[var(--brand-primary)]'
+                      ? 'border-[var(--brand-primary)] bg-[var(--brand-primary-soft)] text-[var(--brand-accent-ink)]'
                       : 'border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-[var(--ink-secondary)]'
                   }`}
                 >
@@ -125,14 +123,14 @@ export function FeedbackModal({ isOpen, currentRoute, onClose }: FeedbackModalPr
 
             <div>
               <label htmlFor="feedback-message" className="block text-xs font-semibold text-[var(--ink-secondary)] mb-1">
-                What happened or what should we fix?
+                Details
               </label>
               <textarea
                 id="feedback-message"
                 rows={4}
                 value={message}
                 onChange={(e) => setMessage(e.target.value)}
-                placeholder="Tell us the steps or suggestion (avoid pasting private notes)..."
+                placeholder="Write steps or ideas..."
                 className="w-full px-3.5 py-2.5 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-base text-[var(--ink-primary)] focus:outline-none focus:border-[var(--brand-primary)]"
               />
             </div>
@@ -144,7 +142,7 @@ export function FeedbackModal({ isOpen, currentRoute, onClose }: FeedbackModalPr
               disabled={submitting}
               className="w-full py-3 rounded-[14px] bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] disabled:opacity-60 text-[var(--brand-primary-ink)] text-sm font-semibold min-h-[44px]"
             >
-              {submitting ? 'Sending...' : 'Submit Report'}
+              {submitting ? 'Sending...' : 'Send'}
             </button>
           </form>
         )}
