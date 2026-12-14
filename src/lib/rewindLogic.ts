@@ -1,11 +1,9 @@
 import {
-  Goal,
   Habit,
   HabitLog,
   Quadrant,
   RepeatFrequency,
   Review,
-  SleepLog,
   SyllabusTopicStatus,
   Task,
   TaskRepeat,
@@ -761,120 +759,6 @@ export function computeEstimateAccuracy(tasks: Task[], timeLogs: TimeLog[]): Est
     categoryLabel: label,
     suggestionText,
   };
-}
-
-export interface RealDataInsightCard {
-  id: string;
-  title: string;
-  detail: string;
-  tone: 'positive' | 'caution' | 'neutral';
-}
-
-export function computeRealInsights(params: {
-  tasks: Task[];
-  sleepLogs: SleepLog[];
-  timeLogs: TimeLog[];
-  reviews: Review[];
-  goals: Goal[];
-}): {
-  enoughData: boolean;
-  daysTracked: number;
-  requiredDays: number;
-  cards: RealDataInsightCard[];
-} {
-  const { tasks, sleepLogs, timeLogs, reviews, goals } = params;
-  const uniqueDates = new Set<string>();
-  sleepLogs.forEach((s) => uniqueDates.add(s.date));
-  reviews.forEach((r) => uniqueDates.add(r.date));
-  tasks.forEach((t) => {
-    if (t.completedAt) uniqueDates.add(toDateKey(new Date(t.completedAt)));
-  });
-
-  const daysTracked = uniqueDates.size;
-  const requiredDays = 5;
-  if (daysTracked < requiredDays) {
-    return { enoughData: false, daysTracked, requiredDays, cards: [] };
-  }
-
-  const cards: RealDataInsightCard[] = [];
-
-  // 1. Sleep before 23:00 vs completion count (only if both buckets exist)
-  if (sleepLogs.length >= 3) {
-    const doneByDate = new Map<string, number>();
-    tasks.forEach((t) => {
-      if (t.status === 'done' && t.completedAt) {
-        const k = toDateKey(new Date(t.completedAt));
-        doneByDate.set(k, (doneByDate.get(k) ?? 0) + 1);
-      }
-    });
-    const earlyDays = sleepLogs.filter((s) => s.bedtime < '23:00');
-    const lateDays = sleepLogs.filter((s) => s.bedtime >= '23:00');
-    if (earlyDays.length > 0 && lateDays.length > 0) {
-      const earlyAvg =
-        earlyDays.reduce((sum, s) => sum + (doneByDate.get(s.date) ?? 0), 0) / earlyDays.length;
-      const lateAvg =
-        lateDays.reduce((sum, s) => sum + (doneByDate.get(s.date) ?? 0), 0) / lateDays.length;
-      cards.push({
-        id: 'sleep-correlation',
-        title:
-          earlyAvg >= lateAvg
-            ? 'Earlier sleep helps'
-            : 'Late nights slow pace',
-        detail: `${earlyAvg.toFixed(1)} vs ${lateAvg.toFixed(1)} tasks done/day.`,
-        tone: earlyAvg >= lateAvg ? 'positive' : 'caution',
-      });
-    }
-  }
-
-  // 2. Morning vs afternoon Q2 completion timing
-  const q2DoneHours = tasks
-    .filter((t) => t.quadrant === 'Q2' && t.status === 'done' && t.completedAt)
-    .map((t) => new Date(t.completedAt!).getHours())
-    .filter((h) => !Number.isNaN(h));
-  if (q2DoneHours.length > 0) {
-    const morningCount = q2DoneHours.filter((h) => h < 12).length;
-    cards.push({
-      id: 'q2-timing',
-      title:
-        morningCount >= q2DoneHours.length / 2
-          ? 'Morning Schedule peak'
-          : 'Afternoon Schedule peak',
-      detail: `${morningCount}/${q2DoneHours.length} done before noon.`,
-      tone: 'positive',
-    });
-  }
-
-  // 3. Non-academic goal neglect check
-  if (goals.length > 0) {
-    const activeLinked = tasks.filter(
-      (t) => t.goalId && (t.status === 'todo' || t.status === 'carried' || t.status === 'done')
-    );
-    const unlinkedGoals = goals.filter((g) => !activeLinked.some((t) => t.goalId === g.id));
-    if (unlinkedGoals.length > 0) {
-      cards.push({
-        id: 'goal-neglect',
-        title: `${unlinkedGoals.length} unlinked goal${unlinkedGoals.length > 1 ? 's' : ''}`,
-        detail: `Add a Schedule block for "${unlinkedGoals[0].title}".`,
-        tone: 'caution',
-      });
-    }
-  }
-
-  // 4. Focus distractions summary from real timeLogs
-  const totalDistractions = timeLogs.reduce((sum, l) => sum + (l.distractedCount ?? 0), 0);
-  if (timeLogs.length > 0) {
-    cards.push({
-      id: 'focus-distractions',
-      title: `${timeLogs.length} focus log${timeLogs.length > 1 ? 's' : ''}`,
-      detail:
-        totalDistractions > 0
-          ? `${totalDistractions} distraction tap${totalDistractions > 1 ? 's' : ''} logged.`
-          : 'Zero distractions logged.',
-      tone: totalDistractions > 3 ? 'caution' : 'positive',
-    });
-  }
-
-  return { enoughData: cards.length > 0, daysTracked, requiredDays, cards };
 }
 
 export interface SyllabusProgressStats {

@@ -98,10 +98,8 @@ test.describe('REWIND Email + Password Authentication Flows', () => {
       '/matrix',
       '/plan',
       '/focus',
-      '/habits',
       '/review',
       '/week',
-      '/insights',
       '/goals',
       '/help',
       '/changelog',
@@ -137,8 +135,48 @@ test.describe('REWIND Email + Password Authentication Flows', () => {
 
     await page.getByRole('button', { name: `Complete "${taskTitle}"` }).click();
 
+    // Legacy /habits and /insights URLs redirect cleanly to /today
     await page.goto('/habits');
-    await expect(page.getByRole('heading', { name: /Habits/ })).toBeVisible();
+    await expect(page).toHaveURL(/\/today$/);
+    await page.goto('/insights');
+    await expect(page).toHaveURL(/\/today$/);
+
+    // Today Habits card: add, check/uncheck, persist across reload, edit, delete, and "Show all" after 4
+    const habitName = `Read Notes ${unique}`;
+    const updatedHabitName = `Read Summary ${unique}`;
+    const habitsSection = page.locator('section', {
+      has: page.getByRole('heading', { name: 'Habits', exact: true }),
+    });
+    await expect(habitsSection.getByText('No habits yet')).toBeVisible();
+    await habitsSection.getByRole('button', { name: 'Add habit' }).click();
+    const habitDialog = page.getByRole('dialog');
+    await habitDialog.getByLabel('Name').fill(habitName);
+    await habitDialog.getByRole('button', { name: 'Add', exact: true }).click();
+    await expect(habitsSection.getByText(habitName)).toBeVisible();
+    await habitsSection.getByRole('button', { name: `Check ${habitName}` }).click();
+    await expect(habitsSection.getByRole('button', { name: `Uncheck ${habitName}` })).toBeVisible();
+    await expect(habitsSection.getByText('1/1')).toBeVisible();
+
+    await page.reload();
+    await expect(habitsSection.getByRole('button', { name: `Uncheck ${habitName}` })).toBeVisible();
+
+    await habitsSection.getByRole('button', { name: `Habit actions for ${habitName}` }).click();
+    await page.getByRole('menuitem', { name: 'Edit' }).click();
+    await page.getByRole('dialog').getByLabel('Name').fill(updatedHabitName);
+    await page.getByRole('dialog').getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(habitsSection.getByText(updatedHabitName)).toBeVisible();
+    await habitsSection.getByRole('button', { name: `Habit actions for ${updatedHabitName}` }).click();
+    await page.getByRole('menuitem', { name: 'Delete' }).click();
+    await expect(habitsSection.getByText(updatedHabitName)).toHaveCount(0);
+
+    for (let i = 1; i <= 5; i += 1) {
+      await habitsSection.getByRole('button', { name: 'Add habit' }).click();
+      await page.getByRole('dialog').getByLabel('Name').fill(`Habit ${i} ${unique}`);
+      await page.getByRole('dialog').getByRole('button', { name: 'Add', exact: true }).click();
+    }
+    await expect(habitsSection.getByText(`Habit 5 ${unique}`)).toHaveCount(0);
+    await habitsSection.getByRole('button', { name: 'Show all', exact: true }).click();
+    await expect(habitsSection.getByText(`Habit 5 ${unique}`)).toBeVisible();
 
     await page.goto('/review');
     await page.getByRole('tab', { name: /Fix/ }).click();

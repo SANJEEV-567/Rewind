@@ -20,7 +20,6 @@ const ALLOWED_HEADING_EXCEPTIONS = new Set([
   'Not found (404)', // Clear HTTP 404 heading
   'Error (500)', // Clear HTTP 500 heading
   '4 Priority Boxes', // Numeral + 2 words
-  'Not enough data yet', // Explicit Insights empty state
 ]);
 
 const BANNED_STRING_FILE_ALLOWLIST = new Set(['sharedSchemas.ts', 'supabaseClient.ts']);
