@@ -10,6 +10,9 @@ const ALLOWED_BUTTON_EXCEPTIONS = new Set([
   'Skip to content',
   'All & Clear',
   'This and future',
+  'Add to tasks',
+  "I'm stuck",
+  'I can help',
 ]);
 
 const ALLOWED_HEADING_EXCEPTIONS = new Set([

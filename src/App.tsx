@@ -1408,6 +1408,9 @@ function RewindApp() {
                 onClearFocus={() => setActiveTimerTaskId(null)}
                 onIncrementHabit={handleIncrementHabit}
                 onResetHabitToday={handleResetHabitToday}
+                onCreateHabit={handleCreateHabit}
+                onUpdateHabit={handleUpdateHabit}
+                onDeleteHabit={handleDeleteHabit}
                 onOpenQuickAdd={(q = 'Q2') => {
                   setQuickAddQuadrant(q);
                   setQuickAddOpen(true);
@@ -1623,6 +1626,15 @@ function RewindApp() {
                 isOpen={feedbackOpen}
                 currentRoute={route}
                 onClose={() => setFeedbackOpen(false)}
+                onNotify={(message, tone) => {
+                  if (tone === 'error') {
+                    setToastNotice(null);
+                    setMutationBannerError(message);
+                  } else {
+                    setMutationBannerError('');
+                    setToastNotice({ message });
+                  }
+                }}
               />
             )}
 
@@ -1640,7 +1652,7 @@ function RewindApp() {
                     }),
                     () => updateSettingsApi({ onboardingCompleted: true })
                   );
-                  if (route === '/welcome') navigate('/today');
+                  if (route === '/welcome') navigate(pendingJoinCode ? '/groups' : '/today');
                 }}
                 onComplete={async ({
                   goal,
@@ -1668,7 +1680,7 @@ function RewindApp() {
                   });
                   setForceOnboarding(false);
                   await queryClient.invalidateQueries({ queryKey: ['workspace', authUserId] });
-                  navigate('/today');
+                  navigate(pendingJoinCode ? '/groups' : '/today');
                 }}
               />
             )}
