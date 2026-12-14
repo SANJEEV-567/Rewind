@@ -78,6 +78,17 @@ export function PrivacyPage({ onNavigate }: PrivacyPageProps) {
               permanently erase your account and all associated records.
             </p>
           </details>
+
+          <details className="p-4 rounded-xl bg-[var(--bg-subtle)] border border-[var(--border-hairline)]">
+            <summary className="text-sm font-bold text-[var(--ink-primary)] cursor-pointer flex items-center justify-between">
+              <span>5. In-app feedback</span>
+              <span className="text-xs font-semibold text-[var(--brand-accent-ink)]">Learn more</span>
+            </summary>
+            <p className="text-xs mt-2">
+              Sending feedback includes your message, account email, current route, and browser
+              device and viewport info solely so we can investigate bugs and reply.
+            </p>
+          </details>
         </div>
       </div>
     </div>

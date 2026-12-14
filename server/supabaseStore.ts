@@ -912,6 +912,28 @@ export async function createSupabaseHabit(
   return mapHabit(data);
 }
 
+export async function updateSupabaseHabit(
+  client: SupabaseClient,
+  userId: string,
+  habitId: string,
+  patch: { name?: string; targetPerDay?: number }
+): Promise<Habit | null> {
+  const dbPatch: Record<string, unknown> = {};
+  if (patch.name !== undefined) dbPatch.name = patch.name;
+  if (patch.targetPerDay !== undefined) dbPatch.target_per_day = patch.targetPerDay;
+  if (Object.keys(dbPatch).length === 0) return null;
+
+  const { data, error } = await client
+    .from('habits')
+    .update(dbPatch)
+    .eq('id', habitId)
+    .eq('user_id', userId)
+    .select('*')
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  return data ? mapHabit(data) : null;
+}
+
 export async function deleteSupabaseHabit(client: SupabaseClient, userId: string, habitId: string): Promise<boolean> {
   const { data, error } = await client
     .from('habits')
@@ -1071,6 +1093,7 @@ export async function updateSupabaseSettings(
     name: string;
     timezone: string;
     theme: 'light' | 'dark';
+    pushEnabled: boolean;
     analyticsConsent: boolean;
     onboardingCompleted: boolean;
     primaryGoal: 'study' | 'fitness' | 'work' | 'mix';
@@ -1097,6 +1120,7 @@ export async function updateSupabaseSettings(
   if (updates.name !== undefined) patch.name = updates.name;
   if (updates.timezone !== undefined) patch.timezone = updates.timezone;
   if (updates.theme !== undefined) patch.theme = updates.theme;
+  if (updates.pushEnabled !== undefined) patch.push_enabled = updates.pushEnabled;
   if (updates.analyticsConsent !== undefined) patch.analytics_consent = updates.analyticsConsent;
   if (updates.onboardingCompleted !== undefined) patch.onboarding_completed = updates.onboardingCompleted;
   if (updates.primaryGoal !== undefined) patch.primary_goal = updates.primaryGoal;
@@ -1142,19 +1166,114 @@ export async function updateSupabaseSettings(
   return mapProfile(data, email);
 }
 
+export interface SupabaseFeedbackRow {
+  id: string;
+  userId: string | null;
+  category: 'bug' | 'feedback' | 'feature';
+  message: string;
+  page: string;
+  viewport: string;
+  appVersion: string;
+  userAgent: string;
+  contactEmail: string | null;
+  emailStatus: 'pending' | 'sent' | 'failed';
+  emailAttempts: number;
+  createdAt: string;
+}
+
 export async function submitSupabaseFeedback(
   client: SupabaseClient,
   userId: string,
-  input: { category: 'bug' | 'feedback' | 'feature'; message: string; page: string; viewport: string }
-): Promise<{ id: string }> {
+  input: {
+    category: 'bug' | 'feedback' | 'feature';
+    message: string;
+    page: string;
+    viewport: string;
+    appVersion?: string;
+    userAgent?: string;
+  }
+): Promise<{ id: string; createdAt: string }> {
   await ensureProfile(client, userId);
   const { data, error } = await client
     .from('feedback')
-    .insert({ user_id: userId, ...input })
-    .select('id')
+    .insert({
+      user_id: userId,
+      category: input.category,
+      message: input.message,
+      page: input.page,
+      viewport: input.viewport,
+      app_version: input.appVersion ?? '0.1.0',
+      user_agent: input.userAgent ?? 'unknown',
+      email_status: 'pending',
+      email_attempts: 0,
+    })
+    .select('id, created_at')
     .single();
   if (error) throw new Error(error.message);
-  return { id: String(data.id) };
+  return { id: String(data.id), createdAt: String(data.created_at) };
+}
+
+export async function updateSupabaseFeedbackEmailStatus(
+  adminClient: SupabaseClient,
+  feedbackId: string,
+  patch: {
+    emailStatus: 'pending' | 'sent' | 'failed';
+    emailAttempts: number;
+    lastEmailError: string | null;
+    lastAttemptAt: string;
+    nextRetryAt: string | null;
+  }
+): Promise<void> {
+  const { error } = await adminClient
+    .from('feedback')
+    .update({
+      email_status: patch.emailStatus,
+      email_attempts: patch.emailAttempts,
+      last_email_error: patch.lastEmailError,
+      last_attempt_at: patch.lastAttemptAt,
+      next_retry_at: patch.nextRetryAt,
+    })
+    .eq('id', feedbackId);
+  if (error) throw new Error(error.message);
+}
+
+export async function listSupabaseRetryableFeedback(
+  adminClient: SupabaseClient,
+  nowIso = new Date().toISOString(),
+  limit = 20
+): Promise<SupabaseFeedbackRow[]> {
+  const { data, error } = await adminClient
+    .from('feedback')
+    .select('id, user_id, category, message, page, viewport, app_version, user_agent, contact_email, email_status, email_attempts, next_retry_at, created_at')
+    .in('email_status', ['pending', 'failed'])
+    .lt('email_attempts', 5)
+    .order('created_at', { ascending: true })
+    .limit(limit);
+  if (error) throw new Error(error.message);
+  const nowMs = Date.parse(nowIso);
+  return (data ?? [])
+    .filter((row) => {
+      const status = String(row.email_status);
+      const nextRetry = row.next_retry_at ? Date.parse(String(row.next_retry_at)) : null;
+      const createdAtMs = Date.parse(String(row.created_at));
+      if (status === 'pending' && nowMs - createdAtMs < 60_000) return false;
+      if (nextRetry !== null && nextRetry > nowMs) return false;
+      return true;
+    })
+    .map((row) => ({
+      id: String(row.id),
+      userId: row.user_id ? String(row.user_id) : null,
+      category: String(row.category) as 'bug' | 'feedback' | 'feature',
+      message: String(row.message),
+      page: String(row.page || '/today'),
+      viewport: String(row.viewport || 'unknown'),
+      appVersion: String(row.app_version || '0.1.0'),
+      userAgent: String(row.user_agent || 'unknown'),
+      contactEmail: row.contact_email ? String(row.contact_email) : null,
+      emailStatus: String(row.email_status) as 'pending' | 'sent' | 'failed',
+      emailAttempts: Number(row.email_attempts ?? 0),
+      createdAt: String(row.created_at),
+    }));
 }
 
 export async function saveSupabaseWeeklyInsight(

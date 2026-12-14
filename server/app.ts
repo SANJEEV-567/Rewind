@@ -16,6 +16,11 @@ import {
   verifyPassword,
   verifyTurnstileToken,
 } from './auth.js';
+import {
+  computeNextRetryIso,
+  FeedbackEmailContext,
+  sendFeedbackEmail,
+} from './feedbackEmail.js';
 import { rewindRepo } from './repository.js';
 import {
   bulkCarryOverSupabaseUser,
@@ -51,6 +56,7 @@ import {
   getSupabaseWorkspace,
   importLocalToSupabaseWorkspace,
   joinSupabaseStudyGroupByCode,
+  listSupabaseRetryableFeedback,
   listSupabaseStudyGroups,
   listSupabaseTasks,
   logSupabaseHabit,
@@ -64,6 +70,7 @@ import {
   toggleSupabaseGroupTask,
   toggleSupabaseGroupTopicHelper,
   updateSupabaseGroupTimer,
+  updateSupabaseHabit,
   updateSupabaseSettings,
   updateSupabaseStudyGroup,
   updateSupabaseSyllabusSubject,
@@ -71,6 +78,7 @@ import {
   upsertSupabaseGroupTopicProgress,
   updateSupabaseTask,
   updateSupabaseTaskRepeat,
+  updateSupabaseFeedbackEmailStatus,
   upsertSupabaseReview,
   upsertSupabaseSleepLog,
 } from './supabaseStore.js';
@@ -110,6 +118,7 @@ import {
   TimeLogInputSchema,
   ToggleGroupTopicHelperInputSchema,
   UpdateGroupTaskInputSchema,
+  UpdateHabitInputSchema,
   UpdateRepeatRuleInputSchema,
   UpdateSettingsInputSchema,
   UpdateStudyGroupInputSchema,
@@ -788,6 +797,28 @@ export function createApiRouter() {
       res.status(201).json({ habit });
     } catch (err) {
       res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to create habit.' });
+    }
+  });
+
+  router.patch('/habits/:id', requireAuth, enforceWriteRateLimit, async (req: AuthedRequest, res: Response) => {
+    const parsed = UpdateHabitInputSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid habit update.' });
+      return;
+    }
+    const user = req.authUser!;
+    const sb = getSupabaseForUser(user);
+    try {
+      const habit = sb
+        ? await updateSupabaseHabit(sb, user.userId, String(req.params.id), parsed.data)
+        : rewindRepo.updateHabit(user.userId, String(req.params.id), parsed.data);
+      if (!habit) {
+        res.status(404).json({ error: 'Habit not found.' });
+        return;
+      }
+      res.json({ habit });
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to update habit.' });
     }
   });
 
@@ -1674,24 +1705,244 @@ export function createApiRouter() {
     }
   });
 
+  const feedbackHourMap = new Map<string, { windowStart: number; count: number }>();
+  const feedbackDayMap = new Map<string, { windowStart: number; count: number }>();
+  const feedbackDupMap = new Map<string, number>();
+
+  const checkFeedbackSpamAndLimits = (userId: string, ip: string, message: string): string | null => {
+    const now = Date.now();
+    const hourMs = 60 * 60 * 1000;
+    const dayMs = 24 * hourMs;
+    const buckets: { key: string; hourMax: number; dayMax: number }[] = [
+      { key: `u:${userId}`, hourMax: 5, dayMax: 20 },
+      { key: `ip:${ip}`, hourMax: 20, dayMax: 80 },
+    ];
+
+    for (const b of buckets) {
+      const h = feedbackHourMap.get(b.key);
+      if (h && now - h.windowStart < hourMs && h.count >= b.hourMax) {
+        return 'Too many submissions. Try again later.';
+      }
+      const d = feedbackDayMap.get(b.key);
+      if (d && now - d.windowStart < dayMs && d.count >= b.dayMax) {
+        return 'Daily feedback limit reached. Try tomorrow.';
+      }
+    }
+
+    const dupKey = `${userId}:${message.toLowerCase()}`;
+    const lastDup = feedbackDupMap.get(dupKey);
+    if (lastDup && now - lastDup < 10 * 60 * 1000) {
+      return 'Already sent. Thank you.';
+    }
+
+    for (const b of buckets) {
+      const h = feedbackHourMap.get(b.key);
+      if (!h || now - h.windowStart >= hourMs) {
+        feedbackHourMap.set(b.key, { windowStart: now, count: 1 });
+      } else {
+        h.count += 1;
+      }
+      const d = feedbackDayMap.get(b.key);
+      if (!d || now - d.windowStart >= dayMs) {
+        feedbackDayMap.set(b.key, { windowStart: now, count: 1 });
+      } else {
+        d.count += 1;
+      }
+    }
+    feedbackDupMap.set(dupKey, now);
+    return null;
+  };
+
+  const deliverAndTrackFeedback = async (
+    ctx: FeedbackEmailContext,
+    previousAttempts: number,
+    useSupabase: boolean
+  ): Promise<'sent' | 'failed'> => {
+    const attempts = previousAttempts + 1;
+    const nowIso = new Date().toISOString();
+    const result = await sendFeedbackEmail(ctx);
+    const emailStatus: 'sent' | 'failed' = result.sent ? 'sent' : 'failed';
+    const nextRetryAt = result.sent ? null : computeNextRetryIso(attempts);
+    const statusPatch = {
+      emailStatus,
+      emailAttempts: attempts,
+      lastEmailError: result.sent ? null : result.errorCode ?? 'EMAIL_DELIVERY_FAILED',
+      lastAttemptAt: nowIso,
+      nextRetryAt,
+    };
+
+    if (useSupabase) {
+      const admin = getSupabaseServiceClient();
+      if (admin) {
+        await updateSupabaseFeedbackEmailStatus(admin, ctx.id, statusPatch).catch((err) => {
+          console.error('[feedback] status update failed:', {
+            id: ctx.id,
+            reason: err instanceof Error ? err.message : 'unknown',
+          });
+        });
+      }
+    } else {
+      rewindRepo.updateFeedbackEmailStatus(ctx.id, statusPatch);
+    }
+
+    if (!result.sent) {
+      console.error('[feedback] email delivery deferred:', {
+        id: ctx.id,
+        attempts,
+        errorCode: statusPatch.lastEmailError,
+      });
+    }
+    return emailStatus;
+  };
+
   // Feedback & Admin Metrics (aggregate counts only, never exposing task/habit/review content)
   router.post('/feedback', requireAuth, enforceWriteRateLimit, async (req: AuthedRequest, res: Response) => {
     const parsed = FeedbackInputSchema.safeParse(req.body);
     if (!parsed.success) {
-      res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid feedback submission.' });
+      res.status(400).json({ error: parsed.error.issues[0]?.message || 'Write 5 to 2000 characters.' });
       return;
     }
+    if (parsed.data.website && parsed.data.website.trim().length > 0) {
+      res.status(400).json({ error: 'Invalid feedback submission.' });
+      return;
+    }
+
     const user = req.authUser!;
+    const ip = getClientIp(req);
+    const limitMsg = checkFeedbackSpamAndLimits(user.userId, ip, parsed.data.message);
+    if (limitMsg) {
+      res.status(429).json({ error: limitMsg });
+      return;
+    }
+
+    const appVersion = process.env.APP_VERSION || process.env.npm_package_version || '0.1.0';
+    const userAgent = String(req.header('user-agent') || 'unknown').slice(0, 240);
     const sb = getSupabaseForUser(user);
+
     try {
-      const entry = sb
-        ? await submitSupabaseFeedback(sb, user.userId, parsed.data)
-        : rewindRepo.submitFeedback(user.userId, parsed.data);
-      res.status(201).json({ ok: true, id: entry.id });
+      const saved = sb
+        ? await submitSupabaseFeedback(sb, user.userId, {
+            category: parsed.data.category,
+            message: parsed.data.message,
+            page: parsed.data.page,
+            viewport: parsed.data.viewport,
+            appVersion,
+            userAgent,
+          })
+        : rewindRepo.submitFeedback(user.userId, {
+            category: parsed.data.category,
+            message: parsed.data.message,
+            page: parsed.data.page,
+            viewport: parsed.data.viewport,
+            appVersion,
+            userAgent,
+            userEmail: user.email,
+          });
+
+      const emailStatus = await deliverAndTrackFeedback(
+        {
+          id: saved.id,
+          category: parsed.data.category,
+          message: parsed.data.message,
+          userId: user.userId,
+          userEmail: user.email,
+          page: parsed.data.page,
+          appVersion,
+          userAgent,
+          viewport: parsed.data.viewport,
+          createdAtIso: saved.createdAt,
+        },
+        0,
+        Boolean(sb)
+      );
+
+      res.status(201).json({ ok: true, id: saved.id, delivered: emailStatus === 'sent' });
     } catch (err) {
-      res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to submit feedback.' });
+      console.error('[feedback] save failed:', {
+        reason: err instanceof Error ? err.message : 'unknown',
+      });
+      res.status(500).json({ error: 'Could not save feedback. Try again.' });
     }
   });
+
+  const handleRetryFeedbackCron = async (req: Request, res: Response) => {
+    if (!verifyCronSecret(req.header('authorization'))) {
+      res.status(401).json({ error: 'Invalid cron secret.' });
+      return;
+    }
+
+    const nowIso = new Date().toISOString();
+    const admin = getSupabaseServiceClient();
+    if (admin) {
+      try {
+        const rows = await listSupabaseRetryableFeedback(admin, nowIso, 20);
+        let sentCount = 0;
+        let failedCount = 0;
+        for (const row of rows) {
+          let userEmail = row.contactEmail;
+          if (!userEmail && row.userId) {
+            const authUser = await admin.auth.admin.getUserById(row.userId).catch(() => null);
+            userEmail = authUser?.data?.user?.email ?? null;
+          }
+          const status = await deliverAndTrackFeedback(
+            {
+              id: row.id,
+              category: row.category,
+              message: row.message,
+              userId: row.userId,
+              userEmail,
+              page: row.page,
+              appVersion: row.appVersion,
+              userAgent: row.userAgent,
+              viewport: row.viewport,
+              createdAtIso: row.createdAt,
+            },
+            row.emailAttempts,
+            true
+          );
+          if (status === 'sent') sentCount += 1;
+          else failedCount += 1;
+        }
+        res.json({ ok: true, target: 'supabase', processed: rows.length, sent: sentCount, failed: failedCount });
+        return;
+      } catch (err) {
+        res.status(500).json({ error: err instanceof Error ? err.message : 'Retry batch failed.' });
+        return;
+      }
+    }
+
+    if (isProductionSupabaseRequired()) {
+      res.status(503).json({ error: 'Supabase service client is required for production cron.' });
+      return;
+    }
+
+    const rows = rewindRepo.listRetryableFeedback(nowIso, 20);
+    let sentCount = 0;
+    let failedCount = 0;
+    for (const row of rows) {
+      const status = await deliverAndTrackFeedback(
+        {
+          id: row.id,
+          category: row.category,
+          message: row.message,
+          userId: row.userId,
+          userEmail: row.userEmail ?? (row.userId ? rewindRepo.getWorkspace(row.userId).profile.email : undefined),
+          page: row.page,
+          appVersion: row.appVersion,
+          userAgent: row.userAgent,
+          viewport: row.viewport,
+          createdAtIso: row.createdAt,
+        },
+        row.emailAttempts,
+        false
+      );
+      if (status === 'sent') sentCount += 1;
+      else failedCount += 1;
+    }
+    res.json({ ok: true, target: 'server-repo', processed: rows.length, sent: sentCount, failed: failedCount });
+  };
+  router.post('/cron/retry-feedback', handleRetryFeedbackCron);
+  router.get('/cron/retry-feedback', handleRetryFeedbackCron);
 
   router.get('/admin/summary', requireAuth, (_req: AuthedRequest, res: Response) => {
     res.json(rewindRepo.getAdminSummary());

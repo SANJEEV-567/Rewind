@@ -208,6 +208,16 @@ describe('REWIND API Multi-User Isolation, Validation & Cron Auth', () => {
     });
     expect(habitLogRes.status).toBe(404);
 
+    const habitPatchRes = await fetch(`${baseUrl}/api/habits/${userBHabitId}`, {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${tokenA}`,
+      },
+      body: JSON.stringify({ name: 'Hijacked habit' }),
+    });
+    expect(habitPatchRes.status).toBe(404);
+
     const habitDelRes = await fetch(`${baseUrl}/api/habits/${userBHabitId}`, {
       method: 'DELETE',
       headers: { Authorization: `Bearer ${tokenA}` },
@@ -411,6 +421,22 @@ describe('REWIND API Multi-User Isolation, Validation & Cron Auth', () => {
       }),
     });
     expect(goodFeedback.status).toBe(201);
+    const fbJson = (await goodFeedback.json()) as { ok: boolean; id: string; delivered: boolean };
+    expect(fbJson.ok).toBe(true);
+    expect(typeof fbJson.delivered).toBe('boolean');
+
+    // Reminders toggle (pushEnabled) persists cleanly in settings
+    const pushRes = await fetch(`${baseUrl}/api/settings`, {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${tokenA}`,
+      },
+      body: JSON.stringify({ pushEnabled: true }),
+    });
+    expect(pushRes.status).toBe(200);
+    const pushJson = (await pushRes.json()) as { profile: { pushEnabled: boolean } };
+    expect(pushJson.profile.pushEnabled).toBe(true);
 
     // Admin summary returns aggregate counts without leaking private task titles
     const summaryRes = await fetch(`${baseUrl}/api/admin/summary`, {

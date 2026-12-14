@@ -360,6 +360,17 @@ export function createHabitApi(
   });
 }
 
+export function updateHabitApi(
+  habitId: string,
+  patch: { name?: string; targetPerDay?: number }
+): Promise<{ habit: Habit }> {
+  return apiFetch(
+    `/api/habits/${encodeURIComponent(habitId)}`,
+    { method: 'PATCH', body: JSON.stringify(patch) },
+    true
+  );
+}
+
 export function deleteHabitApi(habitId: string): Promise<{ ok: boolean }> {
   return apiFetch(`/api/habits/${encodeURIComponent(habitId)}`, { method: 'DELETE' });
 }
@@ -455,7 +466,8 @@ export function submitFeedbackApi(payload: {
   message: string;
   page: string;
   viewport: string;
-}): Promise<{ ok: boolean; id: string }> {
+  website?: string;
+}): Promise<{ ok: boolean; id: string; delivered?: boolean }> {
   return apiFetch('/api/feedback', { method: 'POST', body: JSON.stringify(payload) });
 }
 

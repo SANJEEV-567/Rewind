@@ -8,9 +8,14 @@ const FORBIDDEN_SECRET_PATTERNS = [
   'GEMINI_API_KEY',
   'VAPID_PRIVATE_KEY',
   'RESEND_API_KEY',
+  'FEEDBACK_TO_EMAIL',
+  'FEEDBACK_FROM_EMAIL',
   'CRON_SECRET',
   'sk-ant-',
+  're_',
 ];
+
+const dynamicOwnerEmail = process.env.FEEDBACK_TO_EMAIL?.trim().toLowerCase();
 
 const FORBIDDEN_DEMO_MARKERS = [
   /\bAarav Mehta\b/i,
@@ -34,12 +39,28 @@ let foundIssue = false;
 for (const file of files) {
   const content = fs.readFileSync(path.join(distAssetsDir, file), 'utf8');
   for (const pattern of FORBIDDEN_SECRET_PATTERNS) {
+    // Avoid matching minified JS tokens on short prefixes like 're_' unless followed by Resend key length
+    if (pattern === 're_') {
+      if (/\bre_[A-Za-z0-9]{16,}/.test(content)) {
+        console.error(
+          `SECURITY ERROR: Resend API key pattern found in client bundle ${file}`
+        );
+        foundIssue = true;
+      }
+      continue;
+    }
     if (content.includes(pattern)) {
       console.error(
         `SECURITY ERROR: Forbidden server secret reference "${pattern}" found in client bundle ${file}`
       );
       foundIssue = true;
     }
+  }
+  if (dynamicOwnerEmail && content.toLowerCase().includes(dynamicOwnerEmail)) {
+    console.error(
+      `SECURITY ERROR: FEEDBACK_TO_EMAIL value leaked into client bundle ${file}`
+    );
+    foundIssue = true;
   }
   for (const regex of FORBIDDEN_DEMO_MARKERS) {
     if (regex.test(content)) {

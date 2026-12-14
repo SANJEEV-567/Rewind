@@ -32,11 +32,11 @@ import {
   setActiveUserId,
   setAuthToken,
   setSessionExpiredHandler,
+  updateHabitApi,
   updateSettingsApi,
   updateTaskApi,
   updateTaskRepeatApi,
   upsertReviewApi,
-  upsertSleepLogApi,
   WorkspacePayload,
 } from './lib/apiClient';
 import {
@@ -83,8 +83,6 @@ const PlanPage = lazy(() => import('./pages/PlanPage').then((m) => ({ default: m
 const FocusPage = lazy(() => import('./pages/FocusPage').then((m) => ({ default: m.FocusPage })));
 const ReviewPage = lazy(() => import('./pages/ReviewPage').then((m) => ({ default: m.ReviewPage })));
 const WeekPage = lazy(() => import('./pages/WeekPage').then((m) => ({ default: m.WeekPage })));
-const HabitsPage = lazy(() => import('./pages/HabitsPage').then((m) => ({ default: m.HabitsPage })));
-const InsightsPage = lazy(() => import('./pages/InsightsPage').then((m) => ({ default: m.InsightsPage })));
 const GoalsPage = lazy(() => import('./pages/GoalsPage').then((m) => ({ default: m.GoalsPage })));
 const SyllabusPage = lazy(() => import('./pages/SyllabusPage').then((m) => ({ default: m.SyllabusPage })));
 const GroupsPage = lazy(() => import('./pages/GroupsPage').then((m) => ({ default: m.GroupsPage })));
@@ -104,8 +102,6 @@ const PROTECTED_ROUTES: RoutePath[] = [
   '/focus',
   '/review',
   '/week',
-  '/habits',
-  '/insights',
   '/goals',
   '/syllabus',
   '/groups',
@@ -114,7 +110,15 @@ const PROTECTED_ROUTES: RoutePath[] = [
   '/changelog',
 ];
 
+const LEGACY_REDIRECTS: Record<string, RoutePath> = {
+  '/habits': '/today',
+  '/insights': '/today',
+};
+
 function parseRoute(pathname: string): RoutePath | null {
+  if (pathname in LEGACY_REDIRECTS) {
+    return LEGACY_REDIRECTS[pathname];
+  }
   if (/^\/join\/[A-Za-z0-9]{4,32}$/i.test(pathname)) {
     return '/groups';
   }
@@ -201,10 +205,11 @@ function RewindApp() {
   } | null>(null);
 
   const navigate = useCallback((nextRoute: RoutePath) => {
-    if (window.location.pathname !== nextRoute) {
-      window.history.pushState({}, '', nextRoute);
+    const resolved = LEGACY_REDIRECTS[nextRoute] ?? nextRoute;
+    if (window.location.pathname !== resolved) {
+      window.history.pushState({}, '', resolved);
     }
-    setRoute(nextRoute);
+    setRoute(resolved);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, []);
 
@@ -318,7 +323,15 @@ function RewindApp() {
 
   // Listen to browser history navigation
   useEffect(() => {
-    const onPopState = () => setRoute(parseRoute(window.location.pathname));
+    const onPopState = () => {
+      if (window.location.pathname in LEGACY_REDIRECTS) {
+        const dest = LEGACY_REDIRECTS[window.location.pathname];
+        window.history.replaceState({}, '', dest);
+        setRoute(dest);
+        return;
+      }
+      setRoute(parseRoute(window.location.pathname));
+    };
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
@@ -330,6 +343,9 @@ function RewindApp() {
       setRedirectAfterLogin(route);
       navigate('/login');
       return;
+    }
+    if (isAuthenticated && window.location.pathname in LEGACY_REDIRECTS) {
+      window.history.replaceState({}, '', LEGACY_REDIRECTS[window.location.pathname]);
     }
     if ((route === '/login' || route === '/signup') && isAuthenticated) {
       const target =
@@ -931,24 +947,6 @@ function RewindApp() {
     );
   };
 
-  const handleSaveSleepLog = (date: string, bedtime: string, hours: number) => {
-    void runOptimistic(
-      (prev) => {
-        const existing = prev.sleepLogs.find((s) => s.date === date);
-        return {
-          ...prev,
-          sleepLogs: existing
-            ? prev.sleepLogs.map((s) => (s.id === existing.id ? { ...s, bedtime, hours } : s))
-            : [
-                ...prev.sleepLogs,
-                { id: `sl-${Date.now()}`, userId: prev.profile.id, date, bedtime, hours },
-              ],
-        };
-      },
-      () => upsertSleepLogApi(date, bedtime, hours)
-    );
-  };
-
   const handleCreateGoal = (title: string, category: GoalCategory, weeklyTargetHours: number) => {
     const id = newClientUuid();
     void runOptimistic(
@@ -1017,28 +1015,6 @@ function RewindApp() {
     );
   };
 
-  const handleCycleHabitLogDate = (habitId: string, dateKey: string) => {
-    const data = workspaceQuery.data;
-    if (!data) return;
-    const habit = data.habits.find((h) => h.id === habitId);
-    if (!habit) return;
-    const existing = data.habitLogs.find((l) => l.habitId === habitId && l.date === dateKey);
-    const nextVal = existing && existing.value >= habit.targetPerDay ? 0 : (existing?.value ?? 0) + 1;
-
-    void runOptimistic(
-      (prev) => ({
-        ...prev,
-        habitLogs: existing
-          ? prev.habitLogs.map((l) => (l.id === existing.id ? { ...l, value: nextVal } : l))
-          : [
-              ...prev.habitLogs,
-              { id: `hl-${Date.now()}`, habitId, userId: prev.profile.id, date: dateKey, value: nextVal },
-            ],
-      }),
-      () => logHabitApi(habitId, dateKey, nextVal)
-    );
-  };
-
   const handleCreateHabit = (name: string, targetPerDay: number) => {
     const id = newClientUuid();
     void runOptimistic(
@@ -1056,6 +1032,16 @@ function RewindApp() {
         ],
       }),
       () => createHabitApi(name, targetPerDay, id)
+    );
+  };
+
+  const handleUpdateHabit = (habitId: string, name: string, targetPerDay: number) => {
+    void runOptimistic(
+      (prev) => ({
+        ...prev,
+        habits: prev.habits.map((h) => (h.id === habitId ? { ...h, name, targetPerDay } : h)),
+      }),
+      () => updateHabitApi(habitId, { name, targetPerDay })
     );
   };
 
@@ -1278,7 +1264,10 @@ function RewindApp() {
       onLogout={() => void handleLogout(false)}
     >
       {toastNotice && (
-        <div className="mb-4 rounded-[18px] bg-[var(--mint-bg)] border border-[var(--mint-border)] px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-[var(--mint-ink)]">
+        <div
+          role="status"
+          className="mb-4 rounded-[18px] bg-[var(--mint-bg)] border border-[var(--mint-border)] px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-[var(--mint-ink)]"
+        >
           <span className="min-w-0 break-words">{toastNotice.message}</span>
           <div className="flex items-center gap-2 shrink-0">
             {toastNotice.undoAction && (
@@ -1302,7 +1291,10 @@ function RewindApp() {
       )}
 
       {mutationBannerError && (
-        <div className="mb-4 rounded-xl bg-[var(--q1-bg)] border border-[var(--q1-border)] px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs font-medium text-[var(--q1-ink)]">
+        <div
+          role="alert"
+          className="mb-4 rounded-xl bg-[var(--q1-bg)] border border-[var(--q1-border)] px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs font-medium text-[var(--q1-ink)]"
+        >
           <span className="min-w-0 break-words">{mutationBannerError}</span>
           <button
             type="button"
@@ -1348,6 +1340,9 @@ function RewindApp() {
               onClearFocus={() => setActiveTimerTaskId(null)}
               onIncrementHabit={handleIncrementHabit}
               onResetHabitToday={handleResetHabitToday}
+              onCreateHabit={handleCreateHabit}
+              onUpdateHabit={handleUpdateHabit}
+              onDeleteHabit={handleDeleteHabit}
               onOpenQuickAdd={(q = 'Q2') => {
                 setQuickAddQuadrant(q);
                 setQuickAddOpen(true);
@@ -1418,23 +1413,6 @@ function RewindApp() {
                   );
                 }}
               />
-            )}
-
-            {route === '/habits' && (
-              <HabitsPage
-                state={storeState}
-                onIncrementHabit={handleIncrementHabit}
-                onResetHabitToday={handleResetHabitToday}
-                onCycleHabitLogDate={handleCycleHabitLogDate}
-                onCreateHabit={handleCreateHabit}
-                onDeleteHabit={handleDeleteHabit}
-                onSaveSleepLog={handleSaveSleepLog}
-                onNavigate={navigate}
-              />
-            )}
-
-            {route === '/insights' && (
-              <InsightsPage state={storeState} onNavigate={navigate} />
             )}
 
             {route === '/goals' && (
@@ -1573,6 +1551,15 @@ function RewindApp() {
             isOpen={feedbackOpen}
             currentRoute={route}
             onClose={() => setFeedbackOpen(false)}
+            onNotify={(message, tone) => {
+              if (tone === 'error') {
+                setToastNotice(null);
+                setMutationBannerError(message);
+              } else {
+                setMutationBannerError('');
+                setToastNotice({ message });
+              }
+            }}
           />
 
           <OnboardingModal
