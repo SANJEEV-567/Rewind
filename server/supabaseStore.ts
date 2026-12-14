@@ -28,6 +28,7 @@ import {
   GroupTask,
   GroupTimerState,
   GroupTopicHelp,
+  GroupTopicHelper,
   GroupTopicProgress,
   Habit,
   HabitLog,
@@ -1721,7 +1722,7 @@ export async function getSupabaseGroupWorkspace(
   if (gErr) throw new Error(gErr.message);
   if (!groupRow) return null;
 
-  const [membersRes, subRes, unitRes, topicRes, progRes, tasksRes, notesRes, timerRes, helpRes, replyRes, actRes] = await Promise.all([
+  const [membersRes, subRes, unitRes, topicRes, progRes, tasksRes, notesRes, timerRes, helpRes, replyRes, helperRes, actRes] = await Promise.all([
     client.from('study_group_members').select('*').eq('group_id', groupId).order('joined_at', { ascending: true }),
     client.from('group_syllabus_subjects').select('*').eq('group_id', groupId).order('created_at', { ascending: true }),
     client.from('group_syllabus_units').select('*').eq('group_id', groupId).order('position', { ascending: true }).order('created_at', { ascending: true }),
@@ -1732,6 +1733,7 @@ export async function getSupabaseGroupWorkspace(
     client.from('group_timer_state').select('*').eq('group_id', groupId).maybeSingle(),
     client.from('group_topic_help').select('*').eq('group_id', groupId).order('created_at', { ascending: false }),
     client.from('group_topic_help_replies').select('*').eq('group_id', groupId).order('created_at', { ascending: true }),
+    client.from('group_topic_helpers').select('*').eq('group_id', groupId).order('created_at', { ascending: true }),
     client.from('group_activity').select('*').eq('group_id', groupId).order('created_at', { ascending: false }).limit(25),
   ]);
   if (membersRes.error) throw new Error(membersRes.error.message);
@@ -1744,6 +1746,7 @@ export async function getSupabaseGroupWorkspace(
   if (timerRes.error) throw new Error(timerRes.error.message);
   if (helpRes.error) throw new Error(helpRes.error.message);
   if (replyRes.error) throw new Error(replyRes.error.message);
+  if (helperRes.error) throw new Error(helperRes.error.message);
   if (actRes.error) throw new Error(actRes.error.message);
 
   const members = (membersRes.data ?? []).map(mapGroupMember);
@@ -1806,6 +1809,15 @@ export async function getSupabaseGroupWorkspace(
       resolved: Boolean(h.resolved),
       createdAt: String(h.created_at),
       replies: repliesByHelp.get(String(h.id)) ?? [],
+    })),
+    topicHelpers: (helperRes.data ?? []).map((th): GroupTopicHelper => ({
+      id: String(th.id),
+      groupId: String(th.group_id),
+      topicId: String(th.topic_id),
+      userId: String(th.user_id),
+      helperName: String(th.helper_name || 'Member'),
+      note: String(th.note ?? ''),
+      createdAt: String(th.created_at),
     })),
     activity: (actRes.data ?? []).map((a) => ({
       id: String(a.id),
@@ -2297,4 +2309,92 @@ export async function resolveSupabaseGroupHelp(
     .select('id');
   if (error) throw new Error(error.message);
   return (data ?? []).length > 0;
+}
+
+export async function removeSupabaseGroupMember(
+  client: SupabaseClient,
+  actorUserId: string,
+  groupId: string,
+  targetUserId: string
+): Promise<{ ok: boolean; reason?: 'not_found' | 'forbidden' | 'cannot_remove_owner' }> {
+  const { data: actor } = await client
+    .from('study_group_members')
+    .select('role, display_name')
+    .eq('group_id', groupId)
+    .eq('user_id', actorUserId)
+    .maybeSingle();
+  if (!actor) return { ok: false, reason: 'not_found' };
+  if (actor.role !== 'owner') return { ok: false, reason: 'forbidden' };
+  if (targetUserId === actorUserId) return { ok: false, reason: 'cannot_remove_owner' };
+
+  const { data: deleted, error } = await client
+    .from('study_group_members')
+    .delete()
+    .eq('group_id', groupId)
+    .eq('user_id', targetUserId)
+    .select('id, display_name');
+  if (error) throw new Error(error.message);
+  if (!deleted || deleted.length === 0) return { ok: false, reason: 'not_found' };
+
+  const actorName = String(actor.display_name || 'Owner');
+  const targetName = String(deleted[0].display_name || 'Member');
+  await recordSupabaseGroupActivity(client, groupId, actorUserId, actorName, 'member', `${actorName} removed ${targetName}`);
+  return { ok: true };
+}
+
+export async function toggleSupabaseGroupTopicHelper(
+  client: SupabaseClient,
+  userId: string,
+  groupId: string,
+  topicId: string,
+  canHelp: boolean,
+  note = ''
+): Promise<{ active: boolean; helper?: GroupTopicHelper }> {
+  const helperName = await getGroupMemberDisplayName(client, groupId, userId);
+  if (!canHelp) {
+    const { error } = await client
+      .from('group_topic_helpers')
+      .delete()
+      .eq('group_id', groupId)
+      .eq('topic_id', topicId)
+      .eq('user_id', userId);
+    if (error) throw new Error(error.message);
+    return { active: false };
+  }
+
+  const { data, error } = await client
+    .from('group_topic_helpers')
+    .upsert(
+      { group_id: groupId, topic_id: topicId, user_id: userId, helper_name: helperName, note },
+      { onConflict: 'topic_id,user_id' }
+    )
+    .select('*')
+    .single();
+  if (error) throw new Error(error.message);
+
+  const { data: topicRow } = await client
+    .from('group_syllabus_topics')
+    .select('title')
+    .eq('id', topicId)
+    .maybeSingle();
+  await recordSupabaseGroupActivity(
+    client,
+    groupId,
+    userId,
+    helperName,
+    'help',
+    `${helperName} offered to teach "${topicRow?.title || 'a topic'}"`
+  );
+  return {
+    active: true,
+    helper: {
+      id: String(data.id),
+      groupId: String(data.group_id),
+      topicId: String(data.topic_id),
+      userId: String(data.user_id),
+      helperName: String(data.helper_name || helperName),
+      note: String(data.note ?? ''),
+      createdAt: String(data.created_at),
+    },
+  };
 }

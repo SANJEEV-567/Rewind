@@ -1125,5 +1125,71 @@ describe('REWIND API Multi-User Isolation, Validation & Cron Auth', () => {
       body: JSON.stringify({ title: 'Sneak in' }),
     });
     expect(outsiderTask.status).toBe(404);
+
+    // Non-owner member B cannot mutate shared syllabus or remove members
+    const memberAddSub = await fetch(`${baseUrl}/api/groups/${group.id}/syllabus/subjects`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tokenB}` },
+      body: JSON.stringify({ title: 'Unauthorized Subject' }),
+    });
+    expect(memberAddSub.status).toBe(403);
+
+    // Member A ("I can help") volunteers to teach topic, and both A & B mark topic Revise
+    const helperRes = await fetch(`${baseUrl}/api/groups/${group.id}/syllabus/topics/${topics[1].id}/helper`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tokenA}` },
+      body: JSON.stringify({ canHelp: true, note: 'Happy to walk through threads' }),
+    });
+    expect(helperRes.status).toBe(200);
+
+    // Owner A can remove Member B; afterward Member B loses access cleanly
+    const wsMetaRes = await fetch(`${baseUrl}/api/groups/${group.id}/workspace`, {
+      headers: { Authorization: `Bearer ${tokenA}` },
+    });
+    const wsMeta = (await wsMetaRes.json()) as {
+      group: { members: { userId: string; role: string }[] };
+      topicHelpers: { topicId: string; userId: string }[];
+    };
+    expect(wsMeta.topicHelpers.some((h) => h.topicId === topics[1].id)).toBe(true);
+    const memberB = wsMeta.group.members.find((m) => m.role === 'member');
+    expect(memberB).toBeTruthy();
+
+    const memberTryRemove = await fetch(`${baseUrl}/api/groups/${group.id}/members/${memberB!.userId}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${tokenB}` },
+    });
+    expect(memberTryRemove.status).toBe(403);
+
+    const ownerRemoveB = await fetch(`${baseUrl}/api/groups/${group.id}/members/${memberB!.userId}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${tokenA}` },
+    });
+    expect(ownerRemoveB.status).toBe(200);
+
+    const bAfterRemove = await fetch(`${baseUrl}/api/groups/${group.id}/workspace`, {
+      headers: { Authorization: `Bearer ${tokenB}` },
+    });
+    expect(bAfterRemove.status).toBe(404);
+  });
+
+  it('refuses in-memory fallback with 503 when REWIND_REQUIRE_SUPABASE is enabled without Supabase env', async () => {
+    const prev = process.env.REWIND_REQUIRE_SUPABASE;
+    process.env.REWIND_REQUIRE_SUPABASE = 'true';
+    try {
+      const loginRes = await fetch(`${baseUrl}/api/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: 'any@university.edu', password: 'password1234' }),
+      });
+      expect(loginRes.status).toBe(503);
+
+      const wsRes = await fetch(`${baseUrl}/api/workspace`, {
+        headers: { Authorization: `Bearer ${tokenA}` },
+      });
+      expect(wsRes.status).toBe(503);
+    } finally {
+      if (prev === undefined) delete process.env.REWIND_REQUIRE_SUPABASE;
+      else process.env.REWIND_REQUIRE_SUPABASE = prev;
+    }
   });
 });

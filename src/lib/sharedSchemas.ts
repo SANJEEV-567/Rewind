@@ -447,6 +447,11 @@ export const ResolveGroupHelpInputSchema = z.object({
   resolved: z.boolean(),
 });
 
+export const ToggleGroupTopicHelperInputSchema = z.object({
+  canHelp: z.boolean(),
+  note: z.string().max(300).default(''),
+});
+
 export function normalizeAuthError(err: unknown): {
   message: string;
   unconfirmed?: boolean;

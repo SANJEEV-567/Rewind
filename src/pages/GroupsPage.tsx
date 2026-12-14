@@ -22,6 +22,7 @@ import {
   StickyNote,
   Timer as TimerIcon,
   Trash2,
+  UserMinus,
   UserPlus,
   Users,
   Volume2,
@@ -46,8 +47,10 @@ import {
   GroupWorkspacePayload,
   joinStudyGroupApi,
   leaveStudyGroupApi,
+  removeGroupMemberApi,
   resolveGroupHelpApi,
   toggleGroupTaskApi,
+  toggleGroupTopicHelperApi,
   updateGroupTimerApi,
   updateGroupTopicProgressApi,
   updateStudyGroupApi,
@@ -206,6 +209,7 @@ export function GroupsPage({
       'group_timer_state',
       'group_topic_help',
       'group_topic_help_replies',
+      'group_topic_helpers',
       'group_activity',
     ]) {
       channel = channel.on(
@@ -504,6 +508,20 @@ export function GroupsPage({
     onSuccess: () => invalidateAll(),
   });
 
+  const removeMemberMut = useMutation({
+    mutationFn: ({ gid, memberUserId }: { gid: string; memberUserId: string }) =>
+      removeGroupMemberApi(gid, memberUserId),
+    onSuccess: () => invalidateAll(),
+    onError: (err) => setFormError(err instanceof Error ? err.message : 'Unable to remove member.'),
+  });
+
+  const toggleHelperMut = useMutation({
+    mutationFn: ({ gid, topicId, canHelp }: { gid: string; topicId: string; canHelp: boolean }) =>
+      toggleGroupTopicHelperApi(gid, topicId, canHelp),
+    onSuccess: () => invalidateAll(),
+    onError: (err) => setFormError(err instanceof Error ? err.message : 'Unable to update helper status.'),
+  });
+
   const parseInviteCode = (raw: string): string => {
     const trimmed = raw.trim();
     const urlMatch = /[?&]join=([A-Za-z0-9]+)|\/join\/([A-Za-z0-9]+)/i.exec(trimmed);
@@ -530,6 +548,7 @@ export function GroupsPage({
   const groupTasks = groupWsQuery.data?.tasks ?? [];
   const groupNotes = groupWsQuery.data?.notes ?? [];
   const helpRequests = groupWsQuery.data?.helpRequests ?? [];
+  const topicHelpers = groupWsQuery.data?.topicHelpers ?? [];
   const activity = groupWsQuery.data?.activity ?? [];
 
   const displayTimerSec = useMemo(() => {
@@ -599,6 +618,32 @@ export function GroupsPage({
     : null;
 
   const openHelpRequests = helpRequests.filter((h) => !h.resolved);
+  const isOwner = wsGroup?.myRole === 'owner';
+
+  const overviewExamSubject = useMemo(() => {
+    const withDate = subjects.filter((s) => Boolean(s.examDate));
+    if (withDate.length === 0) return null;
+    return [...withDate].sort((a, b) => (a.examDate || '').localeCompare(b.examDate || ''))[0];
+  }, [subjects]);
+
+  const overviewExamPace = useMemo(() => {
+    if (!overviewExamSubject) return null;
+    const subTopics = topics.filter((t) => t.subjectId === overviewExamSubject.id);
+    const doneForMe = subTopics.filter((t) => myStatusByTopic.get(t.id) === 'done').length;
+    return computeExamPace(overviewExamSubject.examDate, subTopics.length - doneForMe, todayKey);
+  }, [overviewExamSubject, topics, myStatusByTopic, todayKey]);
+
+  const reviseHotTopics = useMemo(() => {
+    return topics
+      .map((t) => {
+        const count = members.filter(
+          (m) => progress.find((p) => p.topicId === t.id && p.userId === m.userId)?.status === 'revise'
+        ).length;
+        return { topic: t, reviseCount: count };
+      })
+      .filter((item) => item.reviseCount >= 2)
+      .sort((a, b) => b.reviseCount - a.reviseCount);
+  }, [topics, members, progress]);
 
   if (groupsQuery.isLoading) {
     return (
@@ -910,12 +955,27 @@ export function GroupsPage({
                           {member.displayName}
                           {member.userId === userId ? ' (You)' : ''}
                         </span>
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[var(--bg-surface)] border border-[var(--border-hairline)] text-[var(--ink-secondary)] shrink-0">
-                          {member.role === 'owner' && (
-                            <Crown size={11} className="text-[var(--q3-accent)]" aria-hidden="true" />
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-[var(--bg-surface)] border border-[var(--border-hairline)] text-[var(--ink-secondary)]">
+                            {member.role === 'owner' && (
+                              <Crown size={11} className="text-[var(--q3-accent)]" aria-hidden="true" />
+                            )}
+                            {member.role === 'owner' ? 'Owner' : 'Member'}
+                          </span>
+                          {isOwner && member.userId !== userId && member.role !== 'owner' && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                removeMemberMut.mutate({ gid: wsGroup.id, memberUserId: member.userId })
+                              }
+                              aria-label={`Remove ${member.displayName}`}
+                              title="Remove member"
+                              className="min-w-[36px] min-h-[36px] rounded-xl text-[var(--ink-muted)] hover:text-red-600 flex items-center justify-center"
+                            >
+                              <UserMinus size={14} aria-hidden="true" />
+                            </button>
                           )}
-                          {member.role === 'owner' ? 'Owner' : 'Member'}
-                        </span>
+                        </div>
                       </div>
                       <StatBar
                         label="Syllabus"
@@ -931,14 +991,31 @@ export function GroupsPage({
                 <section className="bento-panel p-5 space-y-3">
                   <div className="flex items-center gap-2">
                     <Calendar size={16} className="text-[var(--brand-accent-ink)]" aria-hidden="true" />
-                    <h3 className="text-base font-bold text-[var(--ink-primary)]">Next session</h3>
+                    <h3 className="text-base font-bold text-[var(--ink-primary)]">Exam &amp; session</h3>
                   </div>
+                  {overviewExamSubject && overviewExamPace ? (
+                    <div className="rounded-xl bg-[var(--bg-subtle)] border border-[var(--border-hairline)] px-3.5 py-2.5 text-xs space-y-0.5 tabular-nums">
+                      <p className="font-bold text-[var(--ink-primary)] truncate">
+                        {overviewExamSubject.title}
+                      </p>
+                      <p className="text-[var(--brand-accent-ink)] font-semibold">
+                        {overviewExamPace.status === 'upcoming'
+                          ? `${overviewExamPace.daysLeft}d left · ${overviewExamPace.topicsPerDay} topics/day`
+                          : overviewExamPace.status === 'today'
+                            ? `Exam today · ${overviewExamPace.topicsPerDay} left`
+                            : 'Exam date passed'}
+                      </p>
+                    </div>
+                  ) : (
+                    <p className="text-xs text-[var(--ink-muted)]">No exam date set yet.</p>
+                  )}
                   <p className="text-xs text-[var(--ink-secondary)]">
+                    Next session:{' '}
                     {wsGroup.nextSessionAt
                       ? new Date(wsGroup.nextSessionAt).toLocaleString()
-                      : 'No session scheduled yet.'}
+                      : 'Not scheduled'}
                   </p>
-                  {wsGroup.myRole === 'owner' && (
+                  {isOwner && (
                     <input
                       type="datetime-local"
                       aria-label="Next session"
@@ -955,6 +1032,27 @@ export function GroupsPage({
                     />
                   )}
                 </section>
+
+                {reviseHotTopics.length > 0 && (
+                  <section className="bento-panel p-5 space-y-2.5 border-[var(--q3-border)]">
+                    <h3 className="text-base font-bold text-[var(--q3-ink)]">Needs revise</h3>
+                    <div className="space-y-1.5">
+                      {reviseHotTopics.slice(0, 5).map(({ topic, reviseCount }) => (
+                        <div
+                          key={topic.id}
+                          className="px-3 py-2 rounded-xl bg-[var(--q3-bg)] border border-[var(--q3-border)] flex items-center justify-between gap-2 text-xs"
+                        >
+                          <span className="font-semibold text-[var(--ink-primary)] truncate">
+                            {topic.title}
+                          </span>
+                          <span className="font-bold text-[var(--q3-ink)] shrink-0 tabular-nums">
+                            {reviseCount} revise
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </section>
+                )}
 
                 {/* Open "I'm stuck" pings */}
                 <section className="bento-panel p-5 space-y-3">
@@ -1083,17 +1181,29 @@ export function GroupsPage({
                     <BookOpen size={18} className="text-[var(--brand-accent-ink)]" aria-hidden="true" />
                     <h3 className="text-base font-bold text-[var(--ink-primary)]">Shared syllabus</h3>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => setShowAddSubject((p) => !p)}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[var(--brand-primary)] text-[var(--brand-primary-ink)] text-xs font-semibold min-h-[44px]"
-                  >
-                    <Plus size={14} aria-hidden="true" />
-                    New subject
-                  </button>
+                  {isOwner ? (
+                    <button
+                      type="button"
+                      onClick={() => setShowAddSubject((p) => !p)}
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[var(--brand-primary)] text-[var(--brand-primary-ink)] text-xs font-semibold min-h-[44px]"
+                    >
+                      <Plus size={14} aria-hidden="true" />
+                      New subject
+                    </button>
+                  ) : (
+                    <span className="text-[11px] font-semibold text-[var(--ink-muted)] px-2.5 py-1 rounded-full bg-[var(--bg-subtle)] border border-[var(--border-hairline)]">
+                      Owner edits syllabus
+                    </span>
+                  )}
                 </div>
 
-                {(showAddSubject || subjects.length === 0) && (
+                {!isOwner && subjects.length === 0 && (
+                  <p className="text-xs text-[var(--ink-muted)] py-2">
+                    No shared syllabus yet. Wait for the owner to add subjects.
+                  </p>
+                )}
+
+                {isOwner && (showAddSubject || subjects.length === 0) && (
                   <form
                     onSubmit={(e) => {
                       e.preventDefault();
@@ -1180,25 +1290,27 @@ export function GroupsPage({
                         </p>
                       </div>
                       <div className="flex items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() => setShowAddUnit((p) => !p)}
-                          className="inline-flex items-center gap-1 min-h-[44px] px-3.5 py-1.5 rounded-full bg-[var(--brand-primary-soft)] text-[var(--brand-accent-ink)] text-xs font-semibold"
-                        >
-                          <Plus size={14} aria-hidden="true" />
-                          Add unit
-                        </button>
-                        {(activeSubject.createdBy === userId || wsGroup.myRole === 'owner') && (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              deleteSubjectMut.mutate({ gid: wsGroup.id, subjectId: activeSubject.id })
-                            }
-                            aria-label={`Delete subject ${activeSubject.title}`}
-                            className="min-w-[44px] min-h-[44px] rounded-xl text-[var(--ink-muted)] hover:text-red-600 flex items-center justify-center"
-                          >
-                            <Trash2 size={14} aria-hidden="true" />
-                          </button>
+                        {isOwner && (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => setShowAddUnit((p) => !p)}
+                              className="inline-flex items-center gap-1 min-h-[44px] px-3.5 py-1.5 rounded-full bg-[var(--brand-primary-soft)] text-[var(--brand-accent-ink)] text-xs font-semibold"
+                            >
+                              <Plus size={14} aria-hidden="true" />
+                              Add unit
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                deleteSubjectMut.mutate({ gid: wsGroup.id, subjectId: activeSubject.id })
+                              }
+                              aria-label={`Delete subject ${activeSubject.title}`}
+                              className="min-w-[44px] min-h-[44px] rounded-xl text-[var(--ink-muted)] hover:text-red-600 flex items-center justify-center"
+                            >
+                              <Trash2 size={14} aria-hidden="true" />
+                            </button>
+                          </>
                         )}
                       </div>
                     </div>
@@ -1285,14 +1397,16 @@ export function GroupsPage({
                       <h4 className="text-base font-bold text-[var(--ink-primary)] truncate">
                         {unit.title}
                       </h4>
-                      <button
-                        type="button"
-                        onClick={() => setPasteUnitId(pasteUnitId === unit.id ? null : unit.id)}
-                        className="inline-flex items-center gap-1 min-h-[44px] px-3 py-1.5 rounded-full bg-[var(--bg-subtle)] border border-[var(--border-hairline)] text-xs font-semibold text-[var(--ink-primary)]"
-                      >
-                        <ListPlus size={14} aria-hidden="true" />
-                        Add topics
-                      </button>
+                      {isOwner && (
+                        <button
+                          type="button"
+                          onClick={() => setPasteUnitId(pasteUnitId === unit.id ? null : unit.id)}
+                          className="inline-flex items-center gap-1 min-h-[44px] px-3 py-1.5 rounded-full bg-[var(--bg-subtle)] border border-[var(--border-hairline)] text-xs font-semibold text-[var(--ink-primary)]"
+                        >
+                          <ListPlus size={14} aria-hidden="true" />
+                          Add topics
+                        </button>
+                      )}
                     </div>
 
                     <StatBar
@@ -1344,6 +1458,13 @@ export function GroupsPage({
                             progress.find((p) => p.topicId === topic.id && p.userId === m.userId)?.status ===
                             'done'
                         ).length;
+                        const reviseMembersCount = members.filter(
+                          (m) =>
+                            progress.find((p) => p.topicId === topic.id && p.userId === m.userId)?.status ===
+                            'revise'
+                        ).length;
+                        const helpers = topicHelpers.filter((h) => h.topicId === topic.id);
+                        const iAmHelper = helpers.some((h) => h.userId === userId);
                         const topicOpenHelp = openHelpRequests.filter((h) => h.topicId === topic.id);
                         const menuOpen = taskMenuTopicId === topic.id;
                         const askingHelp = stuckTopicId === topic.id;
@@ -1351,7 +1472,11 @@ export function GroupsPage({
                         return (
                           <div
                             key={topic.id}
-                            className="p-3 rounded-[16px] bg-[var(--bg-subtle)] border border-[var(--border-hairline)] space-y-2.5"
+                            className={`p-3 rounded-[16px] border space-y-2.5 ${
+                              reviseMembersCount >= 2
+                                ? 'bg-[var(--q3-bg)]/35 border-[var(--q3-accent)]'
+                                : 'bg-[var(--bg-subtle)] border-[var(--border-hairline)]'
+                            }`}
                           >
                             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                               <div className="min-w-0 flex-1">
@@ -1359,14 +1484,22 @@ export function GroupsPage({
                                   <p className="text-sm font-semibold text-[var(--ink-primary)] break-words">
                                     {topic.title}
                                   </p>
-                                  {topicOpenHelp.length > 0 && (
+                                  {reviseMembersCount >= 2 && (
                                     <span className="px-2 py-0.5 rounded-full bg-[var(--q3-bg)] border border-[var(--q3-border)] text-[var(--q3-ink)] text-[10px] font-bold">
+                                      Needs revise ({reviseMembersCount})
+                                    </span>
+                                  )}
+                                  {topicOpenHelp.length > 0 && (
+                                    <span className="px-2 py-0.5 rounded-full bg-[var(--q1-bg)] border border-[var(--q1-border)] text-[var(--q1-ink)] text-[10px] font-bold">
                                       Help needed ({topicOpenHelp.length})
                                     </span>
                                   )}
                                 </div>
                                 <p className="text-[11px] text-[var(--ink-muted)] tabular-nums">
                                   {doneMembersCount}/{members.length} done
+                                  {helpers.length > 0
+                                    ? ` · Can teach: ${helpers.map((h) => h.helperName).join(', ')}`
+                                    : ''}
                                 </p>
                               </div>
 
@@ -1391,6 +1524,25 @@ export function GroupsPage({
                                     {st.label}
                                   </button>
                                 ))}
+
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    toggleHelperMut.mutate({
+                                      gid: wsGroup.id,
+                                      topicId: topic.id,
+                                      canHelp: !iAmHelper,
+                                    })
+                                  }
+                                  aria-pressed={iAmHelper}
+                                  className={`min-h-[44px] px-3 py-1.5 rounded-full border text-xs font-semibold ${
+                                    iAmHelper
+                                      ? 'bg-[var(--mint-bg)] border-[var(--mint-border)] text-[var(--mint-ink)]'
+                                      : 'bg-[var(--bg-surface)] border-[var(--border-hairline)] text-[var(--ink-primary)]'
+                                  }`}
+                                >
+                                  I can help
+                                </button>
 
                                 <button
                                   type="button"
