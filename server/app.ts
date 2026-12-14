@@ -9,6 +9,8 @@ import {
   createUserSupabaseClient,
   getSupabaseServiceClient,
   hashPassword,
+  isProductionSupabaseRequired,
+  isSupabaseServerConfigured,
   signSessionToken,
   verifyCronSecret,
   verifyPassword,
@@ -55,10 +57,12 @@ import {
   logSupabaseTimeSession,
   leaveSupabaseStudyGroup,
   moveSupabaseTaskQuadrant,
+  removeSupabaseGroupMember,
   resolveSupabaseGroupHelp,
   saveSupabaseWeeklyInsight,
   submitSupabaseFeedback,
   toggleSupabaseGroupTask,
+  toggleSupabaseGroupTopicHelper,
   updateSupabaseGroupTimer,
   updateSupabaseSettings,
   updateSupabaseStudyGroup,
@@ -104,6 +108,7 @@ import {
   SleepLogInputSchema,
   TaskQuerySchema,
   TimeLogInputSchema,
+  ToggleGroupTopicHelperInputSchema,
   UpdateGroupTaskInputSchema,
   UpdateRepeatRuleInputSchema,
   UpdateSettingsInputSchema,
@@ -175,10 +180,13 @@ interface AuthedRequest extends Request {
 }
 
 function getSupabaseForUser(user: AuthSessionUser): SupabaseClient | null {
+  if (isProductionSupabaseRequired() && user.provider !== 'supabase') {
+    throw new Error('Live Supabase authentication is required in production.');
+  }
   if (user.provider !== 'supabase') return null;
   const userClient = createUserSupabaseClient(user.rawToken);
   if (!userClient) {
-    throw new Error('User-scoped Supabase client unavailable; refusing service-role fallback.');
+    throw new Error('Supabase connection is not configured on the server.');
   }
   return userClient;
 }
@@ -254,9 +262,17 @@ function getGenAIClient(): GoogleGenAI | null {
 }
 
 async function requireAuth(req: AuthedRequest, res: Response, next: NextFunction) {
+  if (isProductionSupabaseRequired() && !isSupabaseServerConfigured()) {
+    res.status(503).json({ error: 'Cloud database is not configured on this deployment.' });
+    return;
+  }
   const user = await authenticateRequest(req.header('authorization'), req.header('cookie'));
   if (!user) {
     res.status(401).json({ error: 'Authentication required. Please sign in again.' });
+    return;
+  }
+  if (isProductionSupabaseRequired() && user.provider !== 'supabase') {
+    res.status(401).json({ error: 'Live Supabase session is required in production.' });
     return;
   }
   if (user.provider === 'session' && !rewindRepo.isSessionVersionValid(user.userId, user.sessionVersion)) {
@@ -311,11 +327,23 @@ export function createApiRouter() {
   router.use(rejectClientSuppliedUserId);
 
   router.get('/health', (_req: Request, res: Response) => {
-    res.json({ ok: true, service: 'rewind-api' });
+    res.json({
+      ok: true,
+      service: 'rewind-api',
+      supabaseConfigured: isSupabaseServerConfigured(),
+    });
   });
 
-  // Auth routes (Email + Password only)
+  // Auth routes (Email + Password only; in production Supabase Auth is required)
   router.post('/auth/signup', async (req: Request, res: Response) => {
+    if (isProductionSupabaseRequired()) {
+      res.status(503).json({
+        error: isSupabaseServerConfigured()
+          ? 'Use Supabase email signup on this deployment.'
+          : 'Supabase is not configured in production environment variables.',
+      });
+      return;
+    }
     const body = AuthPasswordSignupSchema.safeParse(req.body);
     if (!body.success) {
       res.status(400).json({ error: body.error.issues[0]?.message || 'Valid email and password (8+ chars) are required.' });
@@ -363,6 +391,14 @@ export function createApiRouter() {
   });
 
   router.post('/auth/login', async (req: Request, res: Response) => {
+    if (isProductionSupabaseRequired()) {
+      res.status(503).json({
+        error: isSupabaseServerConfigured()
+          ? 'Use Supabase email login on this deployment.'
+          : 'Supabase is not configured in production environment variables.',
+      });
+      return;
+    }
     const body = AuthPasswordLoginSchema.safeParse(req.body);
     if (!body.success) {
       res.status(400).json({ error: body.error.issues[0]?.message || 'Valid email and password are required.' });
@@ -508,6 +544,10 @@ export function createApiRouter() {
         return;
       }
       res.json({ ok: true, target: 'supabase' });
+      return;
+    }
+    if (isProductionSupabaseRequired()) {
+      res.status(503).json({ error: 'Supabase service client is required for production cron.' });
       return;
     }
     const rawNow =
@@ -1172,15 +1212,20 @@ export function createApiRouter() {
         const subject = await createSupabaseGroupSubject(sb, user.userId, groupId, parsed.data.title, parsed.data.examDate ?? null);
         res.status(201).json({ subject });
       } else {
-        const subject = rewindRepo.createGroupSubject(user.userId, groupId, parsed.data.title, parsed.data.examDate ?? null);
-        if (!subject) {
+        const out = rewindRepo.createGroupSubject(user.userId, groupId, parsed.data.title, parsed.data.examDate ?? null);
+        if (out.forbidden) {
+          res.status(403).json({ error: 'Only the group owner can edit the shared syllabus.' });
+          return;
+        }
+        if (!out.subject) {
           res.status(404).json({ error: 'Group not found or access denied.' });
           return;
         }
-        res.status(201).json({ subject });
+        res.status(201).json({ subject: out.subject });
       }
     } catch (err) {
-      res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to create shared subject.' });
+      const msg = err instanceof Error ? err.message : 'Unable to create shared subject.';
+      res.status(msg.includes('row-level security') ? 403 : 500).json({ error: msg });
     }
   });
 
@@ -1190,14 +1235,25 @@ export function createApiRouter() {
     const groupId = String(req.params.id);
     const subjectId = String(req.params.subjectId);
     try {
-      const ok = sb
-        ? await deleteSupabaseGroupSubject(sb, groupId, subjectId)
-        : rewindRepo.deleteGroupSubject(user.userId, groupId, subjectId);
-      if (!ok) {
-        res.status(404).json({ error: 'Shared subject not found or permission denied.' });
-        return;
+      if (sb) {
+        const ok = await deleteSupabaseGroupSubject(sb, groupId, subjectId);
+        if (!ok) {
+          res.status(404).json({ error: 'Shared subject not found or owner permission required.' });
+          return;
+        }
+        res.json({ ok: true });
+      } else {
+        const out = rewindRepo.deleteGroupSubject(user.userId, groupId, subjectId);
+        if (out.forbidden) {
+          res.status(403).json({ error: 'Only the group owner can delete shared syllabus items.' });
+          return;
+        }
+        if (!out.ok) {
+          res.status(404).json({ error: 'Shared subject not found.' });
+          return;
+        }
+        res.json({ ok: true });
       }
-      res.json({ ok: true });
     } catch (err) {
       res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to delete shared subject.' });
     }
@@ -1222,10 +1278,15 @@ export function createApiRouter() {
           res.status(404).json({ error: 'Group or subject not found.' });
           return;
         }
-        res.status(201).json(result);
+        if (result.forbidden) {
+          res.status(403).json({ error: 'Only the group owner can edit the shared syllabus.' });
+          return;
+        }
+        res.status(201).json({ unit: result.unit, topics: result.topics });
       }
     } catch (err) {
-      res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to add shared unit.' });
+      const msg = err instanceof Error ? err.message : 'Unable to add shared unit.';
+      res.status(msg.includes('row-level security') ? 403 : 500).json({ error: msg });
     }
   });
 
@@ -1235,14 +1296,25 @@ export function createApiRouter() {
     const groupId = String(req.params.id);
     const unitId = String(req.params.unitId);
     try {
-      const ok = sb
-        ? await deleteSupabaseGroupUnit(sb, groupId, unitId)
-        : rewindRepo.deleteGroupUnit(user.userId, groupId, unitId);
-      if (!ok) {
-        res.status(404).json({ error: 'Unit not found or permission denied.' });
-        return;
+      if (sb) {
+        const ok = await deleteSupabaseGroupUnit(sb, groupId, unitId);
+        if (!ok) {
+          res.status(404).json({ error: 'Unit not found or owner permission required.' });
+          return;
+        }
+        res.json({ ok: true });
+      } else {
+        const out = rewindRepo.deleteGroupUnit(user.userId, groupId, unitId);
+        if (out.forbidden) {
+          res.status(403).json({ error: 'Only the group owner can edit the shared syllabus.' });
+          return;
+        }
+        if (!out.ok) {
+          res.status(404).json({ error: 'Unit not found.' });
+          return;
+        }
+        res.json({ ok: true });
       }
-      res.json({ ok: true });
     } catch (err) {
       res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to delete shared unit.' });
     }
@@ -1262,15 +1334,20 @@ export function createApiRouter() {
         const topics = await createSupabaseGroupTopics(sb, user.userId, groupId, parsed.data.unitId, parsed.data.titles);
         res.status(201).json({ topics });
       } else {
-        const topics = rewindRepo.createGroupTopics(user.userId, groupId, parsed.data.unitId, parsed.data.titles);
-        if (!topics) {
+        const out = rewindRepo.createGroupTopics(user.userId, groupId, parsed.data.unitId, parsed.data.titles);
+        if (out.forbidden) {
+          res.status(403).json({ error: 'Only the group owner can add shared syllabus topics.' });
+          return;
+        }
+        if (!out.topics) {
           res.status(404).json({ error: 'Group or unit not found.' });
           return;
         }
-        res.status(201).json({ topics });
+        res.status(201).json({ topics: out.topics });
       }
     } catch (err) {
-      res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to add shared topics.' });
+      const msg = err instanceof Error ? err.message : 'Unable to add shared topics.';
+      res.status(msg.includes('row-level security') ? 403 : 500).json({ error: msg });
     }
   });
 
@@ -1501,6 +1578,57 @@ export function createApiRouter() {
       res.json({ ok: true });
     } catch (err) {
       res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to update help request.' });
+    }
+  });
+
+  router.delete('/groups/:id/members/:memberUserId', requireAuth, enforceWriteRateLimit, async (req: AuthedRequest, res: Response) => {
+    const user = req.authUser!;
+    const sb = getSupabaseForUser(user);
+    const groupId = String(req.params.id);
+    const targetUserId = String(req.params.memberUserId);
+    try {
+      const result = sb
+        ? await removeSupabaseGroupMember(sb, user.userId, groupId, targetUserId)
+        : rewindRepo.removeGroupMember(user.userId, groupId, targetUserId);
+      if (!result.ok) {
+        if (result.reason === 'forbidden') {
+          res.status(403).json({ error: 'Only the group owner can remove members.' });
+          return;
+        }
+        if (result.reason === 'cannot_remove_owner') {
+          res.status(400).json({ error: 'Owner cannot remove themselves.' });
+          return;
+        }
+        res.status(404).json({ error: 'Group or member not found.' });
+        return;
+      }
+      res.json({ ok: true });
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to remove member.' });
+    }
+  });
+
+  router.post('/groups/:id/syllabus/topics/:topicId/helper', requireAuth, enforceWriteRateLimit, async (req: AuthedRequest, res: Response) => {
+    const parsed = ToggleGroupTopicHelperInputSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid helper payload.' });
+      return;
+    }
+    const user = req.authUser!;
+    const sb = getSupabaseForUser(user);
+    const groupId = String(req.params.id);
+    const topicId = String(req.params.topicId);
+    try {
+      const result = sb
+        ? await toggleSupabaseGroupTopicHelper(sb, user.userId, groupId, topicId, parsed.data.canHelp, parsed.data.note)
+        : rewindRepo.toggleGroupTopicHelper(user.userId, groupId, topicId, parsed.data.canHelp, parsed.data.note);
+      if (!result) {
+        res.status(404).json({ error: 'Group or topic not found.' });
+        return;
+      }
+      res.json(result);
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to update helper status.' });
     }
   });
 

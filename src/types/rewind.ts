@@ -391,6 +391,17 @@ export const GroupActivitySchema = z.object({
 });
 export type GroupActivity = z.infer<typeof GroupActivitySchema>;
 
+export const GroupTopicHelperSchema = z.object({
+  id: z.string(),
+  groupId: z.string(),
+  topicId: z.string(),
+  userId: z.string(),
+  helperName: z.string(),
+  note: z.string(),
+  createdAt: z.string(),
+});
+export type GroupTopicHelper = z.infer<typeof GroupTopicHelperSchema>;
+
 export interface RewindStoreState {
   profile: UserProfile;
   authenticated: boolean;

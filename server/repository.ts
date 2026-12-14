@@ -29,6 +29,7 @@ import {
   GroupTask,
   GroupTimerState,
   GroupTopicHelp,
+  GroupTopicHelper,
   GroupTopicProgress,
   Habit,
   HabitLog,
@@ -100,6 +101,7 @@ export class RewindRepository {
   private groupNotes = new Map<string, GroupNote[]>();
   private groupTimers = new Map<string, GroupTimerState>();
   private groupHelp = new Map<string, GroupTopicHelp[]>();
+  private groupTopicHelpers = new Map<string, GroupTopicHelper[]>();
   private groupActivity = new Map<string, GroupActivity[]>();
 
   private ensureUser(
@@ -1499,6 +1501,7 @@ export class RewindRepository {
     this.groupNotes.delete(groupId);
     this.groupTimers.delete(groupId);
     this.groupHelp.delete(groupId);
+    this.groupTopicHelpers.delete(groupId);
     this.groupActivity.delete(groupId);
     return true;
   }
@@ -1550,6 +1553,7 @@ export class RewindRepository {
         ...h,
         replies: [...(h.replies ?? [])],
       })),
+      topicHelpers: [...(this.groupTopicHelpers.get(groupId) ?? [])],
       activity: [...(this.groupActivity.get(groupId) ?? [])],
     };
   }
@@ -1559,8 +1563,9 @@ export class RewindRepository {
     groupId: string,
     title: string,
     examDate: string | null = null
-  ): GroupSyllabusSubject | null {
-    if (!this.isGroupMember(groupId, userId)) return null;
+  ): { subject: GroupSyllabusSubject | null; forbidden?: boolean } {
+    if (!this.isGroupMember(groupId, userId)) return { subject: null };
+    if (!this.isGroupOwner(groupId, userId)) return { subject: null, forbidden: true };
     const list = this.groupSubjects.get(groupId) ?? [];
     const subject: GroupSyllabusSubject = {
       id: crypto.randomUUID(),
@@ -1572,19 +1577,19 @@ export class RewindRepository {
     };
     list.push(subject);
     this.groupSubjects.set(groupId, list);
-    return subject;
+    return { subject };
   }
 
-  deleteGroupSubject(userId: string, groupId: string, subjectId: string): boolean {
-    if (!this.isGroupMember(groupId, userId)) return false;
+  deleteGroupSubject(userId: string, groupId: string, subjectId: string): { ok: boolean; forbidden?: boolean } {
+    if (!this.isGroupMember(groupId, userId)) return { ok: false };
+    if (!this.isGroupOwner(groupId, userId)) return { ok: false, forbidden: true };
     const list = this.groupSubjects.get(groupId) ?? [];
     const target = list.find((s) => s.id === subjectId);
-    if (!target) return false;
-    if (target.createdBy !== userId && !this.isGroupOwner(groupId, userId)) return false;
+    if (!target) return { ok: false };
     this.groupSubjects.set(groupId, list.filter((s) => s.id !== subjectId));
     this.groupUnits.set(groupId, (this.groupUnits.get(groupId) ?? []).filter((u) => u.subjectId !== subjectId));
     this.groupTopics.set(groupId, (this.groupTopics.get(groupId) ?? []).filter((t) => t.subjectId !== subjectId));
-    return true;
+    return { ok: true };
   }
 
   createGroupUnit(
@@ -1593,8 +1598,9 @@ export class RewindRepository {
     subjectId: string,
     title: string,
     topicTitles: string[] = []
-  ): { unit: GroupSyllabusUnit; topics: GroupSyllabusTopic[] } | null {
+  ): { unit: GroupSyllabusUnit; topics: GroupSyllabusTopic[]; forbidden?: boolean } | null {
     if (!this.isGroupMember(groupId, userId)) return null;
+    if (!this.isGroupOwner(groupId, userId)) return { unit: null as unknown as GroupSyllabusUnit, topics: [], forbidden: true };
     const subjects = this.groupSubjects.get(groupId) ?? [];
     if (!subjects.some((s) => s.id === subjectId)) return null;
     const units = this.groupUnits.get(groupId) ?? [];
@@ -1610,19 +1616,19 @@ export class RewindRepository {
     units.push(unit);
     this.groupUnits.set(groupId, units);
     const topics =
-      topicTitles.length > 0 ? this.createGroupTopics(userId, groupId, unit.id, topicTitles) ?? [] : [];
+      topicTitles.length > 0 ? this.createGroupTopics(userId, groupId, unit.id, topicTitles).topics ?? [] : [];
     return { unit, topics };
   }
 
-  deleteGroupUnit(userId: string, groupId: string, unitId: string): boolean {
-    if (!this.isGroupMember(groupId, userId)) return false;
+  deleteGroupUnit(userId: string, groupId: string, unitId: string): { ok: boolean; forbidden?: boolean } {
+    if (!this.isGroupMember(groupId, userId)) return { ok: false };
+    if (!this.isGroupOwner(groupId, userId)) return { ok: false, forbidden: true };
     const units = this.groupUnits.get(groupId) ?? [];
     const target = units.find((u) => u.id === unitId);
-    if (!target) return false;
-    if (target.createdBy !== userId && !this.isGroupOwner(groupId, userId)) return false;
+    if (!target) return { ok: false };
     this.groupUnits.set(groupId, units.filter((u) => u.id !== unitId));
     this.groupTopics.set(groupId, (this.groupTopics.get(groupId) ?? []).filter((t) => t.unitId !== unitId));
-    return true;
+    return { ok: true };
   }
 
   createGroupTopics(
@@ -1630,10 +1636,11 @@ export class RewindRepository {
     groupId: string,
     unitId: string,
     titles: string[]
-  ): GroupSyllabusTopic[] | null {
-    if (!this.isGroupMember(groupId, userId)) return null;
+  ): { topics: GroupSyllabusTopic[] | null; forbidden?: boolean } {
+    if (!this.isGroupMember(groupId, userId)) return { topics: null };
+    if (!this.isGroupOwner(groupId, userId)) return { topics: null, forbidden: true };
     const unit = (this.groupUnits.get(groupId) ?? []).find((u) => u.id === unitId);
-    if (!unit) return null;
+    if (!unit) return { topics: null };
     const existing = this.groupTopics.get(groupId) ?? [];
     const startPos = existing.filter((t) => t.unitId === unitId).length;
     const now = new Date().toISOString();
@@ -1649,7 +1656,7 @@ export class RewindRepository {
     }));
     existing.push(...created);
     this.groupTopics.set(groupId, existing);
-    return created;
+    return { topics: created };
   }
 
   upsertGroupTopicProgress(
@@ -1883,6 +1890,79 @@ export class RewindRepository {
     if (help.userId !== userId && !this.isGroupOwner(groupId, userId)) return false;
     help.resolved = resolved;
     return true;
+  }
+
+  removeGroupMember(
+    actorUserId: string,
+    groupId: string,
+    targetUserId: string
+  ): { ok: boolean; reason?: 'not_found' | 'forbidden' | 'cannot_remove_owner' } {
+    if (!this.isGroupMember(groupId, actorUserId)) return { ok: false, reason: 'not_found' };
+    if (!this.isGroupOwner(groupId, actorUserId)) return { ok: false, reason: 'forbidden' };
+    if (actorUserId === targetUserId) return { ok: false, reason: 'cannot_remove_owner' };
+
+    const members = this.studyGroupMembers.get(groupId) ?? [];
+    const target = members.find((m) => m.userId === targetUserId);
+    if (!target) return { ok: false, reason: 'not_found' };
+
+    this.studyGroupMembers.set(
+      groupId,
+      members.filter((m) => m.userId !== targetUserId)
+    );
+    this.pushGroupActivity(
+      groupId,
+      actorUserId,
+      'member',
+      `${this.getMemberName(groupId, actorUserId)} removed ${target.displayName}`
+    );
+    return { ok: true };
+  }
+
+  toggleGroupTopicHelper(
+    userId: string,
+    groupId: string,
+    topicId: string,
+    canHelp: boolean,
+    note = ''
+  ): { active: boolean; helper?: GroupTopicHelper } | null {
+    if (!this.isGroupMember(groupId, userId)) return null;
+    const topic = (this.groupTopics.get(groupId) ?? []).find((t) => t.id === topicId);
+    if (!topic) return null;
+
+    const list = this.groupTopicHelpers.get(groupId) ?? [];
+    if (!canHelp) {
+      this.groupTopicHelpers.set(
+        groupId,
+        list.filter((h) => !(h.topicId === topicId && h.userId === userId))
+      );
+      return { active: false };
+    }
+
+    const helperName = this.getMemberName(groupId, userId);
+    const existing = list.find((h) => h.topicId === topicId && h.userId === userId);
+    if (existing) {
+      existing.note = note;
+      existing.helperName = helperName;
+      return { active: true, helper: existing };
+    }
+    const created: GroupTopicHelper = {
+      id: crypto.randomUUID(),
+      groupId,
+      topicId,
+      userId,
+      helperName,
+      note,
+      createdAt: new Date().toISOString(),
+    };
+    list.push(created);
+    this.groupTopicHelpers.set(groupId, list);
+    this.pushGroupActivity(
+      groupId,
+      userId,
+      'help',
+      `${helperName} offered to teach "${topic.title}"`
+    );
+    return { active: true, helper: created };
   }
 }
 

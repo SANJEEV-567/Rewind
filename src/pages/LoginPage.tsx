@@ -28,6 +28,11 @@ import { getSupabaseBrowserClient, getTurnstileSiteKey } from '../lib/supabaseCl
 import { Logo } from '../components/Logo';
 import { RoutePath, RoutePathSchema } from '../types/rewind';
 
+function isHostedDeployment(): boolean {
+  if (typeof window === 'undefined') return false;
+  return !['127.0.0.1', 'localhost'].includes(window.location.hostname);
+}
+
 interface AuthShellProps {
   title: string;
   subtitle: string;
@@ -309,6 +314,9 @@ export function LoginPage({
           setNeedsConfirmation(Boolean(normalized.unconfirmed));
           return;
         }
+      } else if (isHostedDeployment()) {
+        setErrorMsg('Supabase is not configured on this deployment.');
+        return;
       } else {
         await loginWithPasswordApi(parsed.data.email, parsed.data.password);
       }
@@ -509,6 +517,9 @@ export function SignupPage({ onAuthComplete, onNavigate }: SignupPageProps) {
           startCooldown(60);
           return;
         }
+      } else if (isHostedDeployment()) {
+        setErrorMsg('Supabase is not configured on this deployment.');
+        return;
       } else {
         await signupWithPasswordApi(
           parsed.data.email,

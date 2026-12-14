@@ -10,6 +10,7 @@ import {
   GroupTask,
   GroupTimerState,
   GroupTopicHelp,
+  GroupTopicHelper,
   GroupTopicProgress,
   Habit,
   HabitLog,
@@ -590,6 +591,22 @@ export function deleteStudyGroupApi(groupId: string): Promise<{ ok: boolean }> {
   return apiFetch(`/api/groups/${groupId}`, { method: 'DELETE' });
 }
 
+export function removeGroupMemberApi(groupId: string, memberUserId: string): Promise<{ ok: boolean }> {
+  return apiFetch(`/api/groups/${groupId}/members/${memberUserId}`, { method: 'DELETE' });
+}
+
+export function toggleGroupTopicHelperApi(
+  groupId: string,
+  topicId: string,
+  canHelp: boolean,
+  note = ''
+): Promise<{ active: boolean; helper?: GroupTopicHelper }> {
+  return apiFetch(`/api/groups/${groupId}/syllabus/topics/${topicId}/helper`, {
+    method: 'POST',
+    body: JSON.stringify({ canHelp, note }),
+  });
+}
+
 export interface GroupWorkspacePayload {
   group: StudyGroup;
   subjects: GroupSyllabusSubject[];
@@ -600,6 +617,7 @@ export interface GroupWorkspacePayload {
   notes: GroupNote[];
   timer: GroupTimerState;
   helpRequests: GroupTopicHelp[];
+  topicHelpers: GroupTopicHelper[];
   activity: GroupActivity[];
 }
 
