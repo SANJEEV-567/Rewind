@@ -19,12 +19,29 @@ import {
 import {
   Goal,
   GoalCategory,
+  GroupActivity,
+  GroupHelpReply,
+  GroupNote,
+  GroupRole,
+  GroupSyllabusSubject,
+  GroupSyllabusTopic,
+  GroupSyllabusUnit,
+  GroupTask,
+  GroupTimerState,
+  GroupTopicHelp,
+  GroupTopicProgress,
   Habit,
   HabitLog,
   Quadrant,
   RepeatFrequency,
   Review,
   SleepLog,
+  StudyGroup,
+  StudyGroupMember,
+  SyllabusSubject,
+  SyllabusTopic,
+  SyllabusTopicStatus,
+  SyllabusUnit,
   Task,
   TaskCategory,
   TaskRepeat,
@@ -57,6 +74,9 @@ export interface UserWorkspaceRecord {
   timeLogs: TimeLog[];
   reviews: Review[];
   lastCarryOverDate: string;
+  syllabusSubjects: SyllabusSubject[];
+  syllabusUnits: SyllabusUnit[];
+  syllabusTopics: SyllabusTopic[];
   pushSubscriptions: { endpoint: string; keys: Record<string, string> }[];
   weeklyInsights: Record<string, string>;
 }
@@ -70,6 +90,17 @@ export class RewindRepository {
   private userIdByEmail = new Map<string, string>();
   private feedbackList: FeedbackRecord[] = [];
   private aiCallsTodayByDate = new Map<string, number>();
+  private studyGroups = new Map<string, StudyGroup>();
+  private studyGroupMembers = new Map<string, StudyGroupMember[]>();
+  private groupSubjects = new Map<string, GroupSyllabusSubject[]>();
+  private groupUnits = new Map<string, GroupSyllabusUnit[]>();
+  private groupTopics = new Map<string, GroupSyllabusTopic[]>();
+  private groupProgress = new Map<string, GroupTopicProgress[]>();
+  private groupTasks = new Map<string, GroupTask[]>();
+  private groupNotes = new Map<string, GroupNote[]>();
+  private groupTimers = new Map<string, GroupTimerState>();
+  private groupHelp = new Map<string, GroupTopicHelp[]>();
+  private groupActivity = new Map<string, GroupActivity[]>();
 
   private ensureUser(
     userId: string,
@@ -117,6 +148,9 @@ export class RewindRepository {
       timeLogs: [],
       reviews: [],
       lastCarryOverDate: toDateKey(new Date()),
+      syllabusSubjects: [],
+      syllabusUnits: [],
+      syllabusTopics: [],
       pushSubscriptions: [],
       weeklyInsights: {},
     };
@@ -1206,6 +1240,649 @@ export class RewindRepository {
     }
     this.feedbackList = this.feedbackList.filter((f) => f.userId !== userId);
     return this.users.delete(userId);
+  }
+
+  getSyllabus(userId: string): {
+    subjects: SyllabusSubject[];
+    units: SyllabusUnit[];
+    topics: SyllabusTopic[];
+  } {
+    const record = this.ensureUser(userId);
+    return {
+      subjects: [...record.syllabusSubjects],
+      units: [...record.syllabusUnits].sort((a, b) => a.position - b.position),
+      topics: [...record.syllabusTopics].sort((a, b) => a.position - b.position),
+    };
+  }
+
+  createSyllabusSubject(
+    userId: string,
+    title: string,
+    examDate: string | null = null,
+    id?: string
+  ): SyllabusSubject {
+    const record = this.ensureUser(userId);
+    const now = new Date().toISOString();
+    const subject: SyllabusSubject = {
+      id: id || crypto.randomUUID(),
+      userId,
+      title,
+      examDate: examDate ?? null,
+      createdAt: now,
+      updatedAt: now,
+    };
+    record.syllabusSubjects.push(subject);
+    return subject;
+  }
+
+  updateSyllabusSubject(
+    userId: string,
+    subjectId: string,
+    updates: { title?: string; examDate?: string | null }
+  ): SyllabusSubject | null {
+    const record = this.ensureUser(userId);
+    const subject = record.syllabusSubjects.find((s) => s.id === subjectId && s.userId === userId);
+    if (!subject) return null;
+    if (updates.title !== undefined) subject.title = updates.title;
+    if (updates.examDate !== undefined) subject.examDate = updates.examDate;
+    subject.updatedAt = new Date().toISOString();
+    return subject;
+  }
+
+  deleteSyllabusSubject(userId: string, subjectId: string): boolean {
+    const record = this.ensureUser(userId);
+    const before = record.syllabusSubjects.length;
+    record.syllabusSubjects = record.syllabusSubjects.filter((s) => s.id !== subjectId);
+    if (record.syllabusSubjects.length === before) return false;
+    record.syllabusUnits = record.syllabusUnits.filter((u) => u.subjectId !== subjectId);
+    record.syllabusTopics = record.syllabusTopics.filter((t) => t.subjectId !== subjectId);
+    return true;
+  }
+
+  createSyllabusUnit(
+    userId: string,
+    subjectId: string,
+    title: string,
+    topicTitles: string[] = [],
+    id?: string
+  ): { unit: SyllabusUnit; topics: SyllabusTopic[] } | null {
+    const record = this.ensureUser(userId);
+    const subject = record.syllabusSubjects.find((s) => s.id === subjectId && s.userId === userId);
+    if (!subject) return null;
+    const now = new Date().toISOString();
+    const position = record.syllabusUnits.filter((u) => u.subjectId === subjectId).length;
+    const unit: SyllabusUnit = {
+      id: id || crypto.randomUUID(),
+      userId,
+      subjectId,
+      title,
+      position,
+      createdAt: now,
+      updatedAt: now,
+    };
+    record.syllabusUnits.push(unit);
+    const topics = topicTitles.length > 0 ? this.createSyllabusTopics(userId, unit.id, topicTitles) ?? [] : [];
+    return { unit, topics };
+  }
+
+  deleteSyllabusUnit(userId: string, unitId: string): boolean {
+    const record = this.ensureUser(userId);
+    const before = record.syllabusUnits.length;
+    record.syllabusUnits = record.syllabusUnits.filter((u) => u.id !== unitId);
+    if (record.syllabusUnits.length === before) return false;
+    record.syllabusTopics = record.syllabusTopics.filter((t) => t.unitId !== unitId);
+    return true;
+  }
+
+  createSyllabusTopics(userId: string, unitId: string, titles: string[]): SyllabusTopic[] | null {
+    const record = this.ensureUser(userId);
+    const unit = record.syllabusUnits.find((u) => u.id === unitId && u.userId === userId);
+    if (!unit) return null;
+    const startPos = record.syllabusTopics.filter((t) => t.unitId === unitId).length;
+    const now = new Date().toISOString();
+    const created = titles.map((title, idx) => ({
+      id: crypto.randomUUID(),
+      userId,
+      subjectId: unit.subjectId,
+      unitId,
+      title,
+      status: 'not_started' as SyllabusTopicStatus,
+      position: startPos + idx,
+      createdAt: now,
+      updatedAt: now,
+    }));
+    record.syllabusTopics.push(...created);
+    return created;
+  }
+
+  updateSyllabusTopic(
+    userId: string,
+    topicId: string,
+    updates: { title?: string; status?: SyllabusTopicStatus }
+  ): SyllabusTopic | null {
+    const record = this.ensureUser(userId);
+    const topic = record.syllabusTopics.find((t) => t.id === topicId && t.userId === userId);
+    if (!topic) return null;
+    if (updates.title !== undefined) topic.title = updates.title;
+    if (updates.status !== undefined) topic.status = updates.status;
+    topic.updatedAt = new Date().toISOString();
+    return topic;
+  }
+
+  deleteSyllabusTopic(userId: string, topicId: string): boolean {
+    const record = this.ensureUser(userId);
+    const before = record.syllabusTopics.length;
+    record.syllabusTopics = record.syllabusTopics.filter((t) => t.id !== topicId);
+    return record.syllabusTopics.length < before;
+  }
+
+  protected isGroupMember(groupId: string, userId: string): boolean {
+    return (this.studyGroupMembers.get(groupId) ?? []).some((m) => m.userId === userId);
+  }
+
+  protected isGroupOwner(groupId: string, userId: string): boolean {
+    return (this.studyGroupMembers.get(groupId) ?? []).some(
+      (m) => m.userId === userId && m.role === 'owner'
+    );
+  }
+
+  private formatGroupForUser(group: StudyGroup, userId: string): StudyGroup {
+    const members = [...(this.studyGroupMembers.get(group.id) ?? [])];
+    const me = members.find((m) => m.userId === userId);
+    return {
+      ...group,
+      members,
+      myRole: me?.role ?? (group.ownerId === userId ? 'owner' : 'member'),
+    };
+  }
+
+  listStudyGroups(userId: string): StudyGroup[] {
+    const out: StudyGroup[] = [];
+    for (const g of this.studyGroups.values()) {
+      if (this.isGroupMember(g.id, userId)) {
+        out.push(this.formatGroupForUser(g, userId));
+      }
+    }
+    return out.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  }
+
+  createStudyGroup(
+    userId: string,
+    name: string,
+    nextSessionAt: string | null = null
+  ): StudyGroup {
+    const user = this.ensureUser(userId);
+    const id = crypto.randomUUID();
+    const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    let inviteCode = '';
+    for (let i = 0; i < 8; i += 1) {
+      inviteCode += alphabet[Math.floor(Math.random() * alphabet.length)];
+    }
+    const now = new Date().toISOString();
+    const group: StudyGroup = {
+      id,
+      ownerId: userId,
+      name,
+      inviteCode,
+      nextSessionAt: nextSessionAt ?? null,
+      createdAt: now,
+      updatedAt: now,
+    };
+    this.studyGroups.set(id, group);
+    this.studyGroupMembers.set(id, [
+      {
+        id: crypto.randomUUID(),
+        groupId: id,
+        userId,
+        role: 'owner',
+        displayName: user.profile.name || 'Student Planner',
+        joinedAt: now,
+      },
+    ]);
+    return this.formatGroupForUser(group, userId);
+  }
+
+  joinStudyGroupByCode(userId: string, inviteCode: string): StudyGroup | null {
+    const normalized = inviteCode.trim().toUpperCase();
+    const target = Array.from(this.studyGroups.values()).find(
+      (g) => g.inviteCode.toUpperCase() === normalized
+    );
+    if (!target) return null;
+
+    const user = this.ensureUser(userId);
+    const members = this.studyGroupMembers.get(target.id) ?? [];
+    if (!members.some((m) => m.userId === userId)) {
+      members.push({
+        id: crypto.randomUUID(),
+        groupId: target.id,
+        userId,
+        role: 'member',
+        displayName: user.profile.name || 'Student Planner',
+        joinedAt: new Date().toISOString(),
+      });
+      this.studyGroupMembers.set(target.id, members);
+    }
+    return this.formatGroupForUser(target, userId);
+  }
+
+  updateStudyGroup(
+    userId: string,
+    groupId: string,
+    updates: { name?: string; nextSessionAt?: string | null }
+  ): { group: StudyGroup | null; forbidden?: boolean } {
+    const group = this.studyGroups.get(groupId);
+    if (!group || !this.isGroupMember(groupId, userId)) return { group: null };
+    if (!this.isGroupOwner(groupId, userId)) return { group: null, forbidden: true };
+    if (updates.name !== undefined) group.name = updates.name;
+    if (updates.nextSessionAt !== undefined) group.nextSessionAt = updates.nextSessionAt;
+    group.updatedAt = new Date().toISOString();
+    return { group: this.formatGroupForUser(group, userId) };
+  }
+
+  leaveStudyGroup(userId: string, groupId: string): { ok: boolean; reason?: string } {
+    if (!this.isGroupMember(groupId, userId)) return { ok: false, reason: 'not_found' };
+    if (this.isGroupOwner(groupId, userId)) return { ok: false, reason: 'owner_cannot_leave' };
+    const members = (this.studyGroupMembers.get(groupId) ?? []).filter((m) => m.userId !== userId);
+    this.studyGroupMembers.set(groupId, members);
+    return { ok: true };
+  }
+
+  deleteStudyGroup(userId: string, groupId: string): boolean {
+    if (!this.isGroupOwner(groupId, userId)) return false;
+    this.studyGroups.delete(groupId);
+    this.studyGroupMembers.delete(groupId);
+    this.groupSubjects.delete(groupId);
+    this.groupUnits.delete(groupId);
+    this.groupTopics.delete(groupId);
+    this.groupProgress.delete(groupId);
+    this.groupTasks.delete(groupId);
+    this.groupNotes.delete(groupId);
+    this.groupTimers.delete(groupId);
+    this.groupHelp.delete(groupId);
+    this.groupActivity.delete(groupId);
+    return true;
+  }
+
+  private getMemberName(groupId: string, userId: string): string {
+    return (
+      (this.studyGroupMembers.get(groupId) ?? []).find((m) => m.userId === userId)?.displayName ||
+      'Member'
+    );
+  }
+
+  private pushGroupActivity(groupId: string, userId: string, kind: string, summary: string) {
+    const list = this.groupActivity.get(groupId) ?? [];
+    list.unshift({
+      id: crypto.randomUUID(),
+      groupId,
+      actorId: userId,
+      actorName: this.getMemberName(groupId, userId),
+      kind,
+      summary: summary.slice(0, 240),
+      createdAt: new Date().toISOString(),
+    });
+    this.groupActivity.set(groupId, list.slice(0, 30));
+  }
+
+  getGroupWorkspace(userId: string, groupId: string) {
+    const group = this.studyGroups.get(groupId);
+    if (!group || !this.isGroupMember(groupId, userId)) return null;
+    const timer = this.groupTimers.get(groupId) ?? {
+      groupId,
+      phase: 'focus' as const,
+      status: 'idle' as const,
+      durationSec: 1500,
+      remainingSec: 1500,
+      endAt: null,
+      updatedByName: 'Group',
+      updatedAt: new Date().toISOString(),
+    };
+    return {
+      group: this.formatGroupForUser(group, userId),
+      subjects: [...(this.groupSubjects.get(groupId) ?? [])],
+      units: [...(this.groupUnits.get(groupId) ?? [])].sort((a, b) => a.position - b.position),
+      topics: [...(this.groupTopics.get(groupId) ?? [])].sort((a, b) => a.position - b.position),
+      progress: [...(this.groupProgress.get(groupId) ?? [])],
+      tasks: [...(this.groupTasks.get(groupId) ?? [])],
+      notes: [...(this.groupNotes.get(groupId) ?? [])],
+      timer: { ...timer },
+      helpRequests: (this.groupHelp.get(groupId) ?? []).map((h) => ({
+        ...h,
+        replies: [...(h.replies ?? [])],
+      })),
+      activity: [...(this.groupActivity.get(groupId) ?? [])],
+    };
+  }
+
+  createGroupSubject(
+    userId: string,
+    groupId: string,
+    title: string,
+    examDate: string | null = null
+  ): GroupSyllabusSubject | null {
+    if (!this.isGroupMember(groupId, userId)) return null;
+    const list = this.groupSubjects.get(groupId) ?? [];
+    const subject: GroupSyllabusSubject = {
+      id: crypto.randomUUID(),
+      groupId,
+      createdBy: userId,
+      title,
+      examDate: examDate ?? null,
+      createdAt: new Date().toISOString(),
+    };
+    list.push(subject);
+    this.groupSubjects.set(groupId, list);
+    return subject;
+  }
+
+  deleteGroupSubject(userId: string, groupId: string, subjectId: string): boolean {
+    if (!this.isGroupMember(groupId, userId)) return false;
+    const list = this.groupSubjects.get(groupId) ?? [];
+    const target = list.find((s) => s.id === subjectId);
+    if (!target) return false;
+    if (target.createdBy !== userId && !this.isGroupOwner(groupId, userId)) return false;
+    this.groupSubjects.set(groupId, list.filter((s) => s.id !== subjectId));
+    this.groupUnits.set(groupId, (this.groupUnits.get(groupId) ?? []).filter((u) => u.subjectId !== subjectId));
+    this.groupTopics.set(groupId, (this.groupTopics.get(groupId) ?? []).filter((t) => t.subjectId !== subjectId));
+    return true;
+  }
+
+  createGroupUnit(
+    userId: string,
+    groupId: string,
+    subjectId: string,
+    title: string,
+    topicTitles: string[] = []
+  ): { unit: GroupSyllabusUnit; topics: GroupSyllabusTopic[] } | null {
+    if (!this.isGroupMember(groupId, userId)) return null;
+    const subjects = this.groupSubjects.get(groupId) ?? [];
+    if (!subjects.some((s) => s.id === subjectId)) return null;
+    const units = this.groupUnits.get(groupId) ?? [];
+    const unit: GroupSyllabusUnit = {
+      id: crypto.randomUUID(),
+      groupId,
+      subjectId,
+      createdBy: userId,
+      title,
+      position: units.filter((u) => u.subjectId === subjectId).length,
+      createdAt: new Date().toISOString(),
+    };
+    units.push(unit);
+    this.groupUnits.set(groupId, units);
+    const topics =
+      topicTitles.length > 0 ? this.createGroupTopics(userId, groupId, unit.id, topicTitles) ?? [] : [];
+    return { unit, topics };
+  }
+
+  deleteGroupUnit(userId: string, groupId: string, unitId: string): boolean {
+    if (!this.isGroupMember(groupId, userId)) return false;
+    const units = this.groupUnits.get(groupId) ?? [];
+    const target = units.find((u) => u.id === unitId);
+    if (!target) return false;
+    if (target.createdBy !== userId && !this.isGroupOwner(groupId, userId)) return false;
+    this.groupUnits.set(groupId, units.filter((u) => u.id !== unitId));
+    this.groupTopics.set(groupId, (this.groupTopics.get(groupId) ?? []).filter((t) => t.unitId !== unitId));
+    return true;
+  }
+
+  createGroupTopics(
+    userId: string,
+    groupId: string,
+    unitId: string,
+    titles: string[]
+  ): GroupSyllabusTopic[] | null {
+    if (!this.isGroupMember(groupId, userId)) return null;
+    const unit = (this.groupUnits.get(groupId) ?? []).find((u) => u.id === unitId);
+    if (!unit) return null;
+    const existing = this.groupTopics.get(groupId) ?? [];
+    const startPos = existing.filter((t) => t.unitId === unitId).length;
+    const now = new Date().toISOString();
+    const created: GroupSyllabusTopic[] = titles.map((title, idx) => ({
+      id: crypto.randomUUID(),
+      groupId,
+      subjectId: unit.subjectId,
+      unitId,
+      createdBy: userId,
+      title,
+      position: startPos + idx,
+      createdAt: now,
+    }));
+    existing.push(...created);
+    this.groupTopics.set(groupId, existing);
+    return created;
+  }
+
+  upsertGroupTopicProgress(
+    userId: string,
+    groupId: string,
+    topicId: string,
+    status: SyllabusTopicStatus
+  ): GroupTopicProgress | null {
+    if (!this.isGroupMember(groupId, userId)) return null;
+    const topic = (this.groupTopics.get(groupId) ?? []).find((t) => t.id === topicId);
+    if (!topic) return null;
+    const list = this.groupProgress.get(groupId) ?? [];
+    const now = new Date().toISOString();
+    const existing = list.find((p) => p.topicId === topicId && p.userId === userId);
+    if (existing) {
+      existing.status = status;
+      existing.updatedAt = now;
+      return existing;
+    }
+    const created: GroupTopicProgress = {
+      id: crypto.randomUUID(),
+      groupId,
+      topicId,
+      userId,
+      status,
+      updatedAt: now,
+    };
+    list.push(created);
+    this.groupProgress.set(groupId, list);
+    this.pushGroupActivity(
+      groupId,
+      userId,
+      'progress',
+      `${this.getMemberName(groupId, userId)} marked "${topic.title}" ${status.replace('_', ' ')}`
+    );
+    return created;
+  }
+
+  createGroupTask(userId: string, groupId: string, title: string): GroupTask | null {
+    if (!this.isGroupMember(groupId, userId)) return null;
+    const authorName = this.getMemberName(groupId, userId);
+    const task: GroupTask = {
+      id: crypto.randomUUID(),
+      groupId,
+      createdBy: userId,
+      authorName,
+      title,
+      done: false,
+      createdAt: new Date().toISOString(),
+    };
+    const list = this.groupTasks.get(groupId) ?? [];
+    list.unshift(task);
+    this.groupTasks.set(groupId, list);
+    this.pushGroupActivity(groupId, userId, 'task', `${authorName} added task "${title}"`);
+    return task;
+  }
+
+  toggleGroupTask(userId: string, groupId: string, taskId: string, done: boolean): GroupTask | null {
+    if (!this.isGroupMember(groupId, userId)) return null;
+    const task = (this.groupTasks.get(groupId) ?? []).find((t) => t.id === taskId);
+    if (!task) return null;
+    task.done = done;
+    if (done) {
+      this.pushGroupActivity(
+        groupId,
+        userId,
+        'task',
+        `${this.getMemberName(groupId, userId)} finished "${task.title}"`
+      );
+    }
+    return task;
+  }
+
+  deleteGroupTask(userId: string, groupId: string, taskId: string): boolean {
+    if (!this.isGroupMember(groupId, userId)) return false;
+    const list = this.groupTasks.get(groupId) ?? [];
+    const target = list.find((t) => t.id === taskId);
+    if (!target) return false;
+    if (target.createdBy !== userId && !this.isGroupOwner(groupId, userId)) return false;
+    this.groupTasks.set(groupId, list.filter((t) => t.id !== taskId));
+    return true;
+  }
+
+  createGroupNote(
+    userId: string,
+    groupId: string,
+    title: string,
+    body: string,
+    linkUrl: string | null
+  ): GroupNote | null {
+    if (!this.isGroupMember(groupId, userId)) return null;
+    const authorName = this.getMemberName(groupId, userId);
+    const note: GroupNote = {
+      id: crypto.randomUUID(),
+      groupId,
+      createdBy: userId,
+      authorName,
+      title,
+      body,
+      linkUrl: linkUrl || null,
+      createdAt: new Date().toISOString(),
+    };
+    const list = this.groupNotes.get(groupId) ?? [];
+    list.unshift(note);
+    this.groupNotes.set(groupId, list);
+    this.pushGroupActivity(groupId, userId, 'note', `${authorName} shared "${title}"`);
+    return note;
+  }
+
+  deleteGroupNote(userId: string, groupId: string, noteId: string): boolean {
+    if (!this.isGroupMember(groupId, userId)) return false;
+    const list = this.groupNotes.get(groupId) ?? [];
+    const target = list.find((n) => n.id === noteId);
+    if (!target) return false;
+    if (target.createdBy !== userId && !this.isGroupOwner(groupId, userId)) return false;
+    this.groupNotes.set(groupId, list.filter((n) => n.id !== noteId));
+    return true;
+  }
+
+  updateGroupTimer(
+    userId: string,
+    groupId: string,
+    input: {
+      action: 'start' | 'pause' | 'resume' | 'reset' | 'setDuration';
+      phase?: 'focus' | 'shortBreak';
+      durationSec?: number;
+    }
+  ): GroupTimerState | null {
+    if (!this.isGroupMember(groupId, userId)) return null;
+    const actorName = this.getMemberName(groupId, userId);
+    const prev = this.groupTimers.get(groupId);
+    const curPhase = prev?.phase ?? 'focus';
+    const curDur = prev?.durationSec ?? 1500;
+    const curRemaining =
+      prev?.status === 'running' && prev.endAt
+        ? Math.max(0, Math.ceil((Date.parse(prev.endAt) - Date.now()) / 1000))
+        : prev?.remainingSec ?? curDur;
+
+    const nextPhase = input.phase ?? curPhase;
+    const nextDur =
+      input.durationSec ?? (input.phase ? (input.phase === 'shortBreak' ? 300 : 1500) : curDur);
+
+    let nextStatus: 'idle' | 'running' | 'paused' = 'idle';
+    let nextRemaining = nextDur;
+    let nextEndAt: string | null = null;
+
+    if (input.action === 'start') {
+      nextStatus = 'running';
+      nextRemaining = nextDur;
+      nextEndAt = new Date(Date.now() + nextDur * 1000).toISOString();
+      this.pushGroupActivity(
+        groupId,
+        userId,
+        'timer',
+        `${actorName} started ${nextPhase === 'shortBreak' ? 'group break' : 'group focus'}`
+      );
+    } else if (input.action === 'pause') {
+      nextStatus = 'paused';
+      nextRemaining = curRemaining;
+      nextEndAt = null;
+    } else if (input.action === 'resume') {
+      nextStatus = 'running';
+      nextRemaining = curRemaining > 0 ? curRemaining : nextDur;
+      nextEndAt = new Date(Date.now() + nextRemaining * 1000).toISOString();
+    }
+
+    const updated: GroupTimerState = {
+      groupId,
+      phase: nextPhase,
+      status: nextStatus,
+      durationSec: nextDur,
+      remainingSec: nextRemaining,
+      endAt: nextEndAt,
+      updatedByName: actorName,
+      updatedAt: new Date().toISOString(),
+    };
+    this.groupTimers.set(groupId, updated);
+    return updated;
+  }
+
+  createGroupHelp(userId: string, groupId: string, topicId: string, note: string): GroupTopicHelp | null {
+    if (!this.isGroupMember(groupId, userId)) return null;
+    const topic = (this.groupTopics.get(groupId) ?? []).find((t) => t.id === topicId);
+    if (!topic) return null;
+    const requesterName = this.getMemberName(groupId, userId);
+    const help: GroupTopicHelp = {
+      id: crypto.randomUUID(),
+      groupId,
+      topicId,
+      userId,
+      requesterName,
+      note,
+      resolved: false,
+      createdAt: new Date().toISOString(),
+      replies: [],
+    };
+    const list = this.groupHelp.get(groupId) ?? [];
+    list.unshift(help);
+    this.groupHelp.set(groupId, list);
+    this.pushGroupActivity(groupId, userId, 'help', `${requesterName} is stuck on "${topic.title}"`);
+    return help;
+  }
+
+  createGroupHelpReply(
+    userId: string,
+    groupId: string,
+    helpId: string,
+    message: string
+  ): GroupHelpReply | null {
+    if (!this.isGroupMember(groupId, userId)) return null;
+    const help = (this.groupHelp.get(groupId) ?? []).find((h) => h.id === helpId);
+    if (!help) return null;
+    const authorName = this.getMemberName(groupId, userId);
+    const reply: GroupHelpReply = {
+      id: crypto.randomUUID(),
+      helpId,
+      userId,
+      authorName,
+      message,
+      createdAt: new Date().toISOString(),
+    };
+    help.replies = [...(help.replies ?? []), reply];
+    this.pushGroupActivity(groupId, userId, 'help', `${authorName} offered help`);
+    return reply;
+  }
+
+  resolveGroupHelp(userId: string, groupId: string, helpId: string, resolved: boolean): boolean {
+    if (!this.isGroupMember(groupId, userId)) return false;
+    const help = (this.groupHelp.get(groupId) ?? []).find((h) => h.id === helpId);
+    if (!help) return false;
+    if (help.userId !== userId && !this.isGroupOwner(groupId, userId)) return false;
+    help.resolved = resolved;
+    return true;
   }
 }
 

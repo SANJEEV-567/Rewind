@@ -18,22 +18,53 @@ import { rewindRepo } from './repository.js';
 import {
   bulkCarryOverSupabaseUser,
   createSupabaseGoal,
+  createSupabaseGroupHelp,
+  createSupabaseGroupHelpReply,
+  createSupabaseGroupNote,
+  createSupabaseGroupSubject,
+  createSupabaseGroupTask,
+  createSupabaseGroupTopics,
+  createSupabaseGroupUnit,
   createSupabaseHabit,
+  createSupabaseStudyGroup,
+  createSupabaseSyllabusSubject,
+  createSupabaseSyllabusTopics,
+  createSupabaseSyllabusUnit,
   createSupabaseTask,
   deleteSupabaseGoal,
+  deleteSupabaseGroupNote,
+  deleteSupabaseGroupSubject,
+  deleteSupabaseGroupTask,
+  deleteSupabaseGroupUnit,
   deleteSupabaseHabit,
+  deleteSupabaseStudyGroup,
+  deleteSupabaseSyllabusSubject,
+  deleteSupabaseSyllabusTopic,
+  deleteSupabaseSyllabusUnit,
   deleteSupabaseTask,
   deleteSupabaseTaskRepeat,
   exportSupabaseUserData,
+  getSupabaseGroupWorkspace,
+  getSupabaseSyllabus,
   getSupabaseWorkspace,
   importLocalToSupabaseWorkspace,
+  joinSupabaseStudyGroupByCode,
+  listSupabaseStudyGroups,
   listSupabaseTasks,
   logSupabaseHabit,
   logSupabaseTimeSession,
+  leaveSupabaseStudyGroup,
   moveSupabaseTaskQuadrant,
+  resolveSupabaseGroupHelp,
   saveSupabaseWeeklyInsight,
   submitSupabaseFeedback,
+  toggleSupabaseGroupTask,
+  updateSupabaseGroupTimer,
   updateSupabaseSettings,
+  updateSupabaseStudyGroup,
+  updateSupabaseSyllabusSubject,
+  updateSupabaseSyllabusTopic,
+  upsertSupabaseGroupTopicProgress,
   updateSupabaseTask,
   updateSupabaseTaskRepeat,
   upsertSupabaseReview,
@@ -49,20 +80,36 @@ import {
   ChangeEmailSchema,
   ChangePasswordSchema,
   CreateGoalInputSchema,
+  CreateGroupHelpInputSchema,
+  CreateGroupHelpReplyInputSchema,
+  CreateGroupNoteInputSchema,
+  CreateGroupTaskInputSchema,
   CreateHabitInputSchema,
+  CreateStudyGroupInputSchema,
+  CreateSyllabusSubjectInputSchema,
+  CreateSyllabusTopicsBatchInputSchema,
+  CreateSyllabusUnitInputSchema,
   CreateTaskInputSchema,
   ExportQuerySchema,
   FeedbackInputSchema,
+  GroupTimerActionInputSchema,
+  GroupTopicProgressInputSchema,
   ImportLocalWorkspaceSchema,
+  JoinStudyGroupInputSchema,
   LogHabitInputSchema,
   MoveQuadrantInputSchema,
   ParsedAiTasksResponseSchema,
   ParseTasksBodySchema,
+  ResolveGroupHelpInputSchema,
   SleepLogInputSchema,
   TaskQuerySchema,
   TimeLogInputSchema,
+  UpdateGroupTaskInputSchema,
   UpdateRepeatRuleInputSchema,
   UpdateSettingsInputSchema,
+  UpdateStudyGroupInputSchema,
+  UpdateSyllabusSubjectInputSchema,
+  UpdateSyllabusTopicInputSchema,
   UpdateTaskInputSchema,
   UpsertReviewInputSchema,
   WeeklyInsightBodySchema,
@@ -795,6 +842,665 @@ export function createApiRouter() {
       res.json({ ok: true });
     } catch (err) {
       res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to delete goal.' });
+    }
+  });
+
+  // Syllabus API
+  router.get('/syllabus', requireAuth, async (req: AuthedRequest, res: Response) => {
+    const user = req.authUser!;
+    const sb = getSupabaseForUser(user);
+    try {
+      const payload = sb
+        ? await getSupabaseSyllabus(sb, user.userId)
+        : rewindRepo.getSyllabus(user.userId);
+      res.json(payload);
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to load syllabus.' });
+    }
+  });
+
+  router.post('/syllabus/subjects', requireAuth, enforceWriteRateLimit, async (req: AuthedRequest, res: Response) => {
+    const parsed = CreateSyllabusSubjectInputSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid subject input.' });
+      return;
+    }
+    const user = req.authUser!;
+    const sb = getSupabaseForUser(user);
+    try {
+      const subject = sb
+        ? await createSupabaseSyllabusSubject(sb, user.userId, parsed.data.title, parsed.data.examDate ?? null, parsed.data.id)
+        : rewindRepo.createSyllabusSubject(user.userId, parsed.data.title, parsed.data.examDate ?? null, parsed.data.id);
+      res.status(201).json({ subject });
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to create subject.' });
+    }
+  });
+
+  router.patch('/syllabus/subjects/:id', requireAuth, enforceWriteRateLimit, async (req: AuthedRequest, res: Response) => {
+    const parsed = UpdateSyllabusSubjectInputSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid subject update.' });
+      return;
+    }
+    const user = req.authUser!;
+    const sb = getSupabaseForUser(user);
+    try {
+      const subject = sb
+        ? await updateSupabaseSyllabusSubject(sb, user.userId, String(req.params.id), parsed.data)
+        : rewindRepo.updateSyllabusSubject(user.userId, String(req.params.id), parsed.data);
+      if (!subject) {
+        res.status(404).json({ error: 'Subject not found.' });
+        return;
+      }
+      res.json({ subject });
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to update subject.' });
+    }
+  });
+
+  router.delete('/syllabus/subjects/:id', requireAuth, enforceWriteRateLimit, async (req: AuthedRequest, res: Response) => {
+    const user = req.authUser!;
+    const sb = getSupabaseForUser(user);
+    try {
+      const ok = sb
+        ? await deleteSupabaseSyllabusSubject(sb, user.userId, String(req.params.id))
+        : rewindRepo.deleteSyllabusSubject(user.userId, String(req.params.id));
+      if (!ok) {
+        res.status(404).json({ error: 'Subject not found.' });
+        return;
+      }
+      res.json({ ok: true });
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to delete subject.' });
+    }
+  });
+
+  router.post('/syllabus/units', requireAuth, enforceWriteRateLimit, async (req: AuthedRequest, res: Response) => {
+    const parsed = CreateSyllabusUnitInputSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid unit input.' });
+      return;
+    }
+    const user = req.authUser!;
+    const sb = getSupabaseForUser(user);
+    try {
+      const result = sb
+        ? await createSupabaseSyllabusUnit(sb, user.userId, parsed.data.subjectId, parsed.data.title, parsed.data.topics ?? [], parsed.data.id)
+        : rewindRepo.createSyllabusUnit(user.userId, parsed.data.subjectId, parsed.data.title, parsed.data.topics ?? [], parsed.data.id);
+      if (!result) {
+        res.status(404).json({ error: 'Subject not found.' });
+        return;
+      }
+      res.status(201).json(result);
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to create unit.' });
+    }
+  });
+
+  router.delete('/syllabus/units/:id', requireAuth, enforceWriteRateLimit, async (req: AuthedRequest, res: Response) => {
+    const user = req.authUser!;
+    const sb = getSupabaseForUser(user);
+    try {
+      const ok = sb
+        ? await deleteSupabaseSyllabusUnit(sb, user.userId, String(req.params.id))
+        : rewindRepo.deleteSyllabusUnit(user.userId, String(req.params.id));
+      if (!ok) {
+        res.status(404).json({ error: 'Unit not found.' });
+        return;
+      }
+      res.json({ ok: true });
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to delete unit.' });
+    }
+  });
+
+  router.post('/syllabus/topics', requireAuth, enforceWriteRateLimit, async (req: AuthedRequest, res: Response) => {
+    const parsed = CreateSyllabusTopicsBatchInputSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid topics input.' });
+      return;
+    }
+    const user = req.authUser!;
+    const sb = getSupabaseForUser(user);
+    try {
+      const topics = sb
+        ? await createSupabaseSyllabusTopics(sb, user.userId, parsed.data.unitId, parsed.data.titles)
+        : rewindRepo.createSyllabusTopics(user.userId, parsed.data.unitId, parsed.data.titles);
+      if (!topics) {
+        res.status(404).json({ error: 'Unit not found.' });
+        return;
+      }
+      res.status(201).json({ topics });
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to add topics.' });
+    }
+  });
+
+  router.patch('/syllabus/topics/:id', requireAuth, enforceWriteRateLimit, async (req: AuthedRequest, res: Response) => {
+    const parsed = UpdateSyllabusTopicInputSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid topic update.' });
+      return;
+    }
+    const user = req.authUser!;
+    const sb = getSupabaseForUser(user);
+    try {
+      const topic = sb
+        ? await updateSupabaseSyllabusTopic(sb, user.userId, String(req.params.id), parsed.data)
+        : rewindRepo.updateSyllabusTopic(user.userId, String(req.params.id), parsed.data);
+      if (!topic) {
+        res.status(404).json({ error: 'Topic not found.' });
+        return;
+      }
+      res.json({ topic });
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to update topic.' });
+    }
+  });
+
+  router.delete('/syllabus/topics/:id', requireAuth, enforceWriteRateLimit, async (req: AuthedRequest, res: Response) => {
+    const user = req.authUser!;
+    const sb = getSupabaseForUser(user);
+    try {
+      const ok = sb
+        ? await deleteSupabaseSyllabusTopic(sb, user.userId, String(req.params.id))
+        : rewindRepo.deleteSyllabusTopic(user.userId, String(req.params.id));
+      if (!ok) {
+        res.status(404).json({ error: 'Topic not found.' });
+        return;
+      }
+      res.json({ ok: true });
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to delete topic.' });
+    }
+  });
+
+  // Study Groups API (Stage 2)
+  router.get('/groups', requireAuth, async (req: AuthedRequest, res: Response) => {
+    const user = req.authUser!;
+    const sb = getSupabaseForUser(user);
+    try {
+      const groups = sb
+        ? await listSupabaseStudyGroups(sb, user.userId)
+        : rewindRepo.listStudyGroups(user.userId);
+      res.json({ groups });
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to load groups.' });
+    }
+  });
+
+  router.post('/groups', requireAuth, enforceWriteRateLimit, async (req: AuthedRequest, res: Response) => {
+    const parsed = CreateStudyGroupInputSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid group input.' });
+      return;
+    }
+    const user = req.authUser!;
+    const sb = getSupabaseForUser(user);
+    try {
+      const group = sb
+        ? await createSupabaseStudyGroup(sb, user.userId, parsed.data.name, parsed.data.nextSessionAt ?? null)
+        : rewindRepo.createStudyGroup(user.userId, parsed.data.name, parsed.data.nextSessionAt ?? null);
+      res.status(201).json({ group });
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to create group.' });
+    }
+  });
+
+  router.post('/groups/join', requireAuth, enforceWriteRateLimit, async (req: AuthedRequest, res: Response) => {
+    const parsed = JoinStudyGroupInputSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid invite code.' });
+      return;
+    }
+    const user = req.authUser!;
+    const sb = getSupabaseForUser(user);
+    try {
+      const group = sb
+        ? await joinSupabaseStudyGroupByCode(sb, user.userId, parsed.data.inviteCode)
+        : rewindRepo.joinStudyGroupByCode(user.userId, parsed.data.inviteCode);
+      if (!group) {
+        res.status(404).json({ error: 'Invite code not found.' });
+        return;
+      }
+      res.json({ group });
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to join group.' });
+    }
+  });
+
+  router.patch('/groups/:id', requireAuth, enforceWriteRateLimit, async (req: AuthedRequest, res: Response) => {
+    const parsed = UpdateStudyGroupInputSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid group update.' });
+      return;
+    }
+    const user = req.authUser!;
+    const sb = getSupabaseForUser(user);
+    try {
+      if (sb) {
+        const group = await updateSupabaseStudyGroup(sb, user.userId, String(req.params.id), parsed.data);
+        if (!group) {
+          res.status(404).json({ error: 'Group not found or owner permission required.' });
+          return;
+        }
+        res.json({ group });
+      } else {
+        const out = rewindRepo.updateStudyGroup(user.userId, String(req.params.id), parsed.data);
+        if (out.forbidden) {
+          res.status(403).json({ error: 'Only the group owner can edit group settings.' });
+          return;
+        }
+        if (!out.group) {
+          res.status(404).json({ error: 'Group not found.' });
+          return;
+        }
+        res.json({ group: out.group });
+      }
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to update group.' });
+    }
+  });
+
+  router.delete('/groups/:id/leave', requireAuth, enforceWriteRateLimit, async (req: AuthedRequest, res: Response) => {
+    const user = req.authUser!;
+    const sb = getSupabaseForUser(user);
+    try {
+      const result = sb
+        ? await leaveSupabaseStudyGroup(sb, user.userId, String(req.params.id))
+        : rewindRepo.leaveStudyGroup(user.userId, String(req.params.id));
+      if (!result.ok) {
+        res.status(result.reason === 'owner_cannot_leave' ? 400 : 404).json({
+          error: result.reason === 'owner_cannot_leave' ? 'Group owner must delete the group.' : 'Membership not found.',
+        });
+        return;
+      }
+      res.json({ ok: true });
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to leave group.' });
+    }
+  });
+
+  router.delete('/groups/:id', requireAuth, enforceWriteRateLimit, async (req: AuthedRequest, res: Response) => {
+    const user = req.authUser!;
+    const sb = getSupabaseForUser(user);
+    try {
+      const ok = sb
+        ? await deleteSupabaseStudyGroup(sb, user.userId, String(req.params.id))
+        : rewindRepo.deleteStudyGroup(user.userId, String(req.params.id));
+      if (!ok) {
+        res.status(404).json({ error: 'Group not found or owner permission required.' });
+        return;
+      }
+      res.json({ ok: true });
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to delete group.' });
+    }
+  });
+
+  // Group Workspace + Shared Syllabus + Progress API (Stage 3)
+  router.get('/groups/:id/workspace', requireAuth, async (req: AuthedRequest, res: Response) => {
+    const user = req.authUser!;
+    const sb = getSupabaseForUser(user);
+    const groupId = String(req.params.id);
+    try {
+      const ws = sb
+        ? await getSupabaseGroupWorkspace(sb, user.userId, groupId)
+        : rewindRepo.getGroupWorkspace(user.userId, groupId);
+      if (!ws) {
+        res.status(404).json({ error: 'Group not found or access denied.' });
+        return;
+      }
+      res.json(ws);
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to load group.' });
+    }
+  });
+
+  router.post('/groups/:id/syllabus/subjects', requireAuth, enforceWriteRateLimit, async (req: AuthedRequest, res: Response) => {
+    const parsed = CreateSyllabusSubjectInputSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid subject input.' });
+      return;
+    }
+    const user = req.authUser!;
+    const sb = getSupabaseForUser(user);
+    const groupId = String(req.params.id);
+    try {
+      if (sb) {
+        const subject = await createSupabaseGroupSubject(sb, user.userId, groupId, parsed.data.title, parsed.data.examDate ?? null);
+        res.status(201).json({ subject });
+      } else {
+        const subject = rewindRepo.createGroupSubject(user.userId, groupId, parsed.data.title, parsed.data.examDate ?? null);
+        if (!subject) {
+          res.status(404).json({ error: 'Group not found or access denied.' });
+          return;
+        }
+        res.status(201).json({ subject });
+      }
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to create shared subject.' });
+    }
+  });
+
+  router.delete('/groups/:id/syllabus/subjects/:subjectId', requireAuth, enforceWriteRateLimit, async (req: AuthedRequest, res: Response) => {
+    const user = req.authUser!;
+    const sb = getSupabaseForUser(user);
+    const groupId = String(req.params.id);
+    const subjectId = String(req.params.subjectId);
+    try {
+      const ok = sb
+        ? await deleteSupabaseGroupSubject(sb, groupId, subjectId)
+        : rewindRepo.deleteGroupSubject(user.userId, groupId, subjectId);
+      if (!ok) {
+        res.status(404).json({ error: 'Shared subject not found or permission denied.' });
+        return;
+      }
+      res.json({ ok: true });
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to delete shared subject.' });
+    }
+  });
+
+  router.post('/groups/:id/syllabus/units', requireAuth, enforceWriteRateLimit, async (req: AuthedRequest, res: Response) => {
+    const parsed = CreateSyllabusUnitInputSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid unit input.' });
+      return;
+    }
+    const user = req.authUser!;
+    const sb = getSupabaseForUser(user);
+    const groupId = String(req.params.id);
+    try {
+      if (sb) {
+        const result = await createSupabaseGroupUnit(sb, user.userId, groupId, parsed.data.subjectId, parsed.data.title, parsed.data.topics ?? []);
+        res.status(201).json(result);
+      } else {
+        const result = rewindRepo.createGroupUnit(user.userId, groupId, parsed.data.subjectId, parsed.data.title, parsed.data.topics ?? []);
+        if (!result) {
+          res.status(404).json({ error: 'Group or subject not found.' });
+          return;
+        }
+        res.status(201).json(result);
+      }
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to add shared unit.' });
+    }
+  });
+
+  router.delete('/groups/:id/syllabus/units/:unitId', requireAuth, enforceWriteRateLimit, async (req: AuthedRequest, res: Response) => {
+    const user = req.authUser!;
+    const sb = getSupabaseForUser(user);
+    const groupId = String(req.params.id);
+    const unitId = String(req.params.unitId);
+    try {
+      const ok = sb
+        ? await deleteSupabaseGroupUnit(sb, groupId, unitId)
+        : rewindRepo.deleteGroupUnit(user.userId, groupId, unitId);
+      if (!ok) {
+        res.status(404).json({ error: 'Unit not found or permission denied.' });
+        return;
+      }
+      res.json({ ok: true });
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to delete shared unit.' });
+    }
+  });
+
+  router.post('/groups/:id/syllabus/topics', requireAuth, enforceWriteRateLimit, async (req: AuthedRequest, res: Response) => {
+    const parsed = CreateSyllabusTopicsBatchInputSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid topics input.' });
+      return;
+    }
+    const user = req.authUser!;
+    const sb = getSupabaseForUser(user);
+    const groupId = String(req.params.id);
+    try {
+      if (sb) {
+        const topics = await createSupabaseGroupTopics(sb, user.userId, groupId, parsed.data.unitId, parsed.data.titles);
+        res.status(201).json({ topics });
+      } else {
+        const topics = rewindRepo.createGroupTopics(user.userId, groupId, parsed.data.unitId, parsed.data.titles);
+        if (!topics) {
+          res.status(404).json({ error: 'Group or unit not found.' });
+          return;
+        }
+        res.status(201).json({ topics });
+      }
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to add shared topics.' });
+    }
+  });
+
+  router.patch('/groups/:id/syllabus/topics/:topicId/progress', requireAuth, enforceWriteRateLimit, async (req: AuthedRequest, res: Response) => {
+    const parsed = GroupTopicProgressInputSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid progress status.' });
+      return;
+    }
+    const user = req.authUser!;
+    const sb = getSupabaseForUser(user);
+    const groupId = String(req.params.id);
+    const topicId = String(req.params.topicId);
+    try {
+      if (sb) {
+        const progress = await upsertSupabaseGroupTopicProgress(sb, user.userId, groupId, topicId, parsed.data.status);
+        res.json({ progress });
+      } else {
+        const progress = rewindRepo.upsertGroupTopicProgress(user.userId, groupId, topicId, parsed.data.status);
+        if (!progress) {
+          res.status(404).json({ error: 'Group or topic not found.' });
+          return;
+        }
+        res.json({ progress });
+      }
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to save progress.' });
+    }
+  });
+
+  // Group Collaboration API (Stage 4: Tasks, Notes/Links, Synced Timer, "I'm stuck" Help)
+  router.post('/groups/:id/tasks', requireAuth, enforceWriteRateLimit, async (req: AuthedRequest, res: Response) => {
+    const parsed = CreateGroupTaskInputSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid group task.' });
+      return;
+    }
+    const user = req.authUser!;
+    const sb = getSupabaseForUser(user);
+    const groupId = String(req.params.id);
+    try {
+      const task = sb
+        ? await createSupabaseGroupTask(sb, user.userId, groupId, parsed.data.title)
+        : rewindRepo.createGroupTask(user.userId, groupId, parsed.data.title);
+      if (!task) {
+        res.status(404).json({ error: 'Group not found or access denied.' });
+        return;
+      }
+      res.status(201).json({ task });
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to create group task.' });
+    }
+  });
+
+  router.patch('/groups/:id/tasks/:taskId', requireAuth, enforceWriteRateLimit, async (req: AuthedRequest, res: Response) => {
+    const parsed = UpdateGroupTaskInputSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: 'Invalid task state.' });
+      return;
+    }
+    const user = req.authUser!;
+    const sb = getSupabaseForUser(user);
+    const groupId = String(req.params.id);
+    const taskId = String(req.params.taskId);
+    try {
+      const task = sb
+        ? await toggleSupabaseGroupTask(sb, user.userId, groupId, taskId, parsed.data.done)
+        : rewindRepo.toggleGroupTask(user.userId, groupId, taskId, parsed.data.done);
+      if (!task) {
+        res.status(404).json({ error: 'Group task not found.' });
+        return;
+      }
+      res.json({ task });
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to update task.' });
+    }
+  });
+
+  router.delete('/groups/:id/tasks/:taskId', requireAuth, enforceWriteRateLimit, async (req: AuthedRequest, res: Response) => {
+    const user = req.authUser!;
+    const sb = getSupabaseForUser(user);
+    const groupId = String(req.params.id);
+    const taskId = String(req.params.taskId);
+    try {
+      const ok = sb
+        ? await deleteSupabaseGroupTask(sb, groupId, taskId)
+        : rewindRepo.deleteGroupTask(user.userId, groupId, taskId);
+      if (!ok) {
+        res.status(404).json({ error: 'Group task not found or permission denied.' });
+        return;
+      }
+      res.json({ ok: true });
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to delete task.' });
+    }
+  });
+
+  router.post('/groups/:id/notes', requireAuth, enforceWriteRateLimit, async (req: AuthedRequest, res: Response) => {
+    const parsed = CreateGroupNoteInputSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid note input.' });
+      return;
+    }
+    const user = req.authUser!;
+    const sb = getSupabaseForUser(user);
+    const groupId = String(req.params.id);
+    try {
+      const note = sb
+        ? await createSupabaseGroupNote(sb, user.userId, groupId, parsed.data.title, parsed.data.body, parsed.data.linkUrl ?? null)
+        : rewindRepo.createGroupNote(user.userId, groupId, parsed.data.title, parsed.data.body, parsed.data.linkUrl ?? null);
+      if (!note) {
+        res.status(404).json({ error: 'Group not found or access denied.' });
+        return;
+      }
+      res.status(201).json({ note });
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to add note.' });
+    }
+  });
+
+  router.delete('/groups/:id/notes/:noteId', requireAuth, enforceWriteRateLimit, async (req: AuthedRequest, res: Response) => {
+    const user = req.authUser!;
+    const sb = getSupabaseForUser(user);
+    const groupId = String(req.params.id);
+    const noteId = String(req.params.noteId);
+    try {
+      const ok = sb
+        ? await deleteSupabaseGroupNote(sb, groupId, noteId)
+        : rewindRepo.deleteGroupNote(user.userId, groupId, noteId);
+      if (!ok) {
+        res.status(404).json({ error: 'Note not found or permission denied.' });
+        return;
+      }
+      res.json({ ok: true });
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to delete note.' });
+    }
+  });
+
+  router.post('/groups/:id/timer', requireAuth, enforceWriteRateLimit, async (req: AuthedRequest, res: Response) => {
+    const parsed = GroupTimerActionInputSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid timer action.' });
+      return;
+    }
+    const user = req.authUser!;
+    const sb = getSupabaseForUser(user);
+    const groupId = String(req.params.id);
+    try {
+      const timer = sb
+        ? await updateSupabaseGroupTimer(sb, user.userId, groupId, parsed.data)
+        : rewindRepo.updateGroupTimer(user.userId, groupId, parsed.data);
+      if (!timer) {
+        res.status(404).json({ error: 'Group not found or access denied.' });
+        return;
+      }
+      res.json({ timer });
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to update group timer.' });
+    }
+  });
+
+  router.post('/groups/:id/help', requireAuth, enforceWriteRateLimit, async (req: AuthedRequest, res: Response) => {
+    const parsed = CreateGroupHelpInputSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.issues[0]?.message || 'Invalid help request.' });
+      return;
+    }
+    const user = req.authUser!;
+    const sb = getSupabaseForUser(user);
+    const groupId = String(req.params.id);
+    try {
+      const help = sb
+        ? await createSupabaseGroupHelp(sb, user.userId, groupId, parsed.data.topicId, parsed.data.note)
+        : rewindRepo.createGroupHelp(user.userId, groupId, parsed.data.topicId, parsed.data.note);
+      if (!help) {
+        res.status(404).json({ error: 'Group or topic not found.' });
+        return;
+      }
+      res.status(201).json({ help });
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to send help ping.' });
+    }
+  });
+
+  router.post('/groups/:id/help/:helpId/replies', requireAuth, enforceWriteRateLimit, async (req: AuthedRequest, res: Response) => {
+    const parsed = CreateGroupHelpReplyInputSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.issues[0]?.message || 'Reply cannot be empty.' });
+      return;
+    }
+    const user = req.authUser!;
+    const sb = getSupabaseForUser(user);
+    const groupId = String(req.params.id);
+    const helpId = String(req.params.helpId);
+    try {
+      const reply = sb
+        ? await createSupabaseGroupHelpReply(sb, user.userId, groupId, helpId, parsed.data.message)
+        : rewindRepo.createGroupHelpReply(user.userId, groupId, helpId, parsed.data.message);
+      if (!reply) {
+        res.status(404).json({ error: 'Help request not found.' });
+        return;
+      }
+      res.status(201).json({ reply });
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to post reply.' });
+    }
+  });
+
+  router.patch('/groups/:id/help/:helpId', requireAuth, enforceWriteRateLimit, async (req: AuthedRequest, res: Response) => {
+    const parsed = ResolveGroupHelpInputSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: 'Invalid resolve state.' });
+      return;
+    }
+    const user = req.authUser!;
+    const sb = getSupabaseForUser(user);
+    const groupId = String(req.params.id);
+    const helpId = String(req.params.helpId);
+    try {
+      const ok = sb
+        ? await resolveSupabaseGroupHelp(sb, groupId, helpId, parsed.data.resolved)
+        : rewindRepo.resolveGroupHelp(user.userId, groupId, helpId, parsed.data.resolved);
+      if (!ok) {
+        res.status(404).json({ error: 'Help request not found or permission denied.' });
+        return;
+      }
+      res.json({ ok: true });
+    } catch (err) {
+      res.status(500).json({ error: err instanceof Error ? err.message : 'Unable to update help request.' });
     }
   });
 
