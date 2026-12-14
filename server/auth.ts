@@ -56,6 +56,32 @@ export function isSupabaseServerConfigured(): boolean {
   return Boolean(getSupabaseUrl() && getSupabaseAnonKey());
 }
 
+export async function checkSupabaseConnection(): Promise<'ok' | 'fail'> {
+  const url = getSupabaseUrl();
+  const anonKey = getSupabaseAnonKey();
+  if (!url || !anonKey) return 'fail';
+
+  const service = getSupabaseServiceClient();
+  if (service) {
+    try {
+      const { error } = await service.from('profiles').select('id').limit(1);
+      return error ? 'fail' : 'ok';
+    } catch {
+      return 'fail';
+    }
+  }
+
+  try {
+    const res = await fetch(`${url}/auth/v1/health`, {
+      headers: { apikey: anonKey },
+      signal: AbortSignal.timeout(3500),
+    });
+    return res.ok ? 'ok' : 'fail';
+  } catch {
+    return 'fail';
+  }
+}
+
 export function isProductionSupabaseRequired(): boolean {
   return process.env.VERCEL === '1' || process.env.REWIND_REQUIRE_SUPABASE === 'true';
 }

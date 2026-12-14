@@ -25,8 +25,11 @@ jobs:
       - name: Typecheck
         run: npm run lint
 
+      - name: Env name & schema guards
+        run: npm run check:env && npm run check:schema
+
       - name: Unit tests
         run: npm test
 
-      - name: Production build
+      - name: Production build & bundle secret scan
         run: npm run build

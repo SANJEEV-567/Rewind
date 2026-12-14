@@ -12,6 +12,9 @@
     "build": "vite build && node scripts/check-text-budget.mjs && node scripts/check-bundle-secrets.mjs",
     "preview": "vite preview",
     "test": "vitest run",
+    "check:env": "node scripts/check-env-names.mjs",
+    "check:schema": "node scripts/check-schema-sync.mjs",
+    "smoke": "node scripts/smoke-test.mjs",
     "clean": "rm -rf dist server.js",
     "lint": "tsc --noEmit"
   },

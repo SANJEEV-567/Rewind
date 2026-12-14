@@ -5,6 +5,7 @@ import {
   authenticateRequest,
   AuthSessionUser,
   buildSessionCookie,
+  checkSupabaseConnection,
   clearSessionCookie,
   createUserSupabaseClient,
   getSupabaseServiceClient,
@@ -16,6 +17,7 @@ import {
   verifyPassword,
   verifyTurnstileToken,
 } from './auth.js';
+import { validateServerEnv } from './env.js';
 import {
   computeNextRetryIso,
   FeedbackEmailContext,
@@ -335,11 +337,17 @@ export function createApiRouter() {
   router.use(enforceSameOriginForMutations);
   router.use(rejectClientSuppliedUserId);
 
-  router.get('/health', (_req: Request, res: Response) => {
-    res.json({
-      ok: true,
+  router.get('/health', async (_req: Request, res: Response) => {
+    const supabaseConfigured = isSupabaseServerConfigured();
+    const supabase = supabaseConfigured ? await checkSupabaseConnection() : 'fail';
+    const requireProdDb = isProductionSupabaseRequired();
+    const ok = requireProdDb ? supabase === 'ok' : true;
+    res.status(ok ? 200 : 503).json({
+      ok,
       service: 'rewind-api',
-      supabaseConfigured: isSupabaseServerConfigured(),
+      supabaseConfigured,
+      supabase,
+      time: new Date().toISOString(),
     });
   });
 
@@ -2181,6 +2189,14 @@ export function createApiRouter() {
 }
 
 export function createBaseApp() {
+  const envReport = validateServerEnv();
+  if (!envReport.ok && process.env.NODE_ENV !== 'test') {
+    const parts: string[] = [];
+    if (envReport.missing.length > 0) parts.push(`missing=[${envReport.missing.join(', ')}]`);
+    if (envReport.invalid.length > 0) parts.push(`invalid=[${envReport.invalid.join(', ')}]`);
+    console.warn(`[env] Configuration check warning: ${parts.join(' ')}`);
+  }
+
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', 1);
