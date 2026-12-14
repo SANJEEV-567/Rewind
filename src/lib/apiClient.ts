@@ -1,6 +1,17 @@
 import {
   Goal,
   GoalCategory,
+  GroupActivity,
+  GroupHelpReply,
+  GroupNote,
+  GroupSyllabusSubject,
+  GroupSyllabusTopic,
+  GroupSyllabusUnit,
+  GroupTask,
+  GroupTimerState,
+  GroupTopicHelp,
+  GroupTopicHelper,
+  GroupTopicProgress,
   Habit,
   HabitLog,
   ParsedTaskCandidate,
@@ -8,6 +19,11 @@ import {
   RepeatFrequency,
   Review,
   SleepLog,
+  StudyGroup,
+  SyllabusSubject,
+  SyllabusTopic,
+  SyllabusTopicStatus,
+  SyllabusUnit,
   Task,
   TaskCategory,
   TaskRepeat,
@@ -344,6 +360,17 @@ export function createHabitApi(
   });
 }
 
+export function updateHabitApi(
+  habitId: string,
+  patch: { name?: string; targetPerDay?: number }
+): Promise<{ habit: Habit }> {
+  return apiFetch(
+    `/api/habits/${encodeURIComponent(habitId)}`,
+    { method: 'PATCH', body: JSON.stringify(patch) },
+    true
+  );
+}
+
 export function deleteHabitApi(habitId: string): Promise<{ ok: boolean }> {
   return apiFetch(`/api/habits/${encodeURIComponent(habitId)}`, { method: 'DELETE' });
 }
@@ -439,7 +466,8 @@ export function submitFeedbackApi(payload: {
   message: string;
   page: string;
   viewport: string;
-}): Promise<{ ok: boolean; id: string }> {
+  website?: string;
+}): Promise<{ ok: boolean; id: string; delivered?: boolean }> {
   return apiFetch('/api/feedback', { method: 'POST', body: JSON.stringify(payload) });
 }
 
@@ -458,6 +486,281 @@ export function deleteAccountApi(confirmation?: string): Promise<{ ok: boolean }
   return apiFetch('/api/account', {
     method: 'DELETE',
     body: JSON.stringify({ confirmation }),
+  });
+}
+
+export interface SyllabusPayload {
+  subjects: SyllabusSubject[];
+  units: SyllabusUnit[];
+  topics: SyllabusTopic[];
+}
+
+export function fetchSyllabusApi(): Promise<SyllabusPayload> {
+  return apiFetch('/api/syllabus');
+}
+
+export function createSyllabusSubjectApi(payload: {
+  id?: string;
+  title: string;
+  examDate?: string | null;
+}): Promise<{ subject: SyllabusSubject }> {
+  return apiFetch('/api/syllabus/subjects', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function updateSyllabusSubjectApi(
+  subjectId: string,
+  updates: { title?: string; examDate?: string | null }
+): Promise<{ subject: SyllabusSubject }> {
+  return apiFetch(`/api/syllabus/subjects/${subjectId}`, {
+    method: 'PATCH',
+    body: JSON.stringify(updates),
+  });
+}
+
+export function deleteSyllabusSubjectApi(subjectId: string): Promise<{ ok: boolean }> {
+  return apiFetch(`/api/syllabus/subjects/${subjectId}`, { method: 'DELETE' });
+}
+
+export function createSyllabusUnitApi(payload: {
+  id?: string;
+  subjectId: string;
+  title: string;
+  topics?: string[];
+}): Promise<{ unit: SyllabusUnit; topics: SyllabusTopic[] }> {
+  return apiFetch('/api/syllabus/units', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function deleteSyllabusUnitApi(unitId: string): Promise<{ ok: boolean }> {
+  return apiFetch(`/api/syllabus/units/${unitId}`, { method: 'DELETE' });
+}
+
+export function createSyllabusTopicsApi(payload: {
+  unitId: string;
+  titles: string[];
+}): Promise<{ topics: SyllabusTopic[] }> {
+  return apiFetch('/api/syllabus/topics', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function updateSyllabusTopicApi(
+  topicId: string,
+  updates: { title?: string; status?: SyllabusTopicStatus }
+): Promise<{ topic: SyllabusTopic }> {
+  return apiFetch(`/api/syllabus/topics/${topicId}`, {
+    method: 'PATCH',
+    body: JSON.stringify(updates),
+  });
+}
+
+export function deleteSyllabusTopicApi(topicId: string): Promise<{ ok: boolean }> {
+  return apiFetch(`/api/syllabus/topics/${topicId}`, { method: 'DELETE' });
+}
+
+export function fetchStudyGroupsApi(): Promise<{ groups: StudyGroup[] }> {
+  return apiFetch('/api/groups');
+}
+
+export function createStudyGroupApi(payload: {
+  name: string;
+  nextSessionAt?: string | null;
+}): Promise<{ group: StudyGroup }> {
+  return apiFetch('/api/groups', {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function joinStudyGroupApi(inviteCode: string): Promise<{ group: StudyGroup }> {
+  return apiFetch('/api/groups/join', {
+    method: 'POST',
+    body: JSON.stringify({ inviteCode }),
+  });
+}
+
+export function updateStudyGroupApi(
+  groupId: string,
+  updates: { name?: string; nextSessionAt?: string | null }
+): Promise<{ group: StudyGroup }> {
+  return apiFetch(`/api/groups/${groupId}`, {
+    method: 'PATCH',
+    body: JSON.stringify(updates),
+  });
+}
+
+export function leaveStudyGroupApi(groupId: string): Promise<{ ok: boolean }> {
+  return apiFetch(`/api/groups/${groupId}/leave`, { method: 'DELETE' });
+}
+
+export function deleteStudyGroupApi(groupId: string): Promise<{ ok: boolean }> {
+  return apiFetch(`/api/groups/${groupId}`, { method: 'DELETE' });
+}
+
+export function removeGroupMemberApi(groupId: string, memberUserId: string): Promise<{ ok: boolean }> {
+  return apiFetch(`/api/groups/${groupId}/members/${memberUserId}`, { method: 'DELETE' });
+}
+
+export function toggleGroupTopicHelperApi(
+  groupId: string,
+  topicId: string,
+  canHelp: boolean,
+  note = ''
+): Promise<{ active: boolean; helper?: GroupTopicHelper }> {
+  return apiFetch(`/api/groups/${groupId}/syllabus/topics/${topicId}/helper`, {
+    method: 'POST',
+    body: JSON.stringify({ canHelp, note }),
+  });
+}
+
+export interface GroupWorkspacePayload {
+  group: StudyGroup;
+  subjects: GroupSyllabusSubject[];
+  units: GroupSyllabusUnit[];
+  topics: GroupSyllabusTopic[];
+  progress: GroupTopicProgress[];
+  tasks: GroupTask[];
+  notes: GroupNote[];
+  timer: GroupTimerState;
+  helpRequests: GroupTopicHelp[];
+  topicHelpers: GroupTopicHelper[];
+  activity: GroupActivity[];
+}
+
+export function fetchGroupWorkspaceApi(groupId: string): Promise<GroupWorkspacePayload> {
+  return apiFetch(`/api/groups/${groupId}/workspace`);
+}
+
+export function createGroupSubjectApi(
+  groupId: string,
+  payload: { title: string; examDate?: string | null }
+): Promise<{ subject: GroupSyllabusSubject }> {
+  return apiFetch(`/api/groups/${groupId}/syllabus/subjects`, {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function deleteGroupSubjectApi(groupId: string, subjectId: string): Promise<{ ok: boolean }> {
+  return apiFetch(`/api/groups/${groupId}/syllabus/subjects/${subjectId}`, { method: 'DELETE' });
+}
+
+export function createGroupUnitApi(
+  groupId: string,
+  payload: { subjectId: string; title: string; topics?: string[] }
+): Promise<{ unit: GroupSyllabusUnit; topics: GroupSyllabusTopic[] }> {
+  return apiFetch(`/api/groups/${groupId}/syllabus/units`, {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function createGroupTopicsApi(
+  groupId: string,
+  payload: { unitId: string; titles: string[] }
+): Promise<{ topics: GroupSyllabusTopic[] }> {
+  return apiFetch(`/api/groups/${groupId}/syllabus/topics`, {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function updateGroupTopicProgressApi(
+  groupId: string,
+  topicId: string,
+  status: SyllabusTopicStatus
+): Promise<{ progress: GroupTopicProgress }> {
+  return apiFetch(`/api/groups/${groupId}/syllabus/topics/${topicId}/progress`, {
+    method: 'PATCH',
+    body: JSON.stringify({ status }),
+  });
+}
+
+export function createGroupTaskApi(groupId: string, title: string): Promise<{ task: GroupTask }> {
+  return apiFetch(`/api/groups/${groupId}/tasks`, {
+    method: 'POST',
+    body: JSON.stringify({ title }),
+  });
+}
+
+export function toggleGroupTaskApi(
+  groupId: string,
+  taskId: string,
+  done: boolean
+): Promise<{ task: GroupTask }> {
+  return apiFetch(`/api/groups/${groupId}/tasks/${taskId}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ done }),
+  });
+}
+
+export function deleteGroupTaskApi(groupId: string, taskId: string): Promise<{ ok: boolean }> {
+  return apiFetch(`/api/groups/${groupId}/tasks/${taskId}`, { method: 'DELETE' });
+}
+
+export function createGroupNoteApi(
+  groupId: string,
+  payload: { title: string; body: string; linkUrl?: string | null }
+): Promise<{ note: GroupNote }> {
+  return apiFetch(`/api/groups/${groupId}/notes`, {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function deleteGroupNoteApi(groupId: string, noteId: string): Promise<{ ok: boolean }> {
+  return apiFetch(`/api/groups/${groupId}/notes/${noteId}`, { method: 'DELETE' });
+}
+
+export function updateGroupTimerApi(
+  groupId: string,
+  payload: {
+    action: 'start' | 'pause' | 'resume' | 'reset' | 'setDuration';
+    phase?: 'focus' | 'shortBreak';
+    durationSec?: number;
+  }
+): Promise<{ timer: GroupTimerState }> {
+  return apiFetch(`/api/groups/${groupId}/timer`, {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function createGroupHelpApi(
+  groupId: string,
+  payload: { topicId: string; note: string }
+): Promise<{ help: GroupTopicHelp }> {
+  return apiFetch(`/api/groups/${groupId}/help`, {
+    method: 'POST',
+    body: JSON.stringify(payload),
+  });
+}
+
+export function createGroupHelpReplyApi(
+  groupId: string,
+  helpId: string,
+  message: string
+): Promise<{ reply: GroupHelpReply }> {
+  return apiFetch(`/api/groups/${groupId}/help/${helpId}/replies`, {
+    method: 'POST',
+    body: JSON.stringify({ message }),
+  });
+}
+
+export function resolveGroupHelpApi(
+  groupId: string,
+  helpId: string,
+  resolved: boolean
+): Promise<{ ok: boolean }> {
+  return apiFetch(`/api/groups/${groupId}/help/${helpId}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ resolved }),
   });
 }
 

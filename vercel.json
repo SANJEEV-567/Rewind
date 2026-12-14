@@ -16,6 +16,10 @@
     {
       "path": "/api/cron/carryover",
       "schedule": "0 0 * * *"
+    },
+    {
+      "path": "/api/cron/retry-feedback",
+      "schedule": "0 6 * * *"
     }
   ]
 }

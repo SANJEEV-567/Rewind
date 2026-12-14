@@ -18,12 +18,30 @@ import {
 import {
   Goal,
   GoalCategory,
+  GroupActivity,
+  GroupHelpReply,
+  GroupNote,
+  GroupRole,
+  GroupSyllabusSubject,
+  GroupSyllabusTopic,
+  GroupSyllabusUnit,
+  GroupTask,
+  GroupTimerState,
+  GroupTopicHelp,
+  GroupTopicHelper,
+  GroupTopicProgress,
   Habit,
   HabitLog,
   Quadrant,
   RepeatFrequency,
   Review,
   SleepLog,
+  StudyGroup,
+  StudyGroupMember,
+  SyllabusSubject,
+  SyllabusTopic,
+  SyllabusTopicStatus,
+  SyllabusUnit,
   Task,
   TaskCategory,
   TaskRepeat,
@@ -894,6 +912,28 @@ export async function createSupabaseHabit(
   return mapHabit(data);
 }
 
+export async function updateSupabaseHabit(
+  client: SupabaseClient,
+  userId: string,
+  habitId: string,
+  patch: { name?: string; targetPerDay?: number }
+): Promise<Habit | null> {
+  const dbPatch: Record<string, unknown> = {};
+  if (patch.name !== undefined) dbPatch.name = patch.name;
+  if (patch.targetPerDay !== undefined) dbPatch.target_per_day = patch.targetPerDay;
+  if (Object.keys(dbPatch).length === 0) return null;
+
+  const { data, error } = await client
+    .from('habits')
+    .update(dbPatch)
+    .eq('id', habitId)
+    .eq('user_id', userId)
+    .select('*')
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  return data ? mapHabit(data) : null;
+}
+
 export async function deleteSupabaseHabit(client: SupabaseClient, userId: string, habitId: string): Promise<boolean> {
   const { data, error } = await client
     .from('habits')
@@ -1053,6 +1093,7 @@ export async function updateSupabaseSettings(
     name: string;
     timezone: string;
     theme: 'light' | 'dark';
+    pushEnabled: boolean;
     analyticsConsent: boolean;
     onboardingCompleted: boolean;
     primaryGoal: 'study' | 'fitness' | 'work' | 'mix';
@@ -1079,6 +1120,7 @@ export async function updateSupabaseSettings(
   if (updates.name !== undefined) patch.name = updates.name;
   if (updates.timezone !== undefined) patch.timezone = updates.timezone;
   if (updates.theme !== undefined) patch.theme = updates.theme;
+  if (updates.pushEnabled !== undefined) patch.push_enabled = updates.pushEnabled;
   if (updates.analyticsConsent !== undefined) patch.analytics_consent = updates.analyticsConsent;
   if (updates.onboardingCompleted !== undefined) patch.onboarding_completed = updates.onboardingCompleted;
   if (updates.primaryGoal !== undefined) patch.primary_goal = updates.primaryGoal;
@@ -1124,19 +1166,114 @@ export async function updateSupabaseSettings(
   return mapProfile(data, email);
 }
 
+export interface SupabaseFeedbackRow {
+  id: string;
+  userId: string | null;
+  category: 'bug' | 'feedback' | 'feature';
+  message: string;
+  page: string;
+  viewport: string;
+  appVersion: string;
+  userAgent: string;
+  contactEmail: string | null;
+  emailStatus: 'pending' | 'sent' | 'failed';
+  emailAttempts: number;
+  createdAt: string;
+}
+
 export async function submitSupabaseFeedback(
   client: SupabaseClient,
   userId: string,
-  input: { category: 'bug' | 'feedback' | 'feature'; message: string; page: string; viewport: string }
-): Promise<{ id: string }> {
+  input: {
+    category: 'bug' | 'feedback' | 'feature';
+    message: string;
+    page: string;
+    viewport: string;
+    appVersion?: string;
+    userAgent?: string;
+  }
+): Promise<{ id: string; createdAt: string }> {
   await ensureProfile(client, userId);
   const { data, error } = await client
     .from('feedback')
-    .insert({ user_id: userId, ...input })
-    .select('id')
+    .insert({
+      user_id: userId,
+      category: input.category,
+      message: input.message,
+      page: input.page,
+      viewport: input.viewport,
+      app_version: input.appVersion ?? '0.1.0',
+      user_agent: input.userAgent ?? 'unknown',
+      email_status: 'pending',
+      email_attempts: 0,
+    })
+    .select('id, created_at')
     .single();
   if (error) throw new Error(error.message);
-  return { id: String(data.id) };
+  return { id: String(data.id), createdAt: String(data.created_at) };
+}
+
+export async function updateSupabaseFeedbackEmailStatus(
+  adminClient: SupabaseClient,
+  feedbackId: string,
+  patch: {
+    emailStatus: 'pending' | 'sent' | 'failed';
+    emailAttempts: number;
+    lastEmailError: string | null;
+    lastAttemptAt: string;
+    nextRetryAt: string | null;
+  }
+): Promise<void> {
+  const { error } = await adminClient
+    .from('feedback')
+    .update({
+      email_status: patch.emailStatus,
+      email_attempts: patch.emailAttempts,
+      last_email_error: patch.lastEmailError,
+      last_attempt_at: patch.lastAttemptAt,
+      next_retry_at: patch.nextRetryAt,
+    })
+    .eq('id', feedbackId);
+  if (error) throw new Error(error.message);
+}
+
+export async function listSupabaseRetryableFeedback(
+  adminClient: SupabaseClient,
+  nowIso = new Date().toISOString(),
+  limit = 20
+): Promise<SupabaseFeedbackRow[]> {
+  const { data, error } = await adminClient
+    .from('feedback')
+    .select('id, user_id, category, message, page, viewport, app_version, user_agent, contact_email, email_status, email_attempts, next_retry_at, created_at')
+    .in('email_status', ['pending', 'failed'])
+    .lt('email_attempts', 5)
+    .order('created_at', { ascending: true })
+    .limit(limit);
+  if (error) throw new Error(error.message);
+  const nowMs = Date.parse(nowIso);
+  return (data ?? [])
+    .filter((row) => {
+      const status = String(row.email_status);
+      const nextRetry = row.next_retry_at ? Date.parse(String(row.next_retry_at)) : null;
+      const createdAtMs = Date.parse(String(row.created_at));
+      if (status === 'pending' && nowMs - createdAtMs < 60_000) return false;
+      if (nextRetry !== null && nextRetry > nowMs) return false;
+      return true;
+    })
+    .map((row) => ({
+      id: String(row.id),
+      userId: row.user_id ? String(row.user_id) : null,
+      category: String(row.category) as 'bug' | 'feedback' | 'feature',
+      message: String(row.message),
+      page: String(row.page || '/today'),
+      viewport: String(row.viewport || 'unknown'),
+      appVersion: String(row.app_version || '0.1.0'),
+      userAgent: String(row.user_agent || 'unknown'),
+      contactEmail: row.contact_email ? String(row.contact_email) : null,
+      emailStatus: String(row.email_status) as 'pending' | 'sent' | 'failed',
+      emailAttempts: Number(row.email_attempts ?? 0),
+      createdAt: String(row.created_at),
+    }));
 }
 
 export async function saveSupabaseWeeklyInsight(
@@ -1226,5 +1363,1157 @@ export async function exportSupabaseUserData(client: SupabaseClient, userId: str
     timeLogs: ws.timeLogs,
     reviews: ws.reviews,
     generatedDay: toDateKey(new Date()),
+  };
+}
+
+function mapSyllabusSubject(row: Record<string, unknown>): SyllabusSubject {
+  return {
+    id: String(row.id),
+    userId: String(row.user_id),
+    title: String(row.title),
+    examDate: row.exam_date ? String(row.exam_date).slice(0, 10) : null,
+    createdAt: String(row.created_at),
+    updatedAt: row.updated_at ? String(row.updated_at) : undefined,
+  };
+}
+
+function mapSyllabusUnit(row: Record<string, unknown>): SyllabusUnit {
+  return {
+    id: String(row.id),
+    userId: String(row.user_id),
+    subjectId: String(row.subject_id),
+    title: String(row.title),
+    position: Number(row.position ?? 0),
+    createdAt: String(row.created_at),
+    updatedAt: row.updated_at ? String(row.updated_at) : undefined,
+  };
+}
+
+function mapSyllabusTopic(row: Record<string, unknown>): SyllabusTopic {
+  return {
+    id: String(row.id),
+    userId: String(row.user_id),
+    subjectId: String(row.subject_id),
+    unitId: String(row.unit_id),
+    title: String(row.title),
+    status: String(row.status || 'not_started') as SyllabusTopicStatus,
+    position: Number(row.position ?? 0),
+    createdAt: String(row.created_at),
+    updatedAt: row.updated_at ? String(row.updated_at) : undefined,
+  };
+}
+
+export async function getSupabaseSyllabus(client: SupabaseClient, userId: string): Promise<{
+  subjects: SyllabusSubject[];
+  units: SyllabusUnit[];
+  topics: SyllabusTopic[];
+}> {
+  const [subRes, unitRes, topicRes] = await Promise.all([
+    client.from('syllabus_subjects').select('*').eq('user_id', userId).order('created_at', { ascending: true }),
+    client.from('syllabus_units').select('*').eq('user_id', userId).order('position', { ascending: true }).order('created_at', { ascending: true }),
+    client.from('syllabus_topics').select('*').eq('user_id', userId).order('position', { ascending: true }).order('created_at', { ascending: true }),
+  ]);
+  if (subRes.error) throw new Error(subRes.error.message);
+  if (unitRes.error) throw new Error(unitRes.error.message);
+  if (topicRes.error) throw new Error(topicRes.error.message);
+  return {
+    subjects: (subRes.data ?? []).map(mapSyllabusSubject),
+    units: (unitRes.data ?? []).map(mapSyllabusUnit),
+    topics: (topicRes.data ?? []).map(mapSyllabusTopic),
+  };
+}
+
+export async function createSupabaseSyllabusSubject(
+  client: SupabaseClient,
+  userId: string,
+  title: string,
+  examDate: string | null = null,
+  id?: string
+): Promise<SyllabusSubject> {
+  await ensureProfile(client, userId);
+  const uuid = asUuidOrUndefined(id);
+  const row: Record<string, unknown> = { user_id: userId, title, exam_date: examDate ?? null };
+  if (uuid) row.id = uuid;
+  const { data, error } = await client.from('syllabus_subjects').insert(row).select('*').single();
+  if (error) throw new Error(error.message);
+  return mapSyllabusSubject(data);
+}
+
+export async function updateSupabaseSyllabusSubject(
+  client: SupabaseClient,
+  userId: string,
+  subjectId: string,
+  updates: { title?: string; examDate?: string | null }
+): Promise<SyllabusSubject | null> {
+  const patch: Record<string, unknown> = {};
+  if (updates.title !== undefined) patch.title = updates.title;
+  if (updates.examDate !== undefined) patch.exam_date = updates.examDate;
+  const { data, error } = await client
+    .from('syllabus_subjects')
+    .update(patch)
+    .eq('id', subjectId)
+    .eq('user_id', userId)
+    .select('*')
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  return data ? mapSyllabusSubject(data) : null;
+}
+
+export async function deleteSupabaseSyllabusSubject(
+  client: SupabaseClient,
+  userId: string,
+  subjectId: string
+): Promise<boolean> {
+  const { data, error } = await client
+    .from('syllabus_subjects')
+    .delete()
+    .eq('id', subjectId)
+    .eq('user_id', userId)
+    .select('id');
+  if (error) throw new Error(error.message);
+  return (data ?? []).length > 0;
+}
+
+export async function createSupabaseSyllabusUnit(
+  client: SupabaseClient,
+  userId: string,
+  subjectId: string,
+  title: string,
+  topics: string[] = [],
+  id?: string
+): Promise<{ unit: SyllabusUnit; topics: SyllabusTopic[] }> {
+  const { count } = await client
+    .from('syllabus_units')
+    .select('id', { count: 'exact', head: true })
+    .eq('user_id', userId)
+    .eq('subject_id', subjectId);
+  const uuid = asUuidOrUndefined(id);
+  const row: Record<string, unknown> = {
+    user_id: userId,
+    subject_id: subjectId,
+    title,
+    position: count ?? 0,
+  };
+  if (uuid) row.id = uuid;
+  const { data, error } = await client.from('syllabus_units').insert(row).select('*').single();
+  if (error) throw new Error(error.message);
+  const unit = mapSyllabusUnit(data);
+  const insertedTopics =
+    topics.length > 0
+      ? await createSupabaseSyllabusTopics(client, userId, unit.id, topics)
+      : [];
+  return { unit, topics: insertedTopics };
+}
+
+export async function deleteSupabaseSyllabusUnit(
+  client: SupabaseClient,
+  userId: string,
+  unitId: string
+): Promise<boolean> {
+  const { data, error } = await client
+    .from('syllabus_units')
+    .delete()
+    .eq('id', unitId)
+    .eq('user_id', userId)
+    .select('id');
+  if (error) throw new Error(error.message);
+  return (data ?? []).length > 0;
+}
+
+export async function createSupabaseSyllabusTopics(
+  client: SupabaseClient,
+  userId: string,
+  unitId: string,
+  titles: string[]
+): Promise<SyllabusTopic[]> {
+  const { data: unitRow, error: unitErr } = await client
+    .from('syllabus_units')
+    .select('id, subject_id')
+    .eq('id', unitId)
+    .eq('user_id', userId)
+    .maybeSingle();
+  if (unitErr) throw new Error(unitErr.message);
+  if (!unitRow) throw new Error('Unit not found.');
+
+  const { count } = await client
+    .from('syllabus_topics')
+    .select('id', { count: 'exact', head: true })
+    .eq('user_id', userId)
+    .eq('unit_id', unitId);
+
+  const startPos = count ?? 0;
+  const rows = titles.map((title, idx) => ({
+    user_id: userId,
+    subject_id: String(unitRow.subject_id),
+    unit_id: unitId,
+    title,
+    status: 'not_started',
+    position: startPos + idx,
+  }));
+  const { data, error } = await client.from('syllabus_topics').insert(rows).select('*');
+  if (error) throw new Error(error.message);
+  return (data ?? []).map(mapSyllabusTopic);
+}
+
+export async function updateSupabaseSyllabusTopic(
+  client: SupabaseClient,
+  userId: string,
+  topicId: string,
+  updates: { title?: string; status?: SyllabusTopicStatus }
+): Promise<SyllabusTopic | null> {
+  const patch: Record<string, unknown> = {};
+  if (updates.title !== undefined) patch.title = updates.title;
+  if (updates.status !== undefined) patch.status = updates.status;
+  const { data, error } = await client
+    .from('syllabus_topics')
+    .update(patch)
+    .eq('id', topicId)
+    .eq('user_id', userId)
+    .select('*')
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  return data ? mapSyllabusTopic(data) : null;
+}
+
+export async function deleteSupabaseSyllabusTopic(
+  client: SupabaseClient,
+  userId: string,
+  topicId: string
+): Promise<boolean> {
+  const { data, error } = await client
+    .from('syllabus_topics')
+    .delete()
+    .eq('id', topicId)
+    .eq('user_id', userId)
+    .select('id');
+  if (error) throw new Error(error.message);
+  return (data ?? []).length > 0;
+}
+
+function generateInviteCode(): string {
+  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let code = '';
+  for (let i = 0; i < 8; i += 1) {
+    code += alphabet[Math.floor(Math.random() * alphabet.length)];
+  }
+  return code;
+}
+
+function mapGroupMember(row: Record<string, unknown>): StudyGroupMember {
+  return {
+    id: String(row.id),
+    groupId: String(row.group_id),
+    userId: String(row.user_id),
+    role: row.role === 'owner' ? 'owner' : 'member',
+    displayName: String(row.display_name || 'Student Planner'),
+    joinedAt: String(row.joined_at || new Date().toISOString()),
+  };
+}
+
+function mapStudyGroup(
+  row: Record<string, unknown>,
+  members: StudyGroupMember[],
+  userId: string
+): StudyGroup {
+  const me = members.find((m) => m.userId === userId);
+  return {
+    id: String(row.id),
+    ownerId: String(row.owner_id),
+    name: String(row.name),
+    inviteCode: String(row.invite_code),
+    nextSessionAt: row.next_session_at ? String(row.next_session_at) : null,
+    createdAt: String(row.created_at),
+    updatedAt: row.updated_at ? String(row.updated_at) : undefined,
+    members,
+    myRole: me?.role ?? (String(row.owner_id) === userId ? 'owner' : 'member'),
+  };
+}
+
+export async function listSupabaseStudyGroups(
+  client: SupabaseClient,
+  userId: string
+): Promise<StudyGroup[]> {
+  const { data: groupsData, error: gErr } = await client
+    .from('study_groups')
+    .select('*')
+    .order('created_at', { ascending: false });
+  if (gErr) throw new Error(gErr.message);
+
+  const groups = groupsData ?? [];
+  if (groups.length === 0) return [];
+
+  const groupIds = groups.map((g) => String(g.id));
+  const { data: membersData, error: mErr } = await client
+    .from('study_group_members')
+    .select('*')
+    .in('group_id', groupIds)
+    .order('joined_at', { ascending: true });
+  if (mErr) throw new Error(mErr.message);
+
+  const membersByGroup = new Map<string, StudyGroupMember[]>();
+  for (const row of membersData ?? []) {
+    const mapped = mapGroupMember(row);
+    const list = membersByGroup.get(mapped.groupId) ?? [];
+    list.push(mapped);
+    membersByGroup.set(mapped.groupId, list);
+  }
+
+  return groups.map((g) => mapStudyGroup(g, membersByGroup.get(String(g.id)) ?? [], userId));
+}
+
+export async function createSupabaseStudyGroup(
+  client: SupabaseClient,
+  userId: string,
+  name: string,
+  nextSessionAt: string | null = null
+): Promise<StudyGroup> {
+  await ensureProfile(client, userId);
+  const inviteCode = generateInviteCode();
+  const { data, error } = await client
+    .from('study_groups')
+    .insert({
+      owner_id: userId,
+      name,
+      invite_code: inviteCode,
+      next_session_at: nextSessionAt,
+    })
+    .select('*')
+    .single();
+  if (error) throw new Error(error.message);
+
+  const groupId = String(data.id);
+  const { data: membersData } = await client
+    .from('study_group_members')
+    .select('*')
+    .eq('group_id', groupId);
+  return mapStudyGroup(data, (membersData ?? []).map(mapGroupMember), userId);
+}
+
+export async function joinSupabaseStudyGroupByCode(
+  client: SupabaseClient,
+  userId: string,
+  inviteCode: string
+): Promise<StudyGroup | null> {
+  await ensureProfile(client, userId);
+  const { data: groupId, error } = await client.rpc('join_study_group_by_code', {
+    code: inviteCode.trim().toUpperCase(),
+  });
+  if (error) throw new Error(error.message);
+  if (!groupId) return null;
+
+  const { data: groupRow, error: gErr } = await client
+    .from('study_groups')
+    .select('*')
+    .eq('id', String(groupId))
+    .maybeSingle();
+  if (gErr) throw new Error(gErr.message);
+  if (!groupRow) return null;
+
+  const { data: membersData } = await client
+    .from('study_group_members')
+    .select('*')
+    .eq('group_id', String(groupId))
+    .order('joined_at', { ascending: true });
+  return mapStudyGroup(groupRow, (membersData ?? []).map(mapGroupMember), userId);
+}
+
+export async function updateSupabaseStudyGroup(
+  client: SupabaseClient,
+  userId: string,
+  groupId: string,
+  updates: { name?: string; nextSessionAt?: string | null }
+): Promise<StudyGroup | null> {
+  const patch: Record<string, unknown> = {};
+  if (updates.name !== undefined) patch.name = updates.name;
+  if (updates.nextSessionAt !== undefined) patch.next_session_at = updates.nextSessionAt;
+  const { data, error } = await client
+    .from('study_groups')
+    .update(patch)
+    .eq('id', groupId)
+    .select('*')
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  if (!data) return null;
+
+  const { data: membersData } = await client
+    .from('study_group_members')
+    .select('*')
+    .eq('group_id', groupId)
+    .order('joined_at', { ascending: true });
+  return mapStudyGroup(data, (membersData ?? []).map(mapGroupMember), userId);
+}
+
+export async function leaveSupabaseStudyGroup(
+  client: SupabaseClient,
+  userId: string,
+  groupId: string
+): Promise<{ ok: boolean; reason?: string }> {
+  const { data: member } = await client
+    .from('study_group_members')
+    .select('id, role')
+    .eq('group_id', groupId)
+    .eq('user_id', userId)
+    .maybeSingle();
+  if (!member) return { ok: false, reason: 'not_found' };
+  if (member.role === 'owner') return { ok: false, reason: 'owner_cannot_leave' };
+
+  const { error } = await client
+    .from('study_group_members')
+    .delete()
+    .eq('group_id', groupId)
+    .eq('user_id', userId);
+  if (error) throw new Error(error.message);
+  return { ok: true };
+}
+
+export async function deleteSupabaseStudyGroup(
+  client: SupabaseClient,
+  userId: string,
+  groupId: string
+): Promise<boolean> {
+  const { data, error } = await client
+    .from('study_groups')
+    .delete()
+    .eq('id', groupId)
+    .eq('owner_id', userId)
+    .select('id');
+  if (error) throw new Error(error.message);
+  return (data ?? []).length > 0;
+}
+
+function mapGroupSubject(row: Record<string, unknown>): GroupSyllabusSubject {
+  return {
+    id: String(row.id),
+    groupId: String(row.group_id),
+    createdBy: String(row.created_by),
+    title: String(row.title),
+    examDate: row.exam_date ? String(row.exam_date).slice(0, 10) : null,
+    createdAt: String(row.created_at),
+  };
+}
+
+function mapGroupUnit(row: Record<string, unknown>): GroupSyllabusUnit {
+  return {
+    id: String(row.id),
+    groupId: String(row.group_id),
+    subjectId: String(row.subject_id),
+    createdBy: String(row.created_by),
+    title: String(row.title),
+    position: Number(row.position ?? 0),
+    createdAt: String(row.created_at),
+  };
+}
+
+function mapGroupTopic(row: Record<string, unknown>): GroupSyllabusTopic {
+  return {
+    id: String(row.id),
+    groupId: String(row.group_id),
+    subjectId: String(row.subject_id),
+    unitId: String(row.unit_id),
+    createdBy: String(row.created_by),
+    title: String(row.title),
+    position: Number(row.position ?? 0),
+    createdAt: String(row.created_at),
+  };
+}
+
+function mapGroupProgress(row: Record<string, unknown>): GroupTopicProgress {
+  return {
+    id: String(row.id),
+    groupId: String(row.group_id),
+    topicId: String(row.topic_id),
+    userId: String(row.user_id),
+    status: String(row.status || 'not_started') as SyllabusTopicStatus,
+    updatedAt: String(row.updated_at || new Date().toISOString()),
+  };
+}
+
+export async function getSupabaseGroupWorkspace(
+  client: SupabaseClient,
+  userId: string,
+  groupId: string
+) {
+  const { data: groupRow, error: gErr } = await client
+    .from('study_groups')
+    .select('*')
+    .eq('id', groupId)
+    .maybeSingle();
+  if (gErr) throw new Error(gErr.message);
+  if (!groupRow) return null;
+
+  const [membersRes, subRes, unitRes, topicRes, progRes, tasksRes, notesRes, timerRes, helpRes, replyRes, helperRes, actRes] = await Promise.all([
+    client.from('study_group_members').select('*').eq('group_id', groupId).order('joined_at', { ascending: true }),
+    client.from('group_syllabus_subjects').select('*').eq('group_id', groupId).order('created_at', { ascending: true }),
+    client.from('group_syllabus_units').select('*').eq('group_id', groupId).order('position', { ascending: true }).order('created_at', { ascending: true }),
+    client.from('group_syllabus_topics').select('*').eq('group_id', groupId).order('position', { ascending: true }).order('created_at', { ascending: true }),
+    client.from('group_topic_progress').select('*').eq('group_id', groupId),
+    client.from('group_tasks').select('*').eq('group_id', groupId).order('created_at', { ascending: false }),
+    client.from('group_notes').select('*').eq('group_id', groupId).order('created_at', { ascending: false }),
+    client.from('group_timer_state').select('*').eq('group_id', groupId).maybeSingle(),
+    client.from('group_topic_help').select('*').eq('group_id', groupId).order('created_at', { ascending: false }),
+    client.from('group_topic_help_replies').select('*').eq('group_id', groupId).order('created_at', { ascending: true }),
+    client.from('group_topic_helpers').select('*').eq('group_id', groupId).order('created_at', { ascending: true }),
+    client.from('group_activity').select('*').eq('group_id', groupId).order('created_at', { ascending: false }).limit(25),
+  ]);
+  if (membersRes.error) throw new Error(membersRes.error.message);
+  if (subRes.error) throw new Error(subRes.error.message);
+  if (unitRes.error) throw new Error(unitRes.error.message);
+  if (topicRes.error) throw new Error(topicRes.error.message);
+  if (progRes.error) throw new Error(progRes.error.message);
+  if (tasksRes.error) throw new Error(tasksRes.error.message);
+  if (notesRes.error) throw new Error(notesRes.error.message);
+  if (timerRes.error) throw new Error(timerRes.error.message);
+  if (helpRes.error) throw new Error(helpRes.error.message);
+  if (replyRes.error) throw new Error(replyRes.error.message);
+  if (helperRes.error) throw new Error(helperRes.error.message);
+  if (actRes.error) throw new Error(actRes.error.message);
+
+  const members = (membersRes.data ?? []).map(mapGroupMember);
+  const repliesByHelp = new Map<string, GroupHelpReply[]>();
+  for (const r of replyRes.data ?? []) {
+    const mapped: GroupHelpReply = {
+      id: String(r.id),
+      helpId: String(r.help_id),
+      userId: String(r.user_id),
+      authorName: String(r.author_name || 'Teammate'),
+      message: String(r.message),
+      createdAt: String(r.created_at),
+    };
+    const arr = repliesByHelp.get(mapped.helpId) ?? [];
+    arr.push(mapped);
+    repliesByHelp.set(mapped.helpId, arr);
+  }
+
+  const timerRow = timerRes.data;
+  const timer: GroupTimerState = timerRow
+    ? {
+        groupId,
+        phase: timerRow.phase === 'shortBreak' ? 'shortBreak' : 'focus',
+        status: (['idle', 'running', 'paused'].includes(String(timerRow.status))
+          ? String(timerRow.status)
+          : 'idle') as GroupTimerState['status'],
+        durationSec: Number(timerRow.duration_sec ?? 1500),
+        remainingSec: Number(timerRow.remaining_sec ?? 1500),
+        endAt: timerRow.end_at ? String(timerRow.end_at) : null,
+        updatedByName: String(timerRow.updated_by_name || 'Member'),
+        updatedAt: String(timerRow.updated_at || new Date().toISOString()),
+      }
+    : {
+        groupId,
+        phase: 'focus',
+        status: 'idle',
+        durationSec: 1500,
+        remainingSec: 1500,
+        endAt: null,
+        updatedByName: 'Group',
+        updatedAt: new Date().toISOString(),
+      };
+
+  return {
+    group: mapStudyGroup(groupRow, members, userId),
+    subjects: (subRes.data ?? []).map(mapGroupSubject),
+    units: (unitRes.data ?? []).map(mapGroupUnit),
+    topics: (topicRes.data ?? []).map(mapGroupTopic),
+    progress: (progRes.data ?? []).map(mapGroupProgress),
+    tasks: (tasksRes.data ?? []).map(mapGroupTask),
+    notes: (notesRes.data ?? []).map(mapGroupNote),
+    timer,
+    helpRequests: (helpRes.data ?? []).map((h) => ({
+      id: String(h.id),
+      groupId: String(h.group_id),
+      topicId: String(h.topic_id),
+      userId: String(h.user_id),
+      requesterName: String(h.requester_name || 'Member'),
+      note: String(h.note ?? ''),
+      resolved: Boolean(h.resolved),
+      createdAt: String(h.created_at),
+      replies: repliesByHelp.get(String(h.id)) ?? [],
+    })),
+    topicHelpers: (helperRes.data ?? []).map((th): GroupTopicHelper => ({
+      id: String(th.id),
+      groupId: String(th.group_id),
+      topicId: String(th.topic_id),
+      userId: String(th.user_id),
+      helperName: String(th.helper_name || 'Member'),
+      note: String(th.note ?? ''),
+      createdAt: String(th.created_at),
+    })),
+    activity: (actRes.data ?? []).map((a) => ({
+      id: String(a.id),
+      groupId: String(a.group_id),
+      actorId: String(a.actor_id),
+      actorName: String(a.actor_name || 'Member'),
+      kind: String(a.kind),
+      summary: String(a.summary),
+      createdAt: String(a.created_at),
+    })),
+  };
+}
+
+export async function createSupabaseGroupSubject(
+  client: SupabaseClient,
+  userId: string,
+  groupId: string,
+  title: string,
+  examDate: string | null = null
+): Promise<GroupSyllabusSubject> {
+  const { data, error } = await client
+    .from('group_syllabus_subjects')
+    .insert({ group_id: groupId, created_by: userId, title, exam_date: examDate })
+    .select('*')
+    .single();
+  if (error) throw new Error(error.message);
+  return mapGroupSubject(data);
+}
+
+export async function deleteSupabaseGroupSubject(
+  client: SupabaseClient,
+  groupId: string,
+  subjectId: string
+): Promise<boolean> {
+  const { data, error } = await client
+    .from('group_syllabus_subjects')
+    .delete()
+    .eq('id', subjectId)
+    .eq('group_id', groupId)
+    .select('id');
+  if (error) throw new Error(error.message);
+  return (data ?? []).length > 0;
+}
+
+export async function createSupabaseGroupUnit(
+  client: SupabaseClient,
+  userId: string,
+  groupId: string,
+  subjectId: string,
+  title: string,
+  topicTitles: string[] = []
+): Promise<{ unit: GroupSyllabusUnit; topics: GroupSyllabusTopic[] }> {
+  const { count } = await client
+    .from('group_syllabus_units')
+    .select('id', { count: 'exact', head: true })
+    .eq('group_id', groupId)
+    .eq('subject_id', subjectId);
+  const { data, error } = await client
+    .from('group_syllabus_units')
+    .insert({
+      group_id: groupId,
+      subject_id: subjectId,
+      created_by: userId,
+      title,
+      position: count ?? 0,
+    })
+    .select('*')
+    .single();
+  if (error) throw new Error(error.message);
+  const unit = mapGroupUnit(data);
+  const topics =
+    topicTitles.length > 0
+      ? await createSupabaseGroupTopics(client, userId, groupId, unit.id, topicTitles)
+      : [];
+  return { unit, topics };
+}
+
+export async function deleteSupabaseGroupUnit(
+  client: SupabaseClient,
+  groupId: string,
+  unitId: string
+): Promise<boolean> {
+  const { data, error } = await client
+    .from('group_syllabus_units')
+    .delete()
+    .eq('id', unitId)
+    .eq('group_id', groupId)
+    .select('id');
+  if (error) throw new Error(error.message);
+  return (data ?? []).length > 0;
+}
+
+export async function createSupabaseGroupTopics(
+  client: SupabaseClient,
+  userId: string,
+  groupId: string,
+  unitId: string,
+  titles: string[]
+): Promise<GroupSyllabusTopic[]> {
+  const { data: unitRow, error: uErr } = await client
+    .from('group_syllabus_units')
+    .select('id, subject_id')
+    .eq('id', unitId)
+    .eq('group_id', groupId)
+    .maybeSingle();
+  if (uErr) throw new Error(uErr.message);
+  if (!unitRow) throw new Error('Group unit not found.');
+
+  const { count } = await client
+    .from('group_syllabus_topics')
+    .select('id', { count: 'exact', head: true })
+    .eq('group_id', groupId)
+    .eq('unit_id', unitId);
+
+  const startPos = count ?? 0;
+  const rows = titles.map((title, idx) => ({
+    group_id: groupId,
+    subject_id: String(unitRow.subject_id),
+    unit_id: unitId,
+    created_by: userId,
+    title,
+    position: startPos + idx,
+  }));
+  const { data, error } = await client.from('group_syllabus_topics').insert(rows).select('*');
+  if (error) throw new Error(error.message);
+  return (data ?? []).map(mapGroupTopic);
+}
+
+export async function upsertSupabaseGroupTopicProgress(
+  client: SupabaseClient,
+  userId: string,
+  groupId: string,
+  topicId: string,
+  status: SyllabusTopicStatus
+): Promise<GroupTopicProgress> {
+  const { data, error } = await client
+    .from('group_topic_progress')
+    .upsert(
+      { group_id: groupId, topic_id: topicId, user_id: userId, status },
+      { onConflict: 'topic_id,user_id' }
+    )
+    .select('*')
+    .single();
+  if (error) throw new Error(error.message);
+  const name = await getGroupMemberDisplayName(client, groupId, userId);
+  await recordSupabaseGroupActivity(client, groupId, userId, name, 'progress', `${name} updated topic status to ${status.replace('_', ' ')}`);
+  return mapGroupProgress(data);
+}
+
+function mapGroupTask(row: Record<string, unknown>): GroupTask {
+  return {
+    id: String(row.id),
+    groupId: String(row.group_id),
+    createdBy: String(row.created_by),
+    authorName: String(row.author_name || 'Member'),
+    title: String(row.title),
+    done: Boolean(row.done),
+    createdAt: String(row.created_at),
+  };
+}
+
+function mapGroupNote(row: Record<string, unknown>): GroupNote {
+  return {
+    id: String(row.id),
+    groupId: String(row.group_id),
+    createdBy: String(row.created_by),
+    authorName: String(row.author_name || 'Member'),
+    title: String(row.title),
+    body: String(row.body ?? ''),
+    linkUrl: row.link_url ? String(row.link_url) : null,
+    createdAt: String(row.created_at),
+  };
+}
+
+async function getGroupMemberDisplayName(
+  client: SupabaseClient,
+  groupId: string,
+  userId: string
+): Promise<string> {
+  const { data } = await client
+    .from('study_group_members')
+    .select('display_name')
+    .eq('group_id', groupId)
+    .eq('user_id', userId)
+    .maybeSingle();
+  return data?.display_name ? String(data.display_name) : 'Member';
+}
+
+async function recordSupabaseGroupActivity(
+  client: SupabaseClient,
+  groupId: string,
+  actorId: string,
+  actorName: string,
+  kind: string,
+  summary: string
+): Promise<void> {
+  await client.from('group_activity').insert({
+    group_id: groupId,
+    actor_id: actorId,
+    actor_name: actorName,
+    kind,
+    summary: summary.slice(0, 240),
+  });
+}
+
+export async function createSupabaseGroupTask(
+  client: SupabaseClient,
+  userId: string,
+  groupId: string,
+  title: string
+): Promise<GroupTask> {
+  const authorName = await getGroupMemberDisplayName(client, groupId, userId);
+  const { data, error } = await client
+    .from('group_tasks')
+    .insert({ group_id: groupId, created_by: userId, author_name: authorName, title })
+    .select('*')
+    .single();
+  if (error) throw new Error(error.message);
+  await recordSupabaseGroupActivity(client, groupId, userId, authorName, 'task', `${authorName} added task "${title}"`);
+  return mapGroupTask(data);
+}
+
+export async function toggleSupabaseGroupTask(
+  client: SupabaseClient,
+  userId: string,
+  groupId: string,
+  taskId: string,
+  done: boolean
+): Promise<GroupTask | null> {
+  const { data, error } = await client
+    .from('group_tasks')
+    .update({ done })
+    .eq('id', taskId)
+    .eq('group_id', groupId)
+    .select('*')
+    .maybeSingle();
+  if (error) throw new Error(error.message);
+  if (!data) return null;
+  if (done) {
+    const actorName = await getGroupMemberDisplayName(client, groupId, userId);
+    await recordSupabaseGroupActivity(client, groupId, userId, actorName, 'task', `${actorName} finished "${data.title}"`);
+  }
+  return mapGroupTask(data);
+}
+
+export async function deleteSupabaseGroupTask(
+  client: SupabaseClient,
+  groupId: string,
+  taskId: string
+): Promise<boolean> {
+  const { data, error } = await client
+    .from('group_tasks')
+    .delete()
+    .eq('id', taskId)
+    .eq('group_id', groupId)
+    .select('id');
+  if (error) throw new Error(error.message);
+  return (data ?? []).length > 0;
+}
+
+export async function createSupabaseGroupNote(
+  client: SupabaseClient,
+  userId: string,
+  groupId: string,
+  title: string,
+  body: string,
+  linkUrl: string | null
+): Promise<GroupNote> {
+  const authorName = await getGroupMemberDisplayName(client, groupId, userId);
+  const { data, error } = await client
+    .from('group_notes')
+    .insert({
+      group_id: groupId,
+      created_by: userId,
+      author_name: authorName,
+      title,
+      body,
+      link_url: linkUrl || null,
+    })
+    .select('*')
+    .single();
+  if (error) throw new Error(error.message);
+  await recordSupabaseGroupActivity(client, groupId, userId, authorName, 'note', `${authorName} shared "${title}"`);
+  return mapGroupNote(data);
+}
+
+export async function deleteSupabaseGroupNote(
+  client: SupabaseClient,
+  groupId: string,
+  noteId: string
+): Promise<boolean> {
+  const { data, error } = await client
+    .from('group_notes')
+    .delete()
+    .eq('id', noteId)
+    .eq('group_id', groupId)
+    .select('id');
+  if (error) throw new Error(error.message);
+  return (data ?? []).length > 0;
+}
+
+export async function updateSupabaseGroupTimer(
+  client: SupabaseClient,
+  userId: string,
+  groupId: string,
+  input: {
+    action: 'start' | 'pause' | 'resume' | 'reset' | 'setDuration';
+    phase?: 'focus' | 'shortBreak';
+    durationSec?: number;
+  }
+): Promise<GroupTimerState> {
+  const actorName = await getGroupMemberDisplayName(client, groupId, userId);
+  const { data: existing } = await client
+    .from('group_timer_state')
+    .select('*')
+    .eq('group_id', groupId)
+    .maybeSingle();
+
+  const curPhase = (existing?.phase === 'shortBreak' ? 'shortBreak' : 'focus') as 'focus' | 'shortBreak';
+  const curDur = Number(existing?.duration_sec ?? 1500);
+  const curStatus = String(existing?.status ?? 'idle');
+  const curEndAt = existing?.end_at ? Date.parse(String(existing.end_at)) : null;
+  const curRemaining =
+    curStatus === 'running' && curEndAt
+      ? Math.max(0, Math.ceil((curEndAt - Date.now()) / 1000))
+      : Number(existing?.remaining_sec ?? curDur);
+
+  const nextPhase = input.phase ?? curPhase;
+  const nextDur =
+    input.durationSec ?? (input.phase ? (input.phase === 'shortBreak' ? 300 : 1500) : curDur);
+
+  let nextStatus: 'idle' | 'running' | 'paused' = 'idle';
+  let nextRemaining = nextDur;
+  let nextEndAt: string | null = null;
+
+  if (input.action === 'start') {
+    nextStatus = 'running';
+    nextRemaining = nextDur;
+    nextEndAt = new Date(Date.now() + nextDur * 1000).toISOString();
+    await recordSupabaseGroupActivity(
+      client,
+      groupId,
+      userId,
+      actorName,
+      'timer',
+      `${actorName} started ${nextPhase === 'shortBreak' ? 'group break' : 'group focus'}`
+    );
+  } else if (input.action === 'pause') {
+    nextStatus = 'paused';
+    nextRemaining = curRemaining;
+    nextEndAt = null;
+  } else if (input.action === 'resume') {
+    nextStatus = 'running';
+    nextRemaining = curRemaining > 0 ? curRemaining : nextDur;
+    nextEndAt = new Date(Date.now() + nextRemaining * 1000).toISOString();
+  } else {
+    nextStatus = 'idle';
+    nextRemaining = nextDur;
+    nextEndAt = null;
+  }
+
+  const { data, error } = await client
+    .from('group_timer_state')
+    .upsert(
+      {
+        group_id: groupId,
+        phase: nextPhase,
+        status: nextStatus,
+        duration_sec: nextDur,
+        remaining_sec: nextRemaining,
+        end_at: nextEndAt,
+        updated_by: userId,
+        updated_by_name: actorName,
+      },
+      { onConflict: 'group_id' }
+    )
+    .select('*')
+    .single();
+  if (error) throw new Error(error.message);
+
+  return {
+    groupId,
+    phase: data.phase === 'shortBreak' ? 'shortBreak' : 'focus',
+    status: String(data.status) as GroupTimerState['status'],
+    durationSec: Number(data.duration_sec),
+    remainingSec: Number(data.remaining_sec),
+    endAt: data.end_at ? String(data.end_at) : null,
+    updatedByName: String(data.updated_by_name || actorName),
+    updatedAt: String(data.updated_at || new Date().toISOString()),
+  };
+}
+
+export async function createSupabaseGroupHelp(
+  client: SupabaseClient,
+  userId: string,
+  groupId: string,
+  topicId: string,
+  note: string
+): Promise<GroupTopicHelp> {
+  const requesterName = await getGroupMemberDisplayName(client, groupId, userId);
+  const { data: topicRow } = await client
+    .from('group_syllabus_topics')
+    .select('title')
+    .eq('id', topicId)
+    .eq('group_id', groupId)
+    .maybeSingle();
+  const { data, error } = await client
+    .from('group_topic_help')
+    .insert({
+      group_id: groupId,
+      topic_id: topicId,
+      user_id: userId,
+      requester_name: requesterName,
+      note,
+    })
+    .select('*')
+    .single();
+  if (error) throw new Error(error.message);
+  await recordSupabaseGroupActivity(
+    client,
+    groupId,
+    userId,
+    requesterName,
+    'help',
+    `${requesterName} asked for help on "${topicRow?.title || 'a topic'}"`
+  );
+  return {
+    id: String(data.id),
+    groupId: String(data.group_id),
+    topicId: String(data.topic_id),
+    userId: String(data.user_id),
+    requesterName: String(data.requester_name || requesterName),
+    note: String(data.note ?? ''),
+    resolved: Boolean(data.resolved),
+    createdAt: String(data.created_at),
+    replies: [],
+  };
+}
+
+export async function createSupabaseGroupHelpReply(
+  client: SupabaseClient,
+  userId: string,
+  groupId: string,
+  helpId: string,
+  message: string
+): Promise<GroupHelpReply> {
+  const authorName = await getGroupMemberDisplayName(client, groupId, userId);
+  const { data, error } = await client
+    .from('group_topic_help_replies')
+    .insert({
+      group_id: groupId,
+      help_id: helpId,
+      user_id: userId,
+      author_name: authorName,
+      message,
+    })
+    .select('*')
+    .single();
+  if (error) throw new Error(error.message);
+  await recordSupabaseGroupActivity(
+    client,
+    groupId,
+    userId,
+    authorName,
+    'help',
+    `${authorName} offered help in a topic thread`
+  );
+  return {
+    id: String(data.id),
+    helpId: String(data.help_id),
+    userId: String(data.user_id),
+    authorName: String(data.author_name || authorName),
+    message: String(data.message),
+    createdAt: String(data.created_at),
+  };
+}
+
+export async function resolveSupabaseGroupHelp(
+  client: SupabaseClient,
+  groupId: string,
+  helpId: string,
+  resolved: boolean
+): Promise<boolean> {
+  const { data, error } = await client
+    .from('group_topic_help')
+    .update({ resolved })
+    .eq('id', helpId)
+    .eq('group_id', groupId)
+    .select('id');
+  if (error) throw new Error(error.message);
+  return (data ?? []).length > 0;
+}
+
+export async function removeSupabaseGroupMember(
+  client: SupabaseClient,
+  actorUserId: string,
+  groupId: string,
+  targetUserId: string
+): Promise<{ ok: boolean; reason?: 'not_found' | 'forbidden' | 'cannot_remove_owner' }> {
+  const { data: actor } = await client
+    .from('study_group_members')
+    .select('role, display_name')
+    .eq('group_id', groupId)
+    .eq('user_id', actorUserId)
+    .maybeSingle();
+  if (!actor) return { ok: false, reason: 'not_found' };
+  if (actor.role !== 'owner') return { ok: false, reason: 'forbidden' };
+  if (targetUserId === actorUserId) return { ok: false, reason: 'cannot_remove_owner' };
+
+  const { data: deleted, error } = await client
+    .from('study_group_members')
+    .delete()
+    .eq('group_id', groupId)
+    .eq('user_id', targetUserId)
+    .select('id, display_name');
+  if (error) throw new Error(error.message);
+  if (!deleted || deleted.length === 0) return { ok: false, reason: 'not_found' };
+
+  const actorName = String(actor.display_name || 'Owner');
+  const targetName = String(deleted[0].display_name || 'Member');
+  await recordSupabaseGroupActivity(client, groupId, actorUserId, actorName, 'member', `${actorName} removed ${targetName}`);
+  return { ok: true };
+}
+
+export async function toggleSupabaseGroupTopicHelper(
+  client: SupabaseClient,
+  userId: string,
+  groupId: string,
+  topicId: string,
+  canHelp: boolean,
+  note = ''
+): Promise<{ active: boolean; helper?: GroupTopicHelper }> {
+  const helperName = await getGroupMemberDisplayName(client, groupId, userId);
+  if (!canHelp) {
+    const { error } = await client
+      .from('group_topic_helpers')
+      .delete()
+      .eq('group_id', groupId)
+      .eq('topic_id', topicId)
+      .eq('user_id', userId);
+    if (error) throw new Error(error.message);
+    return { active: false };
+  }
+
+  const { data, error } = await client
+    .from('group_topic_helpers')
+    .upsert(
+      { group_id: groupId, topic_id: topicId, user_id: userId, helper_name: helperName, note },
+      { onConflict: 'topic_id,user_id' }
+    )
+    .select('*')
+    .single();
+  if (error) throw new Error(error.message);
+
+  const { data: topicRow } = await client
+    .from('group_syllabus_topics')
+    .select('title')
+    .eq('id', topicId)
+    .maybeSingle();
+  await recordSupabaseGroupActivity(
+    client,
+    groupId,
+    userId,
+    helperName,
+    'help',
+    `${helperName} offered to teach "${topicRow?.title || 'a topic'}"`
+  );
+  return {
+    active: true,
+    helper: {
+      id: String(data.id),
+      groupId: String(data.group_id),
+      topicId: String(data.topic_id),
+      userId: String(data.user_id),
+      helperName: String(data.helper_name || helperName),
+      note: String(data.note ?? ''),
+      createdAt: String(data.created_at),
+    },
   };
 }

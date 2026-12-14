@@ -11,7 +11,10 @@ describe('REWIND API Multi-User Isolation, Validation & Cron Auth', () => {
   let userBTaskId = '';
   let userBHabitId = '';
 
+  const originalSupabaseServiceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+
   beforeAll(async () => {
+    delete process.env.SUPABASE_SERVICE_ROLE_KEY;
     process.env.CRON_SECRET = 'test-cron-secret-value';
     const app = createBaseApp();
     server = app.listen(0);
@@ -77,6 +80,11 @@ describe('REWIND API Multi-User Isolation, Validation & Cron Auth', () => {
   const originalGeminiKey = process.env.GEMINI_API_KEY;
 
   afterAll(async () => {
+    if (originalSupabaseServiceRoleKey !== undefined) {
+      process.env.SUPABASE_SERVICE_ROLE_KEY = originalSupabaseServiceRoleKey;
+    } else {
+      delete process.env.SUPABASE_SERVICE_ROLE_KEY;
+    }
     if (originalGeminiKey !== undefined) {
       process.env.GEMINI_API_KEY = originalGeminiKey;
     } else {
@@ -207,6 +215,16 @@ describe('REWIND API Multi-User Isolation, Validation & Cron Auth', () => {
       body: JSON.stringify({ date: '2026-12-06', value: 1 }),
     });
     expect(habitLogRes.status).toBe(404);
+
+    const habitPatchRes = await fetch(`${baseUrl}/api/habits/${userBHabitId}`, {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${tokenA}`,
+      },
+      body: JSON.stringify({ name: 'Hijacked habit' }),
+    });
+    expect(habitPatchRes.status).toBe(404);
 
     const habitDelRes = await fetch(`${baseUrl}/api/habits/${userBHabitId}`, {
       method: 'DELETE',
@@ -411,6 +429,22 @@ describe('REWIND API Multi-User Isolation, Validation & Cron Auth', () => {
       }),
     });
     expect(goodFeedback.status).toBe(201);
+    const fbJson = (await goodFeedback.json()) as { ok: boolean; id: string; delivered: boolean };
+    expect(fbJson.ok).toBe(true);
+    expect(typeof fbJson.delivered).toBe('boolean');
+
+    // Reminders toggle (pushEnabled) persists cleanly in settings
+    const pushRes = await fetch(`${baseUrl}/api/settings`, {
+      method: 'PATCH',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${tokenA}`,
+      },
+      body: JSON.stringify({ pushEnabled: true }),
+    });
+    expect(pushRes.status).toBe(200);
+    const pushJson = (await pushRes.json()) as { profile: { pushEnabled: boolean } };
+    expect(pushJson.profile.pushEnabled).toBe(true);
 
     // Admin summary returns aggregate counts without leaking private task titles
     const summaryRes = await fetch(`${baseUrl}/api/admin/summary`, {
@@ -875,5 +909,313 @@ describe('REWIND API Multi-User Isolation, Validation & Cron Auth', () => {
     expect(wsFinal.tasks.some((t) => t.id === todayTaskId)).toBe(true);
     expect(wsFinal.tasks.some((t) => t.id === tomorrowTask.id)).toBe(false);
     expect(wsFinal.taskRepeats.some((r) => r.id === newRepeatId)).toBe(false);
+  });
+
+  it('enforces per-user isolation on personal syllabus subjects, units, and topics', async () => {
+    const subRes = await fetch(`${baseUrl}/api/syllabus/subjects`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tokenA}` },
+      body: JSON.stringify({ title: 'Operating Systems', examDate: '2026-12-30' }),
+    });
+    expect(subRes.status).toBe(201);
+    const { subject } = (await subRes.json()) as { subject: { id: string } };
+
+    const unitRes = await fetch(`${baseUrl}/api/syllabus/units`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tokenA}` },
+      body: JSON.stringify({
+        subjectId: subject.id,
+        title: 'Unit 1: Processes',
+        topics: ['Scheduling', 'Deadlocks'],
+      }),
+    });
+    expect(unitRes.status).toBe(201);
+    const { topics } = (await unitRes.json()) as { topics: { id: string; status: string }[] };
+    expect(topics).toHaveLength(2);
+
+    // User B cannot view, update, or delete User A's syllabus
+    const sylBRes = await fetch(`${baseUrl}/api/syllabus`, {
+      headers: { Authorization: `Bearer ${tokenB}` },
+    });
+    const sylB = (await sylBRes.json()) as { subjects: { id: string }[] };
+    expect(sylB.subjects.some((s) => s.id === subject.id)).toBe(false);
+
+    const crossPatch = await fetch(`${baseUrl}/api/syllabus/topics/${topics[0].id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tokenB}` },
+      body: JSON.stringify({ status: 'done' }),
+    });
+    expect(crossPatch.status).toBe(404);
+
+    // User A updates topic status
+    const okPatch = await fetch(`${baseUrl}/api/syllabus/topics/${topics[0].id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tokenA}` },
+      body: JSON.stringify({ status: 'done' }),
+    });
+    expect(okPatch.status).toBe(200);
+    const updated = (await okPatch.json()) as { topic: { status: string } };
+    expect(updated.topic.status).toBe('done');
+  });
+
+  it('allows two users to share a group via invite code while blocking non-members', async () => {
+    const createRes = await fetch(`${baseUrl}/api/groups`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tokenA}` },
+      body: JSON.stringify({ name: 'OS Study Group' }),
+    });
+    expect(createRes.status).toBe(201);
+    const { group } = (await createRes.json()) as {
+      group: { id: string; inviteCode: string; myRole: string };
+    };
+    expect(group.myRole).toBe('owner');
+    expect(group.inviteCode.length).toBeGreaterThanOrEqual(6);
+
+    // Before joining, User B cannot see the group
+    const listBeforeB = await fetch(`${baseUrl}/api/groups`, {
+      headers: { Authorization: `Bearer ${tokenB}` },
+    });
+    const beforeData = (await listBeforeB.json()) as { groups: { id: string }[] };
+    expect(beforeData.groups.some((g) => g.id === group.id)).toBe(false);
+
+    // Invalid code rejected with 404
+    const badJoin = await fetch(`${baseUrl}/api/groups/join`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tokenB}` },
+      body: JSON.stringify({ inviteCode: 'WRONGCODE' }),
+    });
+    expect(badJoin.status).toBe(404);
+
+    // User B joins via invite code
+    const joinRes = await fetch(`${baseUrl}/api/groups/join`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tokenB}` },
+      body: JSON.stringify({ inviteCode: group.inviteCode }),
+    });
+    expect(joinRes.status).toBe(200);
+    const joined = (await joinRes.json()) as {
+      group: { id: string; myRole: string; members: { role: string }[] };
+    };
+    expect(joined.group.id).toBe(group.id);
+    expect(joined.group.myRole).toBe('member');
+    expect(joined.group.members).toHaveLength(2);
+
+    // Member cannot edit or delete owner's group
+    const memberPatch = await fetch(`${baseUrl}/api/groups/${group.id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tokenB}` },
+      body: JSON.stringify({ name: 'Hijacked Name' }),
+    });
+    expect(memberPatch.status).toBe(403);
+
+    // Stage 3: Shared syllabus created by User A is visible to User B, with independent per-user progress
+    const subRes = await fetch(`${baseUrl}/api/groups/${group.id}/syllabus/subjects`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tokenA}` },
+      body: JSON.stringify({ title: 'Operating Systems' }),
+    });
+    expect(subRes.status).toBe(201);
+    const { subject } = (await subRes.json()) as { subject: { id: string } };
+
+    const unitRes = await fetch(`${baseUrl}/api/groups/${group.id}/syllabus/units`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tokenA}` },
+      body: JSON.stringify({
+        subjectId: subject.id,
+        title: 'Unit 1',
+        topics: ['Processes', 'Threads'],
+      }),
+    });
+    expect(unitRes.status).toBe(201);
+    const { topics } = (await unitRes.json()) as { topics: { id: string }[] };
+
+    // User A marks Processes as done; User B marks Processes as learning
+    await fetch(`${baseUrl}/api/groups/${group.id}/syllabus/topics/${topics[0].id}/progress`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tokenA}` },
+      body: JSON.stringify({ status: 'done' }),
+    });
+    await fetch(`${baseUrl}/api/groups/${group.id}/syllabus/topics/${topics[0].id}/progress`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tokenB}` },
+      body: JSON.stringify({ status: 'learning' }),
+    });
+
+    const wsBRes = await fetch(`${baseUrl}/api/groups/${group.id}/workspace`, {
+      headers: { Authorization: `Bearer ${tokenB}` },
+    });
+    expect(wsBRes.status).toBe(200);
+    const wsB = (await wsBRes.json()) as {
+      topics: { id: string }[];
+      progress: { userId: string; status: string }[];
+    };
+    expect(wsB.topics).toHaveLength(2);
+    expect(wsB.progress).toHaveLength(2);
+    expect(wsB.progress.some((p) => p.status === 'done')).toBe(true);
+    expect(wsB.progress.some((p) => p.status === 'learning')).toBe(true);
+
+    // Stage 4: Group tasks, notes/links, synced focus timer, "I'm stuck" help thread, activity & non-member rejection
+    const gTaskRes = await fetch(`${baseUrl}/api/groups/${group.id}/tasks`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tokenA}` },
+      body: JSON.stringify({ title: 'Review Chapter 4 exercises' }),
+    });
+    expect(gTaskRes.status).toBe(201);
+
+    const gNoteRes = await fetch(`${baseUrl}/api/groups/${group.id}/notes`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tokenB}` },
+      body: JSON.stringify({
+        title: 'OS Cheat Sheet',
+        body: 'Great deadlock summary.',
+        linkUrl: 'https://example.com/os-notes',
+      }),
+    });
+    expect(gNoteRes.status).toBe(201);
+
+    const badNoteRes = await fetch(`${baseUrl}/api/groups/${group.id}/notes`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tokenB}` },
+      body: JSON.stringify({
+        title: 'XSS Link',
+        body: '',
+        linkUrl: 'javascript:alert(1)',
+      }),
+    });
+    expect(badNoteRes.status).toBe(400);
+
+    const timerStartRes = await fetch(`${baseUrl}/api/groups/${group.id}/timer`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tokenA}` },
+      body: JSON.stringify({ action: 'start', phase: 'focus', durationSec: 1500 }),
+    });
+    expect(timerStartRes.status).toBe(200);
+    const { timer } = (await timerStartRes.json()) as {
+      timer: { status: string; endAt: string | null };
+    };
+    expect(timer.status).toBe('running');
+    expect(timer.endAt).toBeTruthy();
+
+    const helpRes = await fetch(`${baseUrl}/api/groups/${group.id}/help`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tokenB}` },
+      body: JSON.stringify({ topicId: topics[1].id, note: 'Confused about user vs kernel threads' }),
+    });
+    expect(helpRes.status).toBe(201);
+    const { help } = (await helpRes.json()) as { help: { id: string } };
+
+    const replyRes = await fetch(`${baseUrl}/api/groups/${group.id}/help/${help.id}/replies`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tokenA}` },
+      body: JSON.stringify({ message: 'User threads switch faster without kernel syscalls.' }),
+    });
+    expect(replyRes.status).toBe(201);
+
+    const wsAfterCollabRes = await fetch(`${baseUrl}/api/groups/${group.id}/workspace`, {
+      headers: { Authorization: `Bearer ${tokenB}` },
+    });
+    const wsAfterCollab = (await wsAfterCollabRes.json()) as {
+      tasks: { title: string }[];
+      notes: { title: string }[];
+      timer: { status: string };
+      helpRequests: { replies: { message: string }[] }[];
+      activity: { summary: string }[];
+    };
+    expect(wsAfterCollab.tasks.some((t) => t.title === 'Review Chapter 4 exercises')).toBe(true);
+    expect(wsAfterCollab.notes.some((n) => n.title === 'OS Cheat Sheet')).toBe(true);
+    expect(wsAfterCollab.timer.status).toBe('running');
+    expect(wsAfterCollab.helpRequests[0]?.replies).toHaveLength(1);
+    expect(wsAfterCollab.activity.length).toBeGreaterThanOrEqual(4);
+
+    // Non-member account C cannot access group workspace, tasks, notes, timer, or help
+    const signupC = await fetch(`${baseUrl}/api/auth/signup`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: 'Outsider',
+        email: `outsider-${Date.now()}@university.edu`,
+        password: 'outsider secret pass 2026',
+      }),
+    });
+    const dataC = (await signupC.json()) as { token: string };
+    const tokenC = dataC.token;
+
+    const outsiderWs = await fetch(`${baseUrl}/api/groups/${group.id}/workspace`, {
+      headers: { Authorization: `Bearer ${tokenC}` },
+    });
+    expect(outsiderWs.status).toBe(404);
+
+    const outsiderTask = await fetch(`${baseUrl}/api/groups/${group.id}/tasks`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tokenC}` },
+      body: JSON.stringify({ title: 'Sneak in' }),
+    });
+    expect(outsiderTask.status).toBe(404);
+
+    // Non-owner member B cannot mutate shared syllabus or remove members
+    const memberAddSub = await fetch(`${baseUrl}/api/groups/${group.id}/syllabus/subjects`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tokenB}` },
+      body: JSON.stringify({ title: 'Unauthorized Subject' }),
+    });
+    expect(memberAddSub.status).toBe(403);
+
+    // Member A ("I can help") volunteers to teach topic, and both A & B mark topic Revise
+    const helperRes = await fetch(`${baseUrl}/api/groups/${group.id}/syllabus/topics/${topics[1].id}/helper`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${tokenA}` },
+      body: JSON.stringify({ canHelp: true, note: 'Happy to walk through threads' }),
+    });
+    expect(helperRes.status).toBe(200);
+
+    // Owner A can remove Member B; afterward Member B loses access cleanly
+    const wsMetaRes = await fetch(`${baseUrl}/api/groups/${group.id}/workspace`, {
+      headers: { Authorization: `Bearer ${tokenA}` },
+    });
+    const wsMeta = (await wsMetaRes.json()) as {
+      group: { members: { userId: string; role: string }[] };
+      topicHelpers: { topicId: string; userId: string }[];
+    };
+    expect(wsMeta.topicHelpers.some((h) => h.topicId === topics[1].id)).toBe(true);
+    const memberB = wsMeta.group.members.find((m) => m.role === 'member');
+    expect(memberB).toBeTruthy();
+
+    const memberTryRemove = await fetch(`${baseUrl}/api/groups/${group.id}/members/${memberB!.userId}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${tokenB}` },
+    });
+    expect(memberTryRemove.status).toBe(403);
+
+    const ownerRemoveB = await fetch(`${baseUrl}/api/groups/${group.id}/members/${memberB!.userId}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${tokenA}` },
+    });
+    expect(ownerRemoveB.status).toBe(200);
+
+    const bAfterRemove = await fetch(`${baseUrl}/api/groups/${group.id}/workspace`, {
+      headers: { Authorization: `Bearer ${tokenB}` },
+    });
+    expect(bAfterRemove.status).toBe(404);
+  });
+
+  it('refuses in-memory fallback with 503 when REWIND_REQUIRE_SUPABASE is enabled without Supabase env', async () => {
+    const prev = process.env.REWIND_REQUIRE_SUPABASE;
+    process.env.REWIND_REQUIRE_SUPABASE = 'true';
+    try {
+      const loginRes = await fetch(`${baseUrl}/api/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: 'any@university.edu', password: 'password1234' }),
+      });
+      expect(loginRes.status).toBe(503);
+
+      const wsRes = await fetch(`${baseUrl}/api/workspace`, {
+        headers: { Authorization: `Bearer ${tokenA}` },
+      });
+      expect(wsRes.status).toBe(503);
+    } finally {
+      if (prev === undefined) delete process.env.REWIND_REQUIRE_SUPABASE;
+      else process.env.REWIND_REQUIRE_SUPABASE = prev;
+    }
   });
 });

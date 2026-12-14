@@ -29,7 +29,7 @@ test.describe('Cloud Sync, Empty Onboarding & Strict Two-User Isolation', () => 
     await expect(device1).toHaveURL(/\/today$/);
 
     await expect(device1.getByText('No tasks yet.')).toBeVisible();
-    await expect(device1.getByText('No habits yet.')).toBeVisible();
+    await expect(device1.getByText('No habits yet')).toBeVisible();
     await expect(device1.getByText('0', { exact: true })).toBeVisible();
 
     // Verify Weekly Report shows honest "No data yet"
@@ -40,7 +40,7 @@ test.describe('Cloud Sync, Empty Onboarding & Strict Two-User Isolation', () => 
     await device1.goto('/today');
     const taskA = `Cloud Sync Thesis ${unique}`;
     await device1.getByLabel('Global quick-add bar').fill(taskA);
-    await device1.getByRole('button', { name: 'Add', exact: true }).click();
+    await device1.locator('form').getByRole('button', { name: 'Add', exact: true }).click();
     await device1.getByRole('button', { name: 'Save', exact: true }).click();
     await expect(device1.getByRole('heading', { name: taskA })).toBeVisible();
 
@@ -51,11 +51,12 @@ test.describe('Cloud Sync, Empty Onboarding & Strict Two-User Isolation', () => 
     await device1.getByRole('button', { name: 'Start focus timer', exact: true }).click();
     await expect(device1.getByRole('button', { name: 'Pause focus timer' })).toBeVisible();
 
-    // Create a habit on Habits page
-    await device1.goto('/habits');
+    // Create a habit via the Habits card popup on Today
     const habitA = `Read Paper ${unique}`;
-    await device1.getByLabel('Name').fill(habitA);
     await device1.getByRole('button', { name: 'Add habit' }).click();
+    const habitModal = device1.getByRole('dialog');
+    await habitModal.getByLabel('Name').fill(habitA);
+    await habitModal.getByRole('button', { name: 'Add', exact: true }).click();
     await expect(device1.getByText(habitA).first()).toBeVisible();
 
     // Save a Night Review
@@ -110,7 +111,7 @@ test.describe('Cloud Sync, Empty Onboarding & Strict Two-User Isolation', () => 
     await device1.getByLabel('Global quick-add bar').fill(offlineTask);
     await device1.getByRole('button', { name: 'Add', exact: true }).click();
     await device1.getByRole('button', { name: 'Save', exact: true }).click();
-    await expect(device1.getByText(/Offline\. Will sync\. \(1\)/)).toBeVisible();
+    await expect(device1.getByText(/Offline\. Will sync\. \(1\)/).first()).toBeVisible();
 
     await ctxDesktop.setOffline(false);
     await device1.evaluate(() => window.dispatchEvent(new Event('online')));

@@ -33,16 +33,57 @@ function isValidHttpUrl(value?: string): value is string {
 }
 
 function getSupabaseUrl(): string | undefined {
-  const candidate = (process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.VITE_SUPABASE_URL)?.trim();
+  const candidate = (
+    process.env.SUPABASE_URL ||
+    process.env.NEXT_PUBLIC_SUPABASE_URL ||
+    process.env.VITE_SUPABASE_URL
+  )?.trim();
   return isValidHttpUrl(candidate) ? candidate : undefined;
 }
 
 function getSupabaseAnonKey(): string | undefined {
   const key = (
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY
+    process.env.SUPABASE_ANON_KEY ||
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
+    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
+    process.env.VITE_SUPABASE_ANON_KEY
   )?.trim();
   if (!key || key.startsWith('MY_') || key.includes('your-')) return undefined;
   return key;
+}
+
+export function isSupabaseServerConfigured(): boolean {
+  return Boolean(getSupabaseUrl() && getSupabaseAnonKey());
+}
+
+export async function checkSupabaseConnection(): Promise<'ok' | 'fail'> {
+  const url = getSupabaseUrl();
+  const anonKey = getSupabaseAnonKey();
+  if (!url || !anonKey) return 'fail';
+
+  const service = getSupabaseServiceClient();
+  if (service) {
+    try {
+      const { error } = await service.from('profiles').select('id').limit(1);
+      return error ? 'fail' : 'ok';
+    } catch {
+      return 'fail';
+    }
+  }
+
+  try {
+    const res = await fetch(`${url}/auth/v1/health`, {
+      headers: { apikey: anonKey },
+      signal: AbortSignal.timeout(3500),
+    });
+    return res.ok ? 'ok' : 'fail';
+  } catch {
+    return 'fail';
+  }
+}
+
+export function isProductionSupabaseRequired(): boolean {
+  return process.env.VERCEL === '1' || process.env.REWIND_REQUIRE_SUPABASE === 'true';
 }
 
 export function createUserSupabaseClient(bearerToken?: string): SupabaseClient | null {

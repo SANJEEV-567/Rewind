@@ -37,11 +37,11 @@ export const RoutePathSchema = z.enum([
   '/matrix',
   '/plan',
   '/focus',
-  '/habits',
   '/review',
   '/week',
-  '/insights',
   '/goals',
+  '/syllabus',
+  '/groups',
   '/settings',
   '/privacy',
   '/terms',
@@ -208,6 +208,197 @@ export const ParsedTaskCandidateSchema = z.object({
   notes: z.string().default(''),
 });
 export type ParsedTaskCandidate = z.infer<typeof ParsedTaskCandidateSchema>;
+
+export const SyllabusTopicStatusSchema = z.enum([
+  'not_started',
+  'learning',
+  'done',
+  'revise',
+]);
+export type SyllabusTopicStatus = z.infer<typeof SyllabusTopicStatusSchema>;
+
+export const SyllabusSubjectSchema = z.object({
+  id: z.string(),
+  userId: z.string(),
+  title: z.string().min(1).max(140),
+  examDate: z.string().nullable(),
+  createdAt: z.string(),
+  updatedAt: z.string().optional(),
+});
+export type SyllabusSubject = z.infer<typeof SyllabusSubjectSchema>;
+
+export const SyllabusUnitSchema = z.object({
+  id: z.string(),
+  userId: z.string(),
+  subjectId: z.string(),
+  title: z.string().min(1).max(140),
+  position: z.number().int().min(0),
+  createdAt: z.string(),
+  updatedAt: z.string().optional(),
+});
+export type SyllabusUnit = z.infer<typeof SyllabusUnitSchema>;
+
+export const SyllabusTopicSchema = z.object({
+  id: z.string(),
+  userId: z.string(),
+  subjectId: z.string(),
+  unitId: z.string(),
+  title: z.string().min(1).max(200),
+  status: SyllabusTopicStatusSchema,
+  position: z.number().int().min(0),
+  createdAt: z.string(),
+  updatedAt: z.string().optional(),
+});
+export type SyllabusTopic = z.infer<typeof SyllabusTopicSchema>;
+
+export const GroupRoleSchema = z.enum(['owner', 'member']);
+export type GroupRole = z.infer<typeof GroupRoleSchema>;
+
+export const StudyGroupMemberSchema = z.object({
+  id: z.string(),
+  groupId: z.string(),
+  userId: z.string(),
+  role: GroupRoleSchema,
+  displayName: z.string(),
+  joinedAt: z.string(),
+});
+export type StudyGroupMember = z.infer<typeof StudyGroupMemberSchema>;
+
+export const StudyGroupSchema = z.object({
+  id: z.string(),
+  ownerId: z.string(),
+  name: z.string().min(1).max(120),
+  inviteCode: z.string(),
+  nextSessionAt: z.string().nullable(),
+  createdAt: z.string(),
+  updatedAt: z.string().optional(),
+  members: z.array(StudyGroupMemberSchema).optional(),
+  myRole: GroupRoleSchema.optional(),
+});
+export type StudyGroup = z.infer<typeof StudyGroupSchema>;
+
+export const GroupSyllabusSubjectSchema = z.object({
+  id: z.string(),
+  groupId: z.string(),
+  createdBy: z.string(),
+  title: z.string(),
+  examDate: z.string().nullable(),
+  createdAt: z.string(),
+});
+export type GroupSyllabusSubject = z.infer<typeof GroupSyllabusSubjectSchema>;
+
+export const GroupSyllabusUnitSchema = z.object({
+  id: z.string(),
+  groupId: z.string(),
+  subjectId: z.string(),
+  createdBy: z.string(),
+  title: z.string(),
+  position: z.number().int().min(0),
+  createdAt: z.string(),
+});
+export type GroupSyllabusUnit = z.infer<typeof GroupSyllabusUnitSchema>;
+
+export const GroupSyllabusTopicSchema = z.object({
+  id: z.string(),
+  groupId: z.string(),
+  subjectId: z.string(),
+  unitId: z.string(),
+  createdBy: z.string(),
+  title: z.string(),
+  position: z.number().int().min(0),
+  createdAt: z.string(),
+});
+export type GroupSyllabusTopic = z.infer<typeof GroupSyllabusTopicSchema>;
+
+export const GroupTopicProgressSchema = z.object({
+  id: z.string(),
+  groupId: z.string(),
+  topicId: z.string(),
+  userId: z.string(),
+  status: SyllabusTopicStatusSchema,
+  updatedAt: z.string(),
+});
+export type GroupTopicProgress = z.infer<typeof GroupTopicProgressSchema>;
+
+export const GroupTaskSchema = z.object({
+  id: z.string(),
+  groupId: z.string(),
+  createdBy: z.string(),
+  authorName: z.string(),
+  title: z.string(),
+  done: z.boolean(),
+  createdAt: z.string(),
+});
+export type GroupTask = z.infer<typeof GroupTaskSchema>;
+
+export const GroupNoteSchema = z.object({
+  id: z.string(),
+  groupId: z.string(),
+  createdBy: z.string(),
+  authorName: z.string(),
+  title: z.string(),
+  body: z.string(),
+  linkUrl: z.string().nullable(),
+  createdAt: z.string(),
+});
+export type GroupNote = z.infer<typeof GroupNoteSchema>;
+
+export const GroupTimerStateSchema = z.object({
+  groupId: z.string(),
+  phase: z.enum(['focus', 'shortBreak']),
+  status: z.enum(['idle', 'running', 'paused']),
+  durationSec: z.number().int().min(60).max(7200),
+  remainingSec: z.number().int().min(0).max(7200),
+  endAt: z.string().nullable(),
+  updatedByName: z.string(),
+  updatedAt: z.string(),
+});
+export type GroupTimerState = z.infer<typeof GroupTimerStateSchema>;
+
+export const GroupHelpReplySchema = z.object({
+  id: z.string(),
+  helpId: z.string(),
+  userId: z.string(),
+  authorName: z.string(),
+  message: z.string(),
+  createdAt: z.string(),
+});
+export type GroupHelpReply = z.infer<typeof GroupHelpReplySchema>;
+
+export const GroupTopicHelpSchema = z.object({
+  id: z.string(),
+  groupId: z.string(),
+  topicId: z.string(),
+  userId: z.string(),
+  requesterName: z.string(),
+  note: z.string(),
+  resolved: z.boolean(),
+  createdAt: z.string(),
+  replies: z.array(GroupHelpReplySchema).optional(),
+});
+export type GroupTopicHelp = z.infer<typeof GroupTopicHelpSchema>;
+
+export const GroupActivitySchema = z.object({
+  id: z.string(),
+  groupId: z.string(),
+  actorId: z.string(),
+  actorName: z.string(),
+  kind: z.string(),
+  summary: z.string(),
+  createdAt: z.string(),
+});
+export type GroupActivity = z.infer<typeof GroupActivitySchema>;
+
+export const GroupTopicHelperSchema = z.object({
+  id: z.string(),
+  groupId: z.string(),
+  topicId: z.string(),
+  userId: z.string(),
+  helperName: z.string(),
+  note: z.string(),
+  createdAt: z.string(),
+});
+export type GroupTopicHelper = z.infer<typeof GroupTopicHelperSchema>;
 
 export interface RewindStoreState {
   profile: UserProfile;

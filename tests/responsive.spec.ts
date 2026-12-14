@@ -34,10 +34,8 @@ const AUTH_ROUTES = [
   '/matrix',
   '/plan',
   '/focus',
-  '/habits',
   '/review',
   '/week',
-  '/insights',
   '/goals',
   '/settings',
   '/help',
@@ -156,7 +154,7 @@ test.describe('Responsive Layout, Touch Targets & Visual Integrity', () => {
     const longTokenTask =
       'SupercalifragilisticexpialidociousProjectMilestoneWithoutAnySpacesAtAllTracking';
     await page.getByLabel('Global quick-add bar').fill(longTokenTask);
-    await page.getByRole('button', { name: 'Add', exact: true }).click();
+    await page.locator('form').getByRole('button', { name: 'Add', exact: true }).click();
     await expect(page.getByText(longTokenTask).first()).toBeVisible();
 
     for (const vp of TARGET_VIEWPORTS) {

@@ -11,6 +11,7 @@ import {
   X,
 } from 'lucide-react';
 import { HabitChip } from '../components/HabitChip';
+import { HabitFormModal } from '../components/HabitFormModal';
 import { InfoTip } from '../components/InfoTip';
 import { Logo } from '../components/Logo';
 import { PomodoroTimer } from '../components/PomodoroTimer';
@@ -26,7 +27,7 @@ import {
   getSmartNudges,
   toDateKey,
 } from '../lib/rewindLogic';
-import { Quadrant, RewindStoreState, RoutePath, Task } from '../types/rewind';
+import { Habit, Quadrant, RewindStoreState, RoutePath, Task } from '../types/rewind';
 
 interface TodayPageProps {
   state: RewindStoreState;
@@ -42,6 +43,9 @@ interface TodayPageProps {
   onClearFocus: () => void;
   onIncrementHabit: (habitId: string) => void;
   onResetHabitToday: (habitId: string) => void;
+  onCreateHabit: (name: string, targetPerDay: number) => void;
+  onUpdateHabit: (habitId: string, name: string, targetPerDay: number) => void;
+  onDeleteHabit: (habitId: string) => void;
   onOpenQuickAdd: (quadrant?: Quadrant) => void;
   onNavigate: (route: RoutePath) => void;
 }
@@ -60,6 +64,9 @@ export function TodayPage({
   onClearFocus,
   onIncrementHabit,
   onResetHabitToday,
+  onCreateHabit,
+  onUpdateHabit,
+  onDeleteHabit,
   onOpenQuickAdd,
   onNavigate,
 }: TodayPageProps) {
@@ -68,6 +75,9 @@ export function TodayPage({
   const [showDoneTasks, setShowDoneTasks] = useState(false);
   const [quadrantFilter, setQuadrantFilter] = useState<'ALL' | Quadrant>('ALL');
   const [dismissedNudges, setDismissedNudges] = useState<string[]>([]);
+  const [showAllHabits, setShowAllHabits] = useState(false);
+  const [habitModalOpen, setHabitModalOpen] = useState(false);
+  const [editingHabit, setEditingHabit] = useState<Habit | null>(null);
 
   const todayKey = toDateKey(new Date());
 
@@ -564,7 +574,7 @@ export function TodayPage({
               {/* Lavender Card: Night Review / Streak */}
               <button
                 type="button"
-                onClick={() => onNavigate(scoreData.reviewDone ? '/habits' : '/review')}
+                onClick={() => onNavigate(scoreData.reviewDone ? '/week' : '/review')}
                 className="rounded-[20px] bg-[var(--lavender-bg)] border border-[var(--lavender-border)] text-[var(--lavender-card-ink)] p-4 text-left flex flex-col justify-between gap-3 hover:brightness-[0.98] transition-all"
               >
                 <div className="flex items-start justify-between gap-2">
@@ -643,16 +653,16 @@ export function TodayPage({
             onClearTask={onClearFocus}
           />
 
-          {/* Compact Habits Today */}
-          <section className="bento-panel p-5 space-y-3.5">
+          {/* Habits Card */}
+          <section className="bento-panel p-5 space-y-3">
             <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-1.5">
-                <div>
-                  <h2 className="text-base font-bold text-[var(--ink-primary)]">Habits</h2>
-                  <p className="text-xs text-[var(--ink-muted)] tabular-nums">
-                    {scoreData.habitsMet}/{state.habits.length} today
-                  </p>
-                </div>
+              <div className="flex items-center gap-2 min-w-0">
+                <h2 className="text-base font-bold text-[var(--ink-primary)]">Habits</h2>
+                {state.habits.length > 0 && (
+                  <span className="text-xs font-semibold text-[var(--ink-muted)] tabular-nums">
+                    {scoreData.habitsMet}/{state.habits.length}
+                  </span>
+                )}
                 <InfoTip
                   label="Forgiving streaks"
                   text="Rest days pause your streak instead of resetting to zero."
@@ -660,30 +670,49 @@ export function TodayPage({
               </div>
               <button
                 type="button"
-                onClick={() => onNavigate('/habits')}
-                className="min-h-[44px] px-3 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-xs font-semibold text-[var(--ink-primary)] hover:border-[var(--brand-primary)]"
+                onClick={() => {
+                  setEditingHabit(null);
+                  setHabitModalOpen(true);
+                }}
+                aria-label="Add habit"
+                className="min-w-[44px] min-h-[44px] rounded-[12px] border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-[var(--ink-primary)] hover:border-[var(--brand-primary)] inline-flex items-center justify-center shrink-0"
               >
-                Open
+                <Plus size={18} aria-hidden="true" />
               </button>
             </div>
 
+            {state.habits.length > 0 && (
+              <div
+                className="h-1.5 w-full rounded-full bg-[var(--bg-subtle)] overflow-hidden"
+                aria-hidden="true"
+              >
+                <div
+                  className="h-full rounded-full bg-[var(--brand-primary)] transition-all duration-300"
+                  style={{
+                    width: `${Math.round((scoreData.habitsMet / state.habits.length) * 100)}%`,
+                  }}
+                />
+              </div>
+            )}
+
             {state.habits.length === 0 ? (
               <div className="py-6 px-4 text-center space-y-2.5 border border-dashed border-[var(--border-hairline)] bg-[var(--bg-subtle)]/40 rounded-[18px]">
-                <p className="text-xs text-[var(--ink-muted)]">
-                  No habits yet.
-                </p>
+                <p className="text-xs text-[var(--ink-muted)]">No habits yet</p>
                 <button
                   type="button"
-                  onClick={() => onNavigate('/habits')}
+                  onClick={() => {
+                    setEditingHabit(null);
+                    setHabitModalOpen(true);
+                  }}
                   className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[var(--brand-primary-soft)] text-[var(--brand-accent-ink)] text-xs font-semibold min-h-[44px]"
                 >
                   <Plus size={14} aria-hidden="true" />
-                  Add habit
+                  Add
                 </button>
               </div>
             ) : (
-              <div className="space-y-2.5">
-                {state.habits.map((habit) => (
+              <div className="space-y-2">
+                {(showAllHabits ? state.habits : state.habits.slice(0, 4)).map((habit) => (
                   <HabitChip
                     key={habit.id}
                     habit={habit}
@@ -691,13 +720,44 @@ export function TodayPage({
                     streak={calculateForgivingStreak(habit, state.habitLogs)}
                     onIncrement={onIncrementHabit}
                     onResetToday={onResetHabitToday}
+                    onEdit={(h) => {
+                      setEditingHabit(h);
+                      setHabitModalOpen(true);
+                    }}
+                    onDelete={onDeleteHabit}
                   />
                 ))}
+
+                {state.habits.length > 4 && (
+                  <button
+                    type="button"
+                    onClick={() => setShowAllHabits((prev) => !prev)}
+                    className="w-full min-h-[44px] rounded-[12px] border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-xs font-semibold text-[var(--ink-primary)] hover:border-[var(--brand-primary)] transition-colors"
+                  >
+                    {showAllHabits ? 'Show less' : 'Show all'}
+                  </button>
+                )}
               </div>
             )}
           </section>
         </aside>
       </div>
+
+      <HabitFormModal
+        isOpen={habitModalOpen}
+        initialHabit={editingHabit}
+        onClose={() => {
+          setHabitModalOpen(false);
+          setEditingHabit(null);
+        }}
+        onSubmit={(name, targetPerDay) => {
+          if (editingHabit) {
+            onUpdateHabit(editingHabit.id, name, targetPerDay);
+          } else {
+            onCreateHabit(name, targetPerDay);
+          }
+        }}
+      />
     </div>
   );
 }
