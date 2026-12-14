@@ -38,7 +38,7 @@ export function GoalsPage({
           <h1 className="fluid-h1 font-bold text-[var(--ink-primary)]">Goals</h1>
           <InfoTip
             label="Protect goals"
-            text="Link personal goals to Plan it tasks so exams never crowd them out."
+            text="Link personal goals to Schedule tasks so exams never crowd them out."
           />
         </div>
 
@@ -92,7 +92,7 @@ export function GoalsPage({
                     </span>
                     <button
                       type="button"
-                      onClick={() => onCreateLinkedQ2Task(goal.id, `Plan: ${goal.title}`)}
+                      onClick={() => onCreateLinkedQ2Task(goal.id, `Schedule: ${goal.title}`)}
                       className="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-full bg-[var(--brand-primary-soft)] text-[var(--brand-accent-ink)] text-xs font-semibold min-h-[44px]"
                     >
                       <Plus size={13} aria-hidden="true" />

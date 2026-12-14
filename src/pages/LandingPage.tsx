@@ -21,7 +21,7 @@ const FEATURES = [
   {
     icon: LayoutGrid,
     title: '4 priority boxes',
-    desc: 'Max 3 Do now tasks.',
+    desc: 'Max 3 Do Now tasks.',
   },
   {
     icon: Flame,
@@ -183,7 +183,8 @@ export function LandingPage({ isAuthenticated = false, onNavigate }: LandingPage
                     : 'border border-[var(--q1-border)] opacity-85'
                 }`}
               >
-                <p className="text-xs font-bold text-[var(--q1-ink)]">Do now</p>
+                <p className="text-xs font-bold text-[var(--q1-ink)]">Do Now</p>
+                <p className="text-[11px] text-[var(--ink-muted)] mt-0.5">Q1 · Urgent + Important</p>
                 <p className="text-sm font-semibold text-[var(--ink-primary)] mt-1">
                   Submit DBMS lab
                 </p>
@@ -195,7 +196,8 @@ export function LandingPage({ isAuthenticated = false, onNavigate }: LandingPage
                     : 'border border-[var(--q2-border)] opacity-85'
                 }`}
               >
-                <p className="text-xs font-bold text-[var(--q2-ink)]">Plan it</p>
+                <p className="text-xs font-bold text-[var(--q2-ink)]">Schedule</p>
+                <p className="text-[11px] text-[var(--ink-muted)] mt-0.5">Q2 · Not Urgent + Important</p>
                 <p className="text-sm font-semibold text-[var(--ink-primary)] mt-1">
                   Draft internship resume
                 </p>
@@ -207,7 +209,8 @@ export function LandingPage({ isAuthenticated = false, onNavigate }: LandingPage
                     : 'border border-[var(--q3-border)] opacity-85'
                 }`}
               >
-                <p className="text-xs font-bold text-[var(--q3-ink)]">Quick / hand off</p>
+                <p className="text-xs font-bold text-[var(--q3-ink)]">Delegate</p>
+                <p className="text-[11px] text-[var(--ink-muted)] mt-0.5">Q3 · Urgent + Not Important</p>
                 <p className="text-sm font-semibold text-[var(--ink-primary)] mt-1">
                   Reply to club chat
                 </p>
@@ -219,7 +222,8 @@ export function LandingPage({ isAuthenticated = false, onNavigate }: LandingPage
                     : 'border border-[var(--q4-border)] opacity-85'
                 }`}
               >
-                <p className="text-xs font-bold text-[var(--q4-ink)]">Drop it</p>
+                <p className="text-xs font-bold text-[var(--q4-ink)]">Eliminate</p>
+                <p className="text-[11px] text-[var(--ink-muted)] mt-0.5">Q4 · Not Urgent + Not Important</p>
                 <p className="text-sm font-semibold text-[var(--ink-primary)] mt-1">
                   Sort old screenshots
                 </p>

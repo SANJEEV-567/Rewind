@@ -165,10 +165,10 @@ export function TodayPage({
                 {(
                   [
                     { id: 'ALL', label: 'All', count: activeTasks.length },
-                    { id: 'Q1', label: 'Do now', count: q1Active.length },
-                    { id: 'Q2', label: 'Plan it', count: q2Active.length },
-                    { id: 'Q3', label: 'Quick', count: q3Active.length },
-                    { id: 'Q4', label: 'Drop', count: q4Active.length },
+                    { id: 'Q1', label: 'Do Now', count: q1Active.length },
+                    { id: 'Q2', label: 'Schedule', count: q2Active.length },
+                    { id: 'Q3', label: 'Delegate', count: q3Active.length },
+                    { id: 'Q4', label: 'Eliminate', count: q4Active.length },
                   ] as const
                 ).map((tab) => {
                   const active = quadrantFilter === tab.id;
@@ -197,7 +197,7 @@ export function TodayPage({
                 onClick={() => setDoNowOnly((prev) => !prev)}
                 className="px-3.5 py-2 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] text-xs font-semibold text-[var(--ink-primary)] hover:bg-[var(--bg-subtle)] min-h-[44px]"
               >
-                {doNowOnly ? 'Show all' : 'Do now'}
+                {doNowOnly ? 'Show all' : 'Do Now'}
               </button>
             </div>
 
@@ -253,10 +253,10 @@ export function TodayPage({
                         key={t.id}
                         type="button"
                         onClick={() => onDeleteTask(t.id)}
-                        title={`Drop ${t.title}`}
+                        title={`Eliminate ${t.title}`}
                         className="px-3 py-1.5 rounded-full bg-[var(--bg-surface)] border border-[var(--border-hairline)] text-xs font-medium text-[var(--ink-primary)] hover:border-[var(--brand-primary)] min-h-[44px] truncate max-w-[200px]"
                       >
-                        Drop: {t.title.slice(0, 18)}
+                        Eliminate: {t.title.slice(0, 18)}
                       </button>
                     ))}
                   </div>
@@ -310,10 +310,15 @@ export function TodayPage({
               <div className="space-y-5">
                 {(quadrantFilter === 'ALL' || quadrantFilter === 'Q1') && q1Active.length > 0 && (
                   <div className="space-y-2.5">
-                    <div className="flex items-center justify-between">
-                      <h2 className="text-xs font-bold uppercase tracking-wide text-[var(--q1-ink)]">
-                        Do now
-                      </h2>
+                    <div className="flex items-center justify-between gap-2">
+                      <div>
+                        <h2 className="text-xs font-bold uppercase tracking-wide text-[var(--q1-ink)]">
+                          Do Now
+                        </h2>
+                        <p className="text-[11px] text-[var(--ink-muted)] mt-0.5">
+                          Q1 · Urgent + Important
+                        </p>
+                      </div>
                       {hiddenQ1Count > 0 && (
                         <button
                           type="button"
@@ -351,10 +356,20 @@ export function TodayPage({
 
                 {(quadrantFilter === 'ALL' || quadrantFilter === 'Q2') && q2Active.length > 0 && (
                   <div className="space-y-2.5">
-                    <div className="flex items-center justify-between">
-                      <h2 className="text-xs font-bold uppercase tracking-wide text-[var(--q2-ink)]">
-                        Plan it
-                      </h2>
+                    <div className="flex items-center justify-between gap-2">
+                      <div>
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <h2 className="text-xs font-bold uppercase tracking-wide text-[var(--q2-ink)]">
+                            Schedule
+                          </h2>
+                          <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-[var(--brand-primary)] text-[var(--brand-primary-ink)]">
+                            Core
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-[var(--ink-muted)] mt-0.5">
+                          Q2 · Not Urgent + Important
+                        </p>
+                      </div>
                       <div className="flex items-center gap-3">
                         {doNowOnly && q2Active.length > 1 && (
                           <button
@@ -403,9 +418,14 @@ export function TodayPage({
                   (quadrantFilter === 'ALL' || quadrantFilter === 'Q3') &&
                   q3Active.length > 0 && (
                     <div className="space-y-2.5">
-                      <h2 className="text-xs font-bold uppercase tracking-wide text-[var(--q3-ink)]">
-                        Quick / hand off
-                      </h2>
+                      <div>
+                        <h2 className="text-xs font-bold uppercase tracking-wide text-[var(--q3-ink)]">
+                          Delegate
+                        </h2>
+                        <p className="text-[11px] text-[var(--ink-muted)] mt-0.5">
+                          Q3 · Urgent + Not Important
+                        </p>
+                      </div>
                       <div className="space-y-2.5">
                         {q3Active.map((task) => (
                           <TaskCard
@@ -435,9 +455,14 @@ export function TodayPage({
                   (quadrantFilter === 'ALL' || quadrantFilter === 'Q4') &&
                   q4Active.length > 0 && (
                     <div className="space-y-2.5">
-                      <h2 className="text-xs font-bold uppercase tracking-wide text-[var(--q4-ink)]">
-                        Drop it
-                      </h2>
+                      <div>
+                        <h2 className="text-xs font-bold uppercase tracking-wide text-[var(--q4-ink)]">
+                          Eliminate
+                        </h2>
+                        <p className="text-[11px] text-[var(--ink-muted)] mt-0.5">
+                          Q4 · Not Urgent + Not Important
+                        </p>
+                      </div>
                       <div className="space-y-2.5">
                         {q4Active.map((task) => (
                           <TaskCard
@@ -522,7 +547,7 @@ export function TodayPage({
                   <div className="min-w-0">
                     <p className="text-sm font-bold leading-snug">Day score</p>
                     <p className="text-xs opacity-85 mt-0.5 tabular-nums whitespace-nowrap">
-                      {q2Active.length} Plan · {doneTasks.length} Done
+                      {q2Active.length} Schedule · {doneTasks.length} Done
                     </p>
                   </div>
                   <ScoreRing score={scoreData.score} size={74} label="Score" />
@@ -591,7 +616,7 @@ export function TodayPage({
                       onClick={() => onDeleteTask(q4Active[0].id)}
                       className="px-3 py-1.5 rounded-full bg-[var(--q1-bg)] text-[var(--q1-ink)] text-xs font-semibold min-h-[44px]"
                     >
-                      Drop
+                      Eliminate
                     </button>
                   )}
                   <button

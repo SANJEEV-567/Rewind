@@ -128,7 +128,7 @@ test.describe('REWIND Email + Password Authentication Flows', () => {
     await expect(page.getByRole('heading', { name: taskTitle })).toBeVisible();
 
     await page.getByRole('button', { name: `Move ${taskTitle} to another quadrant` }).click();
-    await page.getByRole('button', { name: 'Move to Do now' }).click();
+    await page.getByRole('button', { name: 'Move to Do Now' }).click();
 
     await page.getByRole('button', { name: `Start focus timer for ${taskTitle}` }).click();
     await page.getByRole('button', { name: 'Start focus timer', exact: true }).click();

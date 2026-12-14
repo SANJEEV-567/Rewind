@@ -102,11 +102,15 @@ export function QuadrantExplainerModal({
         </div>
 
         <div className="p-4 rounded-xl bg-[var(--bg-subtle)] border border-[var(--border-hairline)] space-y-1.5">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-sm font-bold text-[var(--ink-primary)]">
-              {meta.label}
-            </span>
-            <span className="text-xs font-semibold text-[var(--brand-primary)]">{meta.action}</span>
+          <div className="flex items-start justify-between gap-2 flex-wrap">
+            <div>
+              <span className="text-sm font-bold text-[var(--ink-primary)]">
+                {meta.label}
+              </span>
+              <p className="text-[11px] text-[var(--ink-muted)] mt-0.5">
+                {meta.code} · {meta.subtitle}
+              </p>
+            </div>
           </div>
           <p className="text-xs text-[var(--ink-secondary)] leading-relaxed">{EXAMPLES[activeQ]}</p>
         </div>
@@ -133,7 +137,10 @@ export function QuadrantExplainerModal({
                 <p className="text-xs font-bold text-[var(--ink-primary)]">
                   {qMeta.label}
                 </p>
-                <p className="text-[11px] text-[var(--ink-muted)] mt-0.5">{qMeta.description}</p>
+                <p className="text-[11px] text-[var(--ink-muted)] mt-0.5">
+                  {qMeta.code} · {qMeta.subtitle}
+                </p>
+                <p className="text-[11px] text-[var(--ink-secondary)] mt-1">{qMeta.description}</p>
               </button>
             );
           })}

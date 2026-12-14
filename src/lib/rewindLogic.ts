@@ -213,6 +213,7 @@ export const QUADRANT_META: Record<
   {
     code: Quadrant;
     label: string;
+    subtitle: string;
     action: string;
     description: string;
     urgent: boolean;
@@ -221,33 +222,37 @@ export const QUADRANT_META: Record<
 > = {
   Q1: {
     code: 'Q1',
-    label: 'Do now',
-    action: 'Due soon + Matters',
-    description: 'Top 3 focus first.',
+    label: 'Do Now',
+    subtitle: 'Urgent + Important',
+    action: 'Urgent + Important',
+    description: 'Crises and deadlines. Act now.',
     urgent: true,
     important: true,
   },
   Q2: {
     code: 'Q2',
-    label: 'Plan it',
-    action: 'Matters, later',
-    description: 'Deep work and growth.',
+    label: 'Schedule',
+    subtitle: 'Not Urgent + Important',
+    action: 'Not Urgent + Important',
+    description: 'Long-term planning and deep work.',
     urgent: false,
     important: true,
   },
   Q3: {
     code: 'Q3',
-    label: 'Quick / hand off',
-    action: 'Due soon, low impact',
-    description: 'Batch pings or skip.',
+    label: 'Delegate',
+    subtitle: 'Urgent + Not Important',
+    action: 'Urgent + Not Important',
+    description: 'Hand off or keep it minimal.',
     urgent: true,
     important: false,
   },
   Q4: {
     code: 'Q4',
-    label: 'Drop it',
-    action: 'Low impact',
-    description: 'Skip guilt-free.',
+    label: 'Eliminate',
+    subtitle: 'Not Urgent + Not Important',
+    action: 'Not Urgent + Not Important',
+    description: 'Low-priority tasks. Drop guilt-free.',
     urgent: false,
     important: false,
   },
@@ -494,7 +499,7 @@ export function getSmartNudges(tasks: Task[]): SmartNudge[] {
       id: 'q1-crisis',
       quadrant: 'Q1',
       tone: 'danger',
-      message: `${q1.length} Do now tasks. Top 3 shown.`,
+      message: `${q1.length} Do Now tasks. Top 3 shown.`,
       ctaLabel: 'Open Matrix',
       targetRoute: '/matrix',
     });
@@ -505,7 +510,7 @@ export function getSmartNudges(tasks: Task[]): SmartNudge[] {
       id: 'q2-empty',
       quadrant: 'Q2',
       tone: 'info',
-      message: 'No Plan it task today.',
+      message: 'No Schedule task today.',
       ctaLabel: 'Add task',
       targetRoute: '/today',
     });
@@ -516,7 +521,7 @@ export function getSmartNudges(tasks: Task[]): SmartNudge[] {
       id: 'q3-batch',
       quadrant: 'Q3',
       tone: 'warning',
-      message: `${q3.length} Quick / hand off task${q3.length > 1 ? 's' : ''}.`,
+      message: `${q3.length} Delegate task${q3.length > 1 ? 's' : ''}.`,
       ctaLabel: 'Open Matrix',
       targetRoute: '/matrix',
     });
@@ -527,7 +532,7 @@ export function getSmartNudges(tasks: Task[]): SmartNudge[] {
       id: 'q4-delete',
       quadrant: 'Q4',
       tone: 'info',
-      message: `${q4.length} Drop it item${q4.length > 1 ? 's' : ''}.`,
+      message: `${q4.length} Eliminate item${q4.length > 1 ? 's' : ''}.`,
       ctaLabel: 'Open Matrix',
       targetRoute: '/matrix',
     });
@@ -831,8 +836,8 @@ export function computeRealInsights(params: {
       id: 'q2-timing',
       title:
         morningCount >= q2DoneHours.length / 2
-          ? 'Morning Plan it peak'
-          : 'Afternoon Plan it peak',
+          ? 'Morning Schedule peak'
+          : 'Afternoon Schedule peak',
       detail: `${morningCount}/${q2DoneHours.length} done before noon.`,
       tone: 'positive',
     });
@@ -848,7 +853,7 @@ export function computeRealInsights(params: {
       cards.push({
         id: 'goal-neglect',
         title: `${unlinkedGoals.length} unlinked goal${unlinkedGoals.length > 1 ? 's' : ''}`,
-        detail: `Add a Plan it block for "${unlinkedGoals[0].title}".`,
+        detail: `Add a Schedule block for "${unlinkedGoals[0].title}".`,
         tone: 'caution',
       });
     }
