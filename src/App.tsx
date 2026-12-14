@@ -1408,6 +1408,9 @@ function RewindApp() {
                 onClearFocus={() => setActiveTimerTaskId(null)}
                 onIncrementHabit={handleIncrementHabit}
                 onResetHabitToday={handleResetHabitToday}
+                onCreateHabit={handleCreateHabit}
+                onUpdateHabit={handleUpdateHabit}
+                onDeleteHabit={handleDeleteHabit}
                 onOpenQuickAdd={(q = 'Q2') => {
                   setQuickAddQuadrant(q);
                   setQuickAddOpen(true);
