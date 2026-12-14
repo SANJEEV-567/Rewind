@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import {
   BarChart3,
+  BookOpen,
   CalendarClock,
   CheckSquare,
   Compass,
@@ -19,6 +20,7 @@ import {
   Sun,
   Target,
   Timer,
+  Users,
   WifiOff,
   X,
 } from 'lucide-react';
@@ -67,9 +69,13 @@ const TRACKING_NAV: { route: RoutePath; label: string; icon: typeof CheckSquare 
   { route: '/week', label: 'Week', icon: BarChart3 },
   { route: '/insights', label: 'Insights', icon: Compass },
   { route: '/goals', label: 'Goals', icon: Target },
+  { route: '/syllabus', label: 'Syllabus', icon: BookOpen },
+  { route: '/groups', label: 'Groups', icon: Users },
 ];
 
 const MORE_ITEMS: { route: RoutePath; label: string; icon: typeof CheckSquare }[] = [
+  { route: '/syllabus', label: 'Syllabus', icon: BookOpen },
+  { route: '/groups', label: 'Groups', icon: Users },
   { route: '/plan', label: 'Plan', icon: CalendarClock },
   { route: '/habits', label: 'Habits', icon: Flame },
   { route: '/week', label: 'Week', icon: BarChart3 },

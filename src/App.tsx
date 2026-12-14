@@ -86,6 +86,8 @@ const WeekPage = lazy(() => import('./pages/WeekPage').then((m) => ({ default: m
 const HabitsPage = lazy(() => import('./pages/HabitsPage').then((m) => ({ default: m.HabitsPage })));
 const InsightsPage = lazy(() => import('./pages/InsightsPage').then((m) => ({ default: m.InsightsPage })));
 const GoalsPage = lazy(() => import('./pages/GoalsPage').then((m) => ({ default: m.GoalsPage })));
+const SyllabusPage = lazy(() => import('./pages/SyllabusPage').then((m) => ({ default: m.SyllabusPage })));
+const GroupsPage = lazy(() => import('./pages/GroupsPage').then((m) => ({ default: m.GroupsPage })));
 const SettingsPage = lazy(() =>
   import('./pages/SettingsPage').then((m) => ({ default: m.SettingsPage }))
 );
@@ -105,14 +107,27 @@ const PROTECTED_ROUTES: RoutePath[] = [
   '/habits',
   '/insights',
   '/goals',
+  '/syllabus',
+  '/groups',
   '/settings',
   '/help',
   '/changelog',
 ];
 
 function parseRoute(pathname: string): RoutePath | null {
+  if (/^\/join\/[A-Za-z0-9]{4,32}$/i.test(pathname)) {
+    return '/groups';
+  }
   const result = RoutePathSchema.safeParse(pathname);
   return result.success ? result.data : null;
+}
+
+function extractJoinCodeFromUrl(): string | null {
+  if (typeof window === 'undefined') return null;
+  const pathMatch = /^\/join\/([A-Za-z0-9]{4,32})$/i.exec(window.location.pathname);
+  if (pathMatch?.[1]) return pathMatch[1].toUpperCase();
+  const q = new URLSearchParams(window.location.search).get('join');
+  return q ? q.trim().toUpperCase() : null;
 }
 
 function newClientUuid(): string {
@@ -155,6 +170,7 @@ export default function App() {
 function RewindApp() {
   const queryClient = useQueryClient();
   const [route, setRoute] = useState<RoutePath | null>(() => parseRoute(window.location.pathname));
+  const [pendingJoinCode, setPendingJoinCode] = useState<string | null>(() => extractJoinCodeFromUrl());
   const [redirectAfterLogin, setRedirectAfterLogin] = useState<RoutePath>('/today');
   const [authReady, setAuthReady] = useState(false);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
@@ -372,6 +388,13 @@ function RewindApp() {
       };
     }
 
+    const refreshSyllabus = () => {
+      void queryClient.invalidateQueries({ queryKey: ['syllabus', authUserIdRef.current] });
+    };
+    const refreshGroups = () => {
+      void queryClient.invalidateQueries({ queryKey: ['groups', authUserIdRef.current] });
+    };
+
     const userOwnedTables = [
       'tasks',
       'task_repeats',
@@ -395,6 +418,29 @@ function RewindApp() {
           filter: `user_id=eq.${userId}`,
         },
         refreshWorkspace
+      );
+    }
+    for (const table of ['syllabus_subjects', 'syllabus_units', 'syllabus_topics']) {
+      channel = channel.on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table,
+          filter: `user_id=eq.${userId}`,
+        },
+        refreshSyllabus
+      );
+    }
+    for (const table of ['study_groups', 'study_group_members']) {
+      channel = channel.on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table,
+        },
+        refreshGroups
       );
     }
     channel = channel
@@ -1412,6 +1458,46 @@ function RewindApp() {
               />
             )}
 
+            {route === '/syllabus' && (
+              <SyllabusPage
+                userId={authUserId}
+                timezone={storeState.profile.timezone}
+                onAddTopicToTasks={async ({ title, notes, quadrant }) => {
+                  await createTasksMutation.mutateAsync([
+                    {
+                      title,
+                      notes,
+                      urgent: quadrant === 'Q1',
+                      important: true,
+                      dueAt: null,
+                      estimateMin: 30,
+                    },
+                  ]);
+                }}
+              />
+            )}
+
+            {route === '/groups' && (
+              <GroupsPage
+                userId={authUserId}
+                timezone={storeState.profile.timezone}
+                initialJoinCode={pendingJoinCode}
+                onConsumeJoinCode={() => setPendingJoinCode(null)}
+                onAddTopicToTasks={async ({ title, notes, quadrant }) => {
+                  await createTasksMutation.mutateAsync([
+                    {
+                      title,
+                      notes,
+                      urgent: quadrant === 'Q1',
+                      important: true,
+                      dueAt: null,
+                      estimateMin: 30,
+                    },
+                  ]);
+                }}
+              />
+            )}
+
             {route === '/settings' && (
               <SettingsPage
                 state={storeState}
@@ -1502,7 +1588,7 @@ function RewindApp() {
                 }),
                 () => updateSettingsApi({ onboardingCompleted: true })
               );
-              if (route === '/welcome') navigate('/today');
+              if (route === '/welcome') navigate(pendingJoinCode ? '/groups' : '/today');
             }}
             onComplete={async ({
               goal,
@@ -1530,7 +1616,7 @@ function RewindApp() {
               });
               setForceOnboarding(false);
               await queryClient.invalidateQueries({ queryKey: ['workspace', authUserId] });
-              navigate('/today');
+              navigate(pendingJoinCode ? '/groups' : '/today');
             }}
           />
 

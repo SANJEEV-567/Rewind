@@ -3,6 +3,7 @@ import {
   GoalCategorySchema,
   QuadrantSchema,
   RepeatFrequencySchema,
+  SyllabusTopicStatusSchema,
   TaskCategorySchema,
   TaskScopeSchema,
   TaskStatusSchema,
@@ -349,6 +350,102 @@ export function evaluatePasswordStrength(password: string): PasswordStrengthResu
     hint: '8+ ok. Try 12+.',
   };
 }
+
+export const CreateSyllabusSubjectInputSchema = z.object({
+  id: z.string().max(120).optional(),
+  title: z.string().trim().min(1, 'Subject name is required').max(140),
+  examDate: DateKeySchema.nullable().optional(),
+});
+
+export const UpdateSyllabusSubjectInputSchema = z.object({
+  title: z.string().trim().min(1, 'Subject name is required').max(140).optional(),
+  examDate: DateKeySchema.nullable().optional(),
+});
+
+export const CreateSyllabusUnitInputSchema = z.object({
+  id: z.string().max(120).optional(),
+  subjectId: z.string().min(1).max(120),
+  title: z.string().trim().min(1, 'Unit name is required').max(140),
+  topics: z.array(z.string().trim().min(1).max(200)).max(200).optional(),
+});
+
+export const CreateSyllabusTopicsBatchInputSchema = z.object({
+  unitId: z.string().min(1).max(120),
+  titles: z.array(z.string().trim().min(1, 'Topic is required').max(200)).min(1).max(200),
+});
+
+export const UpdateSyllabusTopicInputSchema = z.object({
+  title: z.string().trim().min(1, 'Topic is required').max(200).optional(),
+  status: SyllabusTopicStatusSchema.optional(),
+});
+
+export const CreateStudyGroupInputSchema = z.object({
+  name: z.string().trim().min(1, 'Group name is required').max(120),
+  nextSessionAt: IsoTimestampSchema.nullable().optional(),
+});
+
+export const UpdateStudyGroupInputSchema = z.object({
+  name: z.string().trim().min(1, 'Group name is required').max(120).optional(),
+  nextSessionAt: IsoTimestampSchema.nullable().optional(),
+});
+
+export const JoinStudyGroupInputSchema = z.object({
+  inviteCode: z.string().trim().min(4, 'Invite code is required').max(32),
+});
+
+export const GroupTopicProgressInputSchema = z.object({
+  status: SyllabusTopicStatusSchema,
+});
+
+export const CreateGroupTaskInputSchema = z.object({
+  title: z.string().trim().min(1, 'Task title is required').max(200),
+});
+
+export const UpdateGroupTaskInputSchema = z.object({
+  done: z.boolean(),
+});
+
+export const CreateGroupNoteInputSchema = z.object({
+  title: z.string().trim().min(1, 'Title is required').max(160),
+  body: z.string().max(2000).default(''),
+  linkUrl: z
+    .string()
+    .trim()
+    .max(500)
+    .nullable()
+    .optional()
+    .refine(
+      (val) => {
+        if (!val) return true;
+        try {
+          const u = new URL(val);
+          return u.protocol === 'http:' || u.protocol === 'https:';
+        } catch {
+          return false;
+        }
+      },
+      { message: 'Link must start with http:// or https://' }
+    ),
+});
+
+export const GroupTimerActionInputSchema = z.object({
+  action: z.enum(['start', 'pause', 'resume', 'reset', 'setDuration']),
+  phase: z.enum(['focus', 'shortBreak']).optional(),
+  durationSec: z.number().int().min(60).max(7200).optional(),
+});
+
+export const CreateGroupHelpInputSchema = z.object({
+  topicId: z.string().min(1).max(120),
+  note: z.string().max(500).default(''),
+});
+
+export const CreateGroupHelpReplyInputSchema = z.object({
+  message: z.string().trim().min(1, 'Message is required').max(800),
+});
+
+export const ResolveGroupHelpInputSchema = z.object({
+  resolved: z.boolean(),
+});
 
 export function normalizeAuthError(err: unknown): {
   message: string;

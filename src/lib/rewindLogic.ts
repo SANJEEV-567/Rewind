@@ -6,6 +6,7 @@ import {
   RepeatFrequency,
   Review,
   SleepLog,
+  SyllabusTopicStatus,
   Task,
   TaskRepeat,
   TimeLog,
@@ -874,4 +875,82 @@ export function computeRealInsights(params: {
   }
 
   return { enoughData: cards.length > 0, daysTracked, requiredDays, cards };
+}
+
+export interface SyllabusProgressStats {
+  total: number;
+  done: number;
+  learning: number;
+  revise: number;
+  notStarted: number;
+  percent: number;
+}
+
+export interface ExamPaceStats {
+  status: 'no_date' | 'passed' | 'today' | 'upcoming';
+  daysLeft: number;
+  topicsPerDay: number;
+}
+
+/** Splits pasted/typed syllabus lines into clean topic titles (one per line). */
+export function parseSyllabusTopicLines(raw: string): string[] {
+  const out: string[] = [];
+  for (const line of raw.split(/\r?\n/)) {
+    const cleaned = line
+      .trim()
+      .replace(/^([-*•]|\d+[.)])\s+/, '')
+      .trim()
+      .slice(0, 200);
+    if (cleaned) {
+      out.push(cleaned);
+    }
+  }
+  return out;
+}
+
+export function computeSyllabusProgress(
+  topics: readonly { status: SyllabusTopicStatus }[]
+): SyllabusProgressStats {
+  let done = 0;
+  let learning = 0;
+  let revise = 0;
+  let notStarted = 0;
+  for (const t of topics) {
+    if (t.status === 'done') done += 1;
+    else if (t.status === 'learning') learning += 1;
+    else if (t.status === 'revise') revise += 1;
+    else notStarted += 1;
+  }
+  const total = topics.length;
+  const percent = total === 0 ? 0 : Math.round((done / total) * 100);
+  return { total, done, learning, revise, notStarted, percent };
+}
+
+export function computeExamPace(
+  examDate: string | null,
+  remainingTopics: number,
+  todayDateKey: string
+): ExamPaceStats {
+  if (!examDate) {
+    return { status: 'no_date', daysLeft: 0, topicsPerDay: 0 };
+  }
+  const [ey, em, ed] = examDate.split('-').map(Number);
+  const [ty, tm, td] = todayDateKey.split('-').map(Number);
+  if (!ey || !em || !ed || !ty || !tm || !td) {
+    return { status: 'no_date', daysLeft: 0, topicsPerDay: 0 };
+  }
+  const examUtc = Date.UTC(ey, em - 1, ed);
+  const todayUtc = Date.UTC(ty, tm - 1, td);
+  const daysLeft = Math.round((examUtc - todayUtc) / 86_400_000);
+  const safeRemaining = Math.max(0, remainingTopics);
+
+  if (daysLeft < 0) {
+    return { status: 'passed', daysLeft, topicsPerDay: safeRemaining };
+  }
+  if (daysLeft === 0) {
+    return { status: 'today', daysLeft: 0, topicsPerDay: safeRemaining };
+  }
+  const topicsPerDay =
+    safeRemaining === 0 ? 0 : Math.max(0.1, Math.ceil((safeRemaining / daysLeft) * 10) / 10);
+  return { status: 'upcoming', daysLeft, topicsPerDay };
 }

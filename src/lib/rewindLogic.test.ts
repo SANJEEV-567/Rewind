@@ -4,11 +4,14 @@ import {
   applyMidnightCarryOver,
   calculateDailyScore,
   calculateForgivingStreak,
+  computeExamPace,
   computeQuadrant,
+  computeSyllabusProgress,
   formatRepeatSummary,
   generateRepeatInstancesForDate,
   getDatePartsInTimezone,
   isRepeatDueOnDate,
+  parseSyllabusTopicLines,
   toDateKey,
 } from './rewindLogic';
 import { Habit, HabitLog, Task, TaskRepeat } from '../types/rewind';
@@ -545,5 +548,45 @@ describe('REWIND Core Logic', () => {
       now: todayNow,
     });
     expect(report.completionRate).toBe(100);
+  });
+
+  it('parses syllabus topic lines, computes unit/subject progress, and calculates exam pace', () => {
+    const parsed = parseSyllabusTopicLines(`
+      - Binary Search Trees
+      1. AVL Rotations
+      * Graph Traversal
+      • Dynamic Programming
+
+    `);
+    expect(parsed).toEqual([
+      'Binary Search Trees',
+      'AVL Rotations',
+      'Graph Traversal',
+      'Dynamic Programming',
+    ]);
+
+    const progress = computeSyllabusProgress([
+      { status: 'done' },
+      { status: 'learning' },
+      { status: 'revise' },
+      { status: 'not_started' },
+    ]);
+    expect(progress).toEqual({
+      total: 4,
+      done: 1,
+      learning: 1,
+      revise: 1,
+      notStarted: 1,
+      percent: 25,
+    });
+
+    const pace = computeExamPace('2026-12-24', 6, '2026-12-14');
+    expect(pace).toEqual({ status: 'upcoming', daysLeft: 10, topicsPerDay: 0.6 });
+
+    const paceToday = computeExamPace('2026-12-14', 3, '2026-12-14');
+    expect(paceToday).toEqual({ status: 'today', daysLeft: 0, topicsPerDay: 3 });
+
+    const paceNoDate = computeExamPace(null, 5, '2026-12-14');
+    expect(paceNoDate.status).toBe('no_date');
   });
 });
