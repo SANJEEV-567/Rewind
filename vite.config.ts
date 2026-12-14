@@ -2,14 +2,31 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import fs from 'fs';
 import path from 'path';
+import {visualizer} from 'rollup-plugin-visualizer';
 import {defineConfig} from 'vite';
 
-export default defineConfig(() => {
+export default defineConfig(({mode}) => {
   return {
     envPrefix: ['VITE_', 'NEXT_PUBLIC_'],
+    build: {
+      sourcemap: mode === 'analyze',
+    },
     plugins: [
       react(),
       tailwindcss(),
+      ...(mode === 'analyze'
+        ? [
+            visualizer({
+              filename: 'bundle-analysis.html',
+              emitFile: true,
+              template: 'treemap',
+              gzipSize: true,
+              brotliSize: true,
+              sourcemap: true,
+              open: false,
+            }),
+          ]
+        : []),
       // Copies src/assets into dist/ so root-relative URLs like
       // "/src/assets/images/..." (e.g. generate_image output) still resolve
       // in production builds. Do not remove.

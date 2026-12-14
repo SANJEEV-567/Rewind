@@ -1,13 +1,7 @@
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AppErrorBoundary } from './components/AppErrorBoundary';
-import { AppShell } from './components/AppShell';
-import { EditTaskModal } from './components/EditTaskModal';
-import { FeedbackModal } from './components/FeedbackModal';
-import { LocalMigrationModal } from './components/LocalMigrationModal';
 import { Logo } from './components/Logo';
-import { OnboardingModal } from './components/OnboardingModal';
-import { QuickAddModal } from './components/QuickAddModal';
 import { usePomodoroController } from './hooks/usePomodoroController';
 import {
   ApiError,
@@ -56,17 +50,7 @@ import {
 } from './lib/rewindLogic';
 import { getSupabaseBrowserClient } from './lib/supabaseClient';
 import { LandingPage } from './pages/LandingPage';
-import {
-  AuthCallbackPage,
-  ForgotPasswordPage,
-  LoginPage,
-  ResetPasswordPage,
-  SignupPage,
-} from './pages/LoginPage';
 import { NotFoundPage } from './pages/NotFoundPage';
-import { PrivacyPage } from './pages/PrivacyPage';
-import { TermsPage } from './pages/TermsPage';
-import { TodayPage } from './pages/TodayPage';
 import {
   GoalCategory,
   Quadrant,
@@ -78,6 +62,12 @@ import {
 } from './types/rewind';
 
 // Code-split secondary workspace routes for fast LCP
+const AppShell = lazy(() =>
+  import('./components/AppShell').then((m) => ({ default: m.AppShell }))
+);
+const TodayPage = lazy(() =>
+  import('./pages/TodayPage').then((m) => ({ default: m.TodayPage }))
+);
 const MatrixPage = lazy(() => import('./pages/MatrixPage').then((m) => ({ default: m.MatrixPage })));
 const PlanPage = lazy(() => import('./pages/PlanPage').then((m) => ({ default: m.PlanPage })));
 const FocusPage = lazy(() => import('./pages/FocusPage').then((m) => ({ default: m.FocusPage })));
@@ -92,6 +82,56 @@ const SettingsPage = lazy(() =>
 const HelpPage = lazy(() => import('./pages/HelpPage').then((m) => ({ default: m.HelpPage })));
 const ChangelogPage = lazy(() =>
   import('./pages/ChangelogPage').then((m) => ({ default: m.ChangelogPage }))
+);
+const LoginPage = lazy(() => import('./pages/LoginPage').then((m) => ({ default: m.LoginPage })));
+const SignupPage = lazy(() => import('./pages/LoginPage').then((m) => ({ default: m.SignupPage })));
+const ForgotPasswordPage = lazy(() =>
+  import('./pages/LoginPage').then((m) => ({ default: m.ForgotPasswordPage }))
+);
+const ResetPasswordPage = lazy(() =>
+  import('./pages/LoginPage').then((m) => ({ default: m.ResetPasswordPage }))
+);
+const AuthCallbackPage = lazy(() =>
+  import('./pages/LoginPage').then((m) => ({ default: m.AuthCallbackPage }))
+);
+const PrivacyPage = lazy(() => import('./pages/PrivacyPage').then((m) => ({ default: m.PrivacyPage })));
+const TermsPage = lazy(() => import('./pages/TermsPage').then((m) => ({ default: m.TermsPage })));
+const LazyQuickAddModal = lazy(() =>
+  import('./components/QuickAddModal').then((m) => ({ default: m.QuickAddModal }))
+);
+const LazyEditTaskModal = lazy(() =>
+  import('./components/EditTaskModal').then((m) => ({ default: m.EditTaskModal }))
+);
+const LazyFeedbackModal = lazy(() =>
+  import('./components/FeedbackModal').then((m) => ({ default: m.FeedbackModal }))
+);
+const LazyOnboardingModal = lazy(() =>
+  import('./components/OnboardingModal').then((m) => ({ default: m.OnboardingModal }))
+);
+const LazyLocalMigrationModal = lazy(() =>
+  import('./components/LocalMigrationModal').then((m) => ({ default: m.LocalMigrationModal }))
+);
+
+const routeLoadingFallback = (
+  <div
+    className="min-h-screen bg-[var(--bg-canvas)] flex flex-col items-center justify-center gap-4 p-6"
+    role="status"
+    aria-live="polite"
+  >
+    <Logo variant="lockup" size="lg" decorative />
+    <div className="h-2 w-28 rounded-full bg-[var(--border-hairline)] animate-pulse" />
+    <span className="sr-only">Loading page</span>
+  </div>
+);
+
+const modalLoadingFallback = (
+  <div
+    className="fixed inset-0 z-[var(--z-modal)] flex items-center justify-center bg-[var(--bg-canvas)]/75 p-4"
+    role="status"
+    aria-live="polite"
+  >
+    <div className="bento-panel p-4 text-sm text-[var(--ink-secondary)]">Loading…</div>
+  </div>
 );
 
 const PROTECTED_ROUTES: RoutePath[] = [
@@ -1159,38 +1199,64 @@ function RewindApp() {
 
   if (route === '/login') {
     return (
-      <LoginPage
-        currentEmail={workspaceQuery.data?.profile.email}
-        notice={authNotice}
-        redirectTo={redirectAfterLogin}
-        onAuthComplete={handleAuthComplete}
-        onNavigate={navigate}
-      />
+      <Suspense fallback={routeLoadingFallback}>
+        <LoginPage
+          currentEmail={workspaceQuery.data?.profile.email}
+          notice={authNotice}
+          redirectTo={redirectAfterLogin}
+          onAuthComplete={handleAuthComplete}
+          onNavigate={navigate}
+        />
+      </Suspense>
     );
   }
 
   if (route === '/signup') {
-    return <SignupPage onAuthComplete={handleAuthComplete} onNavigate={navigate} />;
+    return (
+      <Suspense fallback={routeLoadingFallback}>
+        <SignupPage onAuthComplete={handleAuthComplete} onNavigate={navigate} />
+      </Suspense>
+    );
   }
 
   if (route === '/forgot-password') {
-    return <ForgotPasswordPage onNavigate={navigate} />;
+    return (
+      <Suspense fallback={routeLoadingFallback}>
+        <ForgotPasswordPage onNavigate={navigate} />
+      </Suspense>
+    );
   }
 
   if (route === '/reset-password') {
-    return <ResetPasswordPage onAuthComplete={handleAuthComplete} onNavigate={navigate} />;
+    return (
+      <Suspense fallback={routeLoadingFallback}>
+        <ResetPasswordPage onAuthComplete={handleAuthComplete} onNavigate={navigate} />
+      </Suspense>
+    );
   }
 
   if (route === '/auth/callback') {
-    return <AuthCallbackPage onAuthComplete={handleAuthComplete} onNavigate={navigate} />;
+    return (
+      <Suspense fallback={routeLoadingFallback}>
+        <AuthCallbackPage onAuthComplete={handleAuthComplete} onNavigate={navigate} />
+      </Suspense>
+    );
   }
 
   if (route === '/privacy') {
-    return <PrivacyPage onNavigate={navigate} />;
+    return (
+      <Suspense fallback={routeLoadingFallback}>
+        <PrivacyPage onNavigate={navigate} />
+      </Suspense>
+    );
   }
 
   if (route === '/terms') {
-    return <TermsPage onNavigate={navigate} />;
+    return (
+      <Suspense fallback={routeLoadingFallback}>
+        <TermsPage onNavigate={navigate} />
+      </Suspense>
+    );
   }
 
   if (!authReady || (PROTECTED_ROUTES.includes(route) && !isAuthenticated)) {
@@ -1236,33 +1302,34 @@ function RewindApp() {
     (route === '/welcome' || forceOnboarding || storeState?.profile.onboardingCompleted === false);
 
   return (
-    <AppShell
-      route={route}
-      theme={storeState?.profile.theme ?? 'light'}
-      isOnline={isOnline}
-      syncStatus={syncStatus}
-      pendingSyncCount={pendingSyncCount}
-      userName={storeState?.profile.name}
-      activeTaskCount={
-        storeState?.tasks.filter((t) => t.status === 'todo' || t.status === 'carried').length ?? 0
-      }
-      onNavigate={navigate}
-      onToggleTheme={() => {
-        if (!storeState) return;
-        const nextTheme = storeState.profile.theme === 'dark' ? 'light' : 'dark';
-        void runOptimistic(
-          (prev) => ({ ...prev, profile: { ...prev.profile, theme: nextTheme } }),
-          () => updateSettingsApi({ theme: nextTheme })
-        );
-      }}
-      onOpenQuickAdd={() => {
-        setQuickAddQuadrant('Q2');
-        setQuickAddOpen(true);
-      }}
-      onCreateTasks={(items) => void createTasksMutation.mutateAsync(items)}
-      onOpenFeedback={() => setFeedbackOpen(true)}
-      onLogout={() => void handleLogout(false)}
-    >
+    <Suspense fallback={routeLoadingFallback}>
+      <AppShell
+        route={route}
+        theme={storeState?.profile.theme ?? 'light'}
+        isOnline={isOnline}
+        syncStatus={syncStatus}
+        pendingSyncCount={pendingSyncCount}
+        userName={storeState?.profile.name}
+        activeTaskCount={
+          storeState?.tasks.filter((t) => t.status === 'todo' || t.status === 'carried').length ?? 0
+        }
+        onNavigate={navigate}
+        onToggleTheme={() => {
+          if (!storeState) return;
+          const nextTheme = storeState.profile.theme === 'dark' ? 'light' : 'dark';
+          void runOptimistic(
+            (prev) => ({ ...prev, profile: { ...prev.profile, theme: nextTheme } }),
+            () => updateSettingsApi({ theme: nextTheme })
+          );
+        }}
+        onOpenQuickAdd={() => {
+          setQuickAddQuadrant('Q2');
+          setQuickAddOpen(true);
+        }}
+        onCreateTasks={(items) => void createTasksMutation.mutateAsync(items)}
+        onOpenFeedback={() => setFeedbackOpen(true)}
+        onLogout={() => void handleLogout(false)}
+      >
       {toastNotice && (
         <div
           role="status"
@@ -1326,29 +1393,28 @@ function RewindApp() {
       ) : (
         <>
           {(route === '/today' || route === '/welcome') && (
-            <TodayPage
-              state={storeState}
-              activeTimerTask={activeTimerTask}
-              timerController={timerController}
-              onToggleTaskDone={handleToggleTaskDone}
-              onMoveQuadrant={handleMoveQuadrant}
-              onDeleteTask={handleDeleteTask}
-              onEditTask={setEditingTask}
-              onSkipToday={handleSkipToday}
-              onToggleTop3={handleToggleTop3}
-              onStartFocus={(task) => setActiveTimerTaskId(task.id)}
-              onClearFocus={() => setActiveTimerTaskId(null)}
-              onIncrementHabit={handleIncrementHabit}
-              onResetHabitToday={handleResetHabitToday}
-              onCreateHabit={handleCreateHabit}
-              onUpdateHabit={handleUpdateHabit}
-              onDeleteHabit={handleDeleteHabit}
-              onOpenQuickAdd={(q = 'Q2') => {
-                setQuickAddQuadrant(q);
-                setQuickAddOpen(true);
-              }}
-              onNavigate={navigate}
-            />
+            <Suspense fallback={loadingSkeleton}>
+              <TodayPage
+                state={storeState}
+                activeTimerTask={activeTimerTask}
+                timerController={timerController}
+                onToggleTaskDone={handleToggleTaskDone}
+                onMoveQuadrant={handleMoveQuadrant}
+                onDeleteTask={handleDeleteTask}
+                onEditTask={setEditingTask}
+                onSkipToday={handleSkipToday}
+                onToggleTop3={handleToggleTop3}
+                onStartFocus={(task) => setActiveTimerTaskId(task.id)}
+                onClearFocus={() => setActiveTimerTaskId(null)}
+                onIncrementHabit={handleIncrementHabit}
+                onResetHabitToday={handleResetHabitToday}
+                onOpenQuickAdd={(q = 'Q2') => {
+                  setQuickAddQuadrant(q);
+                  setQuickAddOpen(true);
+                }}
+                onNavigate={navigate}
+              />
+            </Suspense>
           )}
 
           <Suspense fallback={loadingSkeleton}>
@@ -1525,121 +1591,125 @@ function RewindApp() {
             {route === '/changelog' && <ChangelogPage onNavigate={navigate} />}
           </Suspense>
 
-          <QuickAddModal
-            isOpen={quickAddOpen}
-            initialQuadrant={quickAddQuadrant}
-            onClose={() => setQuickAddOpen(false)}
-            onCreateTasks={(items) => void createTasksMutation.mutateAsync(items)}
-          />
+          <Suspense fallback={modalLoadingFallback}>
+            {quickAddOpen && (
+              <LazyQuickAddModal
+                isOpen={quickAddOpen}
+                initialQuadrant={quickAddQuadrant}
+                onClose={() => setQuickAddOpen(false)}
+                onCreateTasks={(items) => void createTasksMutation.mutateAsync(items)}
+              />
+            )}
 
-          <EditTaskModal
-            task={editingTask}
-            repeatRule={
-              editingTask?.repeatId
-                ? (storeState.taskRepeats ?? []).find((r) => r.id === editingTask.repeatId) ?? null
-                : null
-            }
-            timezone={storeState.profile.timezone}
-            onClose={() => setEditingTask(null)}
-            onSaveTask={handleSaveEditedTask}
-            onDeleteTask={(targetTask, scope) => handleDeleteTask(targetTask.id, scope)}
-            onSkipToday={handleSkipToday}
-            onTogglePauseRepeat={handleTogglePauseRepeat}
-          />
+            {editingTask && (
+              <LazyEditTaskModal
+                task={editingTask}
+                repeatRule={
+                  editingTask.repeatId
+                    ? (storeState.taskRepeats ?? []).find((r) => r.id === editingTask.repeatId) ?? null
+                    : null
+                }
+                timezone={storeState.profile.timezone}
+                onClose={() => setEditingTask(null)}
+                onSaveTask={handleSaveEditedTask}
+                onDeleteTask={(targetTask, scope) => handleDeleteTask(targetTask.id, scope)}
+                onSkipToday={handleSkipToday}
+                onTogglePauseRepeat={handleTogglePauseRepeat}
+              />
+            )}
 
-          <FeedbackModal
-            isOpen={feedbackOpen}
-            currentRoute={route}
-            onClose={() => setFeedbackOpen(false)}
-            onNotify={(message, tone) => {
-              if (tone === 'error') {
-                setToastNotice(null);
-                setMutationBannerError(message);
-              } else {
-                setMutationBannerError('');
-                setToastNotice({ message });
-              }
-            }}
-          />
+            {feedbackOpen && (
+              <LazyFeedbackModal
+                isOpen={feedbackOpen}
+                currentRoute={route}
+                onClose={() => setFeedbackOpen(false)}
+              />
+            )}
 
-          <OnboardingModal
-            isOpen={showOnboarding}
-            initialGoal={storeState.profile.primaryGoal}
-            initialReminderTime={storeState.profile.reviewReminderTime}
-            onSkip={() => {
-              setForceOnboarding(false);
-              void runOptimistic(
-                (prev) => ({
-                  ...prev,
-                  profile: { ...prev.profile, onboardingCompleted: true },
-                }),
-                () => updateSettingsApi({ onboardingCompleted: true })
-              );
-              if (route === '/welcome') navigate(pendingJoinCode ? '/groups' : '/today');
-            }}
-            onComplete={async ({
-              goal,
-              tasks,
-              reviewReminderTime,
-              analyticsConsent,
-            }) => {
-              if (tasks.length > 0) {
-                await createTasksMutation.mutateAsync(
-                  tasks.map((t) => ({
-                    title: t.title,
-                    notes: '',
-                    urgent: t.urgent,
-                    important: t.important,
-                    dueAt: null,
-                    estimateMin: t.estimateMin,
-                  }))
-                );
-              }
-              await updateSettingsApi({
-                primaryGoal: goal,
-                reviewReminderTime,
-                analyticsConsent,
-                onboardingCompleted: true,
-              });
-              setForceOnboarding(false);
-              await queryClient.invalidateQueries({ queryKey: ['workspace', authUserId] });
-              navigate(pendingJoinCode ? '/groups' : '/today');
-            }}
-          />
+            {showOnboarding && (
+              <LazyOnboardingModal
+                isOpen={showOnboarding}
+                initialGoal={storeState.profile.primaryGoal}
+                initialReminderTime={storeState.profile.reviewReminderTime}
+                onSkip={() => {
+                  setForceOnboarding(false);
+                  void runOptimistic(
+                    (prev) => ({
+                      ...prev,
+                      profile: { ...prev.profile, onboardingCompleted: true },
+                    }),
+                    () => updateSettingsApi({ onboardingCompleted: true })
+                  );
+                  if (route === '/welcome') navigate('/today');
+                }}
+                onComplete={async ({
+                  goal,
+                  tasks,
+                  reviewReminderTime,
+                  analyticsConsent,
+                }) => {
+                  if (tasks.length > 0) {
+                    await createTasksMutation.mutateAsync(
+                      tasks.map((t) => ({
+                        title: t.title,
+                        notes: '',
+                        urgent: t.urgent,
+                        important: t.important,
+                        dueAt: null,
+                        estimateMin: t.estimateMin,
+                      }))
+                    );
+                  }
+                  await updateSettingsApi({
+                    primaryGoal: goal,
+                    reviewReminderTime,
+                    analyticsConsent,
+                    onboardingCompleted: true,
+                  });
+                  setForceOnboarding(false);
+                  await queryClient.invalidateQueries({ queryKey: ['workspace', authUserId] });
+                  navigate('/today');
+                }}
+              />
+            )}
 
-          <LocalMigrationModal
-            bundle={pendingMigration}
-            email={storeState.profile.email}
-            importing={importingLocal}
-            onDiscard={() => {
-              clearLegacyLocalBundle();
-              setPendingMigration(null);
-            }}
-            onConfirmImport={async () => {
-              if (!pendingMigration) return;
-              setImportingLocal(true);
-              try {
-                const updated = await importLocalWorkspaceApi({
-                  pomodoroSettings: pendingMigration.pomodoroSettings,
-                  activeTimerSession: pendingMigration.activeTimerSession,
-                });
-                queryClient.setQueryData(['workspace', authUserId], updated);
-                clearLegacyLocalBundle();
-                setPendingMigration(null);
-                setToastNotice({
-                  message: 'Settings imported',
-                });
-              } catch (err) {
-                setMutationBannerError(
-                  err instanceof Error ? err.message : 'Could not import. Try again.'
-                );
-              } finally {
-                setImportingLocal(false);
-              }
-            }}
-          />
+            {pendingMigration && (
+              <LazyLocalMigrationModal
+                bundle={pendingMigration}
+                email={storeState.profile.email}
+                importing={importingLocal}
+                onDiscard={() => {
+                  clearLegacyLocalBundle();
+                  setPendingMigration(null);
+                }}
+                onConfirmImport={async () => {
+                  if (!pendingMigration) return;
+                  setImportingLocal(true);
+                  try {
+                    const updated = await importLocalWorkspaceApi({
+                      pomodoroSettings: pendingMigration.pomodoroSettings,
+                      activeTimerSession: pendingMigration.activeTimerSession,
+                    });
+                    queryClient.setQueryData(['workspace', authUserId], updated);
+                    clearLegacyLocalBundle();
+                    setPendingMigration(null);
+                    setToastNotice({
+                      message: 'Settings imported',
+                    });
+                  } catch (err) {
+                    setMutationBannerError(
+                      err instanceof Error ? err.message : 'Could not import. Try again.'
+                    );
+                  } finally {
+                    setImportingLocal(false);
+                  }
+                }}
+              />
+            )}
+          </Suspense>
         </>
       )}
-    </AppShell>
+      </AppShell>
+    </Suspense>
   );
 }

@@ -10,6 +10,7 @@
     "dev": "tsx server.ts",
     "start": "tsx server.ts",
     "build": "vite build && node scripts/check-text-budget.mjs && node scripts/check-bundle-secrets.mjs",
+    "analyze": "vite build --mode analyze && node scripts/check-text-budget.mjs && node scripts/check-bundle-secrets.mjs",
     "preview": "vite preview",
     "test": "vitest run",
     "check:env": "node scripts/check-env-names.mjs",
@@ -43,6 +44,7 @@
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "esbuild": "^0.28.0",
+    "rollup-plugin-visualizer": "^7.3.0",
     "tailwindcss": "^4.3.3",
     "typescript": "^7.0.2"
   }
