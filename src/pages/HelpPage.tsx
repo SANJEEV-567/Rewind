@@ -10,8 +10,8 @@ interface HelpPageProps {
 
 const FAQS = [
   {
-    q: 'Why max 3 Do now tasks?',
-    a: 'Fewer urgent items prevent overload while highlighting Plan it work.',
+    q: 'Why max 3 Do Now tasks?',
+    a: 'Fewer urgent items prevent overload while highlighting Schedule work.',
   },
   {
     q: 'How does auto Due soon work?',

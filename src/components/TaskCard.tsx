@@ -176,6 +176,7 @@ export function TaskCard({
             {/* Clean Metadata Row (helper <= 3 words) */}
             <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 mt-2 text-xs text-[var(--ink-muted)] tabular-nums">
               <span
+                title={`${task.quadrant} · ${QUADRANT_META[task.quadrant].subtitle}`}
                 className={`inline-flex items-center px-2.5 py-0.5 rounded-full border text-[11px] font-semibold ${QUADRANT_BADGE_STYLE[task.quadrant]}`}
               >
                 {QUADRANT_META[task.quadrant].label}
@@ -296,7 +297,7 @@ export function TaskCard({
             </button>
 
             {showMoveMenu && (
-              <div className="absolute right-0 top-11 z-[var(--z-dropdown)] w-44 rounded-[16px] bg-[var(--bg-surface)] border border-[var(--border-hairline)] shadow-lg p-1.5 space-y-0.5">
+              <div className="absolute right-0 top-11 z-[var(--z-dropdown)] w-56 rounded-[16px] bg-[var(--bg-surface)] border border-[var(--border-hairline)] shadow-lg p-1.5 space-y-0.5">
                 {(['Q1', 'Q2', 'Q3', 'Q4'] as Quadrant[]).map((q) => (
                   <button
                     key={q}
@@ -306,14 +307,19 @@ export function TaskCard({
                       onMoveQuadrant(task.id, q);
                       setShowMoveMenu(false);
                     }}
-                    className={`w-full text-left px-3 py-2.5 rounded-[12px] text-xs font-medium flex items-center justify-between transition-colors min-h-[44px] ${
+                    className={`w-full text-left px-3 py-2 rounded-[12px] text-xs font-medium flex items-center justify-between gap-2 transition-colors min-h-[44px] ${
                       task.quadrant === q
                         ? 'bg-[var(--brand-primary-soft)] text-[var(--brand-accent-ink)] font-semibold'
                         : 'text-[var(--ink-primary)] hover:bg-[var(--bg-subtle)]'
                     }`}
                   >
-                    <span>{QUADRANT_META[q].label}</span>
-                    {task.quadrant === q && <Check size={13} aria-hidden="true" />}
+                    <div className="min-w-0">
+                      <span className="block font-semibold truncate">{QUADRANT_META[q].label}</span>
+                      <span className="block text-[10px] text-[var(--ink-muted)] font-normal truncate">
+                        {q} · {QUADRANT_META[q].subtitle}
+                      </span>
+                    </div>
+                    {task.quadrant === q && <Check size={13} className="shrink-0" aria-hidden="true" />}
                   </button>
                 ))}
                 {onSkipToday && task.repeatId && !isDone && (

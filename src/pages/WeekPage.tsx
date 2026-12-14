@@ -39,10 +39,10 @@ export function WeekPage({ state, onCacheWeeklyInsight, onEditTask }: WeekPagePr
   const q2DoneCount = completedTasks.filter((t) => t.quadrant === 'Q2').length;
 
   const quadrantBars: { code: Quadrant; label: string; pct: number; color: string }[] = [
-    { code: 'Q1', label: 'Do now', pct: report.quadrantPct.Q1, color: 'var(--q1-accent)' },
-    { code: 'Q2', label: 'Plan it', pct: report.quadrantPct.Q2, color: 'var(--brand-primary)' },
-    { code: 'Q3', label: 'Quick', pct: report.quadrantPct.Q3, color: 'var(--q3-accent)' },
-    { code: 'Q4', label: 'Drop it', pct: report.quadrantPct.Q4, color: 'var(--q4-accent)' },
+    { code: 'Q1', label: 'Do Now', pct: report.quadrantPct.Q1, color: 'var(--q1-accent)' },
+    { code: 'Q2', label: 'Schedule', pct: report.quadrantPct.Q2, color: 'var(--brand-primary)' },
+    { code: 'Q3', label: 'Delegate', pct: report.quadrantPct.Q3, color: 'var(--q3-accent)' },
+    { code: 'Q4', label: 'Eliminate', pct: report.quadrantPct.Q4, color: 'var(--q4-accent)' },
   ];
 
   const handleGenerateInsight = async () => {
@@ -102,7 +102,7 @@ export function WeekPage({ state, onCacheWeeklyInsight, onEditTask }: WeekPagePr
             <div className="rounded-[18px] bg-[var(--mint-bg)] border border-[var(--mint-border)] p-4 flex flex-wrap items-center gap-3">
               <Award size={18} className="text-[var(--mint-ink)] shrink-0" aria-hidden="true" />
               <p className="text-xs sm:text-sm font-semibold text-[var(--mint-ink)]">
-                {completedTasks.length} done ({q2DoneCount} Plan) · {report.totalMinutesLogged}m focus · Best: {report.bestDay.label}
+                {completedTasks.length} done ({q2DoneCount} Schedule) · {report.totalMinutesLogged}m focus · Best: {report.bestDay.label}
               </p>
             </div>
 
@@ -172,12 +172,12 @@ export function WeekPage({ state, onCacheWeeklyInsight, onEditTask }: WeekPagePr
             <div>
               <h2 className="text-base font-bold text-[var(--ink-primary)]">Task mix</h2>
               <p className="text-xs font-semibold text-[var(--brand-accent-ink)] mt-0.5 tabular-nums">
-                {report.quadrantPct.Q2}% Plan it
+                {report.quadrantPct.Q2}% Schedule
               </p>
             </div>
             <InfoTip
               label="Target share"
-              text="Aim for 40%+ in Plan it to reduce urgent firefighting."
+              text="Aim for 40%+ in Schedule to reduce urgent firefighting."
             />
           </div>
 
@@ -215,9 +215,9 @@ export function WeekPage({ state, onCacheWeeklyInsight, onEditTask }: WeekPagePr
                     color: 'var(--ink-primary)',
                   }}
                 />
-                <Bar dataKey="q2" name="Plan it" stackId="a" fill="#7D6DF0" radius={[6, 6, 0, 0]} />
-                <Bar dataKey="q1" name="Do now" stackId="a" fill="#DC2626" />
-                <Bar dataKey="q3" name="Quick" stackId="a" fill="#F59E0B" />
+                <Bar dataKey="q2" name="Schedule" stackId="a" fill="#7D6DF0" radius={[6, 6, 0, 0]} />
+                <Bar dataKey="q1" name="Do Now" stackId="a" fill="#DC2626" />
+                <Bar dataKey="q3" name="Delegate" stackId="a" fill="#F59E0B" />
               </BarChart>
             </ResponsiveContainer>
           </div>

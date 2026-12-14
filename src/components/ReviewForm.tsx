@@ -246,7 +246,7 @@ export function ReviewForm({ dateKey, existingReview, q2Tasks, onSubmit }: Revie
           {q2Tasks.length > 0 && (
             <div>
               <label htmlFor="review-q2-watch" className="block text-xs font-semibold text-[var(--ink-secondary)] mb-1.5">
-                Watch Plan it task
+                Watch Schedule task
               </label>
               <select
                 id="review-q2-watch"

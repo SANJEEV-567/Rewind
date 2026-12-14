@@ -230,10 +230,9 @@ export function EditTaskModal({
                 <button
                   type="button"
                   onClick={() => handleConfirmScope('future')}
-                  aria-label="This and future"
                   className="w-full min-h-[48px] px-4 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] hover:border-[var(--brand-primary)] text-left text-sm font-semibold text-[var(--ink-primary)]"
                 >
-                  Future too
+                  This and future
                 </button>
                 <button
                   type="button"
@@ -345,7 +344,12 @@ export function EditTaskModal({
 
                   <div className="rounded-xl px-3.5 py-2 bg-[var(--bg-subtle)] border border-[var(--border-hairline)] flex items-center justify-between gap-2 text-xs">
                     <span className="text-[var(--ink-muted)]">Goes to:</span>
-                    <span className="font-bold text-[var(--ink-primary)]">{qMeta.label}</span>
+                    <div className="text-right min-w-0">
+                      <p className="font-bold text-[var(--ink-primary)]">{qMeta.label}</p>
+                      <p className="text-[11px] text-[var(--ink-muted)]">
+                        {qMeta.code} · {qMeta.subtitle}
+                      </p>
+                    </div>
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

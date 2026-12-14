@@ -107,16 +107,23 @@ export function QuadrantCard({
       {/* Quadrant Header */}
       <div className={`px-5 py-4 rounded-t-[23px] border-b ${theme.headerBg} ${theme.border}`}>
         <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2 min-w-0">
-            <Icon size={17} className={`${theme.headerText} shrink-0`} aria-hidden="true" />
-            <h2 className={`text-[15px] font-bold truncate ${theme.headerText}`}>
-              {meta.label}
-            </h2>
-            {quadrant === 'Q2' && (
-              <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-[var(--brand-primary)] text-[var(--brand-primary-ink)] shrink-0">
-                Core
-              </span>
-            )}
+          <div className="flex items-start gap-2 min-w-0">
+            <Icon size={17} className={`${theme.headerText} shrink-0 mt-0.5`} aria-hidden="true" />
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 flex-wrap">
+                <h2 className={`text-[15px] font-bold truncate ${theme.headerText}`}>
+                  {meta.label}
+                </h2>
+                {quadrant === 'Q2' && (
+                  <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-[var(--brand-primary)] text-[var(--brand-primary-ink)] shrink-0">
+                    Core
+                  </span>
+                )}
+              </div>
+              <p className="text-[11px] text-[var(--ink-muted)] leading-snug mt-0.5 break-words">
+                {meta.code} · {meta.subtitle}
+              </p>
+            </div>
           </div>
 
           <div className="flex items-center gap-2 shrink-0">

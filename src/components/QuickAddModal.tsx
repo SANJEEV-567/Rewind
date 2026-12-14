@@ -370,20 +370,25 @@ export function QuickAddModal({
 
               {/* Live Box Preview + Auto Due Soon InfoTip */}
               <div className="rounded-[16px] px-3.5 py-2.5 bg-[var(--bg-subtle)] border border-[var(--border-hairline)] flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2 min-w-0">
-                  <span className="text-xs font-medium text-[var(--ink-muted)]">Box:</span>
-                  <span className="text-sm font-bold text-[var(--ink-primary)] truncate">
-                    {qMeta.label}
-                  </span>
-                  {autoUrgentTriggered && (
-                    <span className="text-[11px] font-semibold text-[var(--q1-ink)] bg-[var(--q1-bg)] px-2 py-0.5 rounded-full">
-                      &lt;48h
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="text-xs font-medium text-[var(--ink-muted)]">Box:</span>
+                    <span className="text-sm font-bold text-[var(--ink-primary)] truncate">
+                      {qMeta.label}
                     </span>
-                  )}
+                    {autoUrgentTriggered && (
+                      <span className="text-[11px] font-semibold text-[var(--q1-ink)] bg-[var(--q1-bg)] px-2 py-0.5 rounded-full">
+                        &lt;48h
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-[11px] text-[var(--ink-muted)] leading-snug mt-0.5">
+                    {qMeta.code} · {qMeta.subtitle}
+                  </p>
                 </div>
                 <InfoTip
                   label="How box sorting works"
-                  content="Tasks due within 48 hours turn Due soon automatically. Matters + later goes to Plan it."
+                  content="Tasks due within 48 hours turn Due soon automatically. Matters + later goes to Schedule."
                 />
               </div>
 

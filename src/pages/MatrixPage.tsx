@@ -141,10 +141,10 @@ export function MatrixPage({
 
           <div className="w-full lg:w-80">
             <StatBar
-              label="Plan it"
+              label="Schedule"
               valueText={`${q2Ratio}% (${byQuadrant('Q2').length})`}
               percentage={q2Ratio}
-              helperText="Target: 40%+ in Plan it"
+              helperText="Target: 40%+ in Schedule"
             />
           </div>
         </div>
@@ -152,11 +152,11 @@ export function MatrixPage({
         {/* Weekly Matrix Score Strip */}
         <div className="rounded-[16px] bg-[var(--bg-subtle)] border border-[var(--border-hairline)] px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs font-semibold tabular-nums">
           <span className="text-[var(--ink-primary)]">
-            {weekly.quadrantPct.Q1}% Now · {weekly.quadrantPct.Q2}% Plan · {weekly.quadrantPct.Q3}% Quick ·{' '}
-            {weekly.quadrantPct.Q4}% Drop
+            {weekly.quadrantPct.Q1}% Do Now · {weekly.quadrantPct.Q2}% Schedule · {weekly.quadrantPct.Q3}% Delegate ·{' '}
+            {weekly.quadrantPct.Q4}% Eliminate
           </span>
           <span className="px-2.5 py-1 rounded-full bg-[var(--pill-todo-bg)] text-[var(--pill-todo-ink)]">
-            Target: Plan it
+            Target: Schedule
           </span>
         </div>
       </div>
@@ -195,6 +195,9 @@ export function MatrixPage({
             >
               <div className="min-w-0">
                 <p className="text-xs font-bold leading-tight truncate">{meta.label}</p>
+                <p className="text-[11px] text-[var(--ink-muted)] leading-tight truncate mt-0.5">
+                  {meta.code} · {meta.subtitle}
+                </p>
               </div>
               <span className="text-base font-bold tabular-nums shrink-0">{count}</span>
             </button>
@@ -230,21 +233,33 @@ export function MatrixPage({
             const meta = QUADRANT_META[q];
             return (
               <div key={q} className="space-y-2.5">
-                <div className="flex items-center justify-between">
-                  <h2 className="text-xs font-bold uppercase tracking-wide text-[var(--ink-secondary)]">
-                    {meta.label} ({list.length})
-                  </h2>
+                <div className="flex items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <h2 className="text-xs font-bold uppercase tracking-wide text-[var(--ink-secondary)]">
+                        {meta.label} ({list.length})
+                      </h2>
+                      {q === 'Q2' && (
+                        <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-[var(--brand-primary)] text-[var(--brand-primary-ink)]">
+                          Core
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-[11px] text-[var(--ink-muted)] mt-0.5">
+                      {meta.code} · {meta.subtitle}
+                    </p>
+                  </div>
                   <button
                     type="button"
                     onClick={() => onOpenQuickAdd(q)}
-                    className="min-h-[44px] px-2 text-xs font-semibold text-[var(--brand-accent-ink)] hover:underline"
+                    className="min-h-[44px] px-2 text-xs font-semibold text-[var(--brand-accent-ink)] hover:underline shrink-0"
                   >
                     + Add
                   </button>
                 </div>
                 {list.length === 0 ? (
                   <p className="text-xs text-[var(--ink-muted)] py-2 border-b border-[var(--border-hairline)]">
-                    No tasks here.
+                    {meta.description}
                   </p>
                 ) : (
                   <div className="space-y-2">
