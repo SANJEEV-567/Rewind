@@ -127,6 +127,17 @@ describe('REWIND Core Logic', () => {
       { id: '4', habitId: 'h1', userId: 'u1', date: dayOffset(4), value: 1 },
     ];
     expect(calculateForgivingStreak(habit, logsBroken, today)).toBe(1);
+
+    // New day rolls over with 0 logged for today while yesterday's streak stays intact
+    const nextDay = new Date(today);
+    nextDay.setDate(nextDay.getDate() + 1);
+    const nextDayKey = toDateKey(nextDay);
+    const yesterdayOnlyLogs: HabitLog[] = [
+      { id: '1', habitId: 'h1', userId: 'u1', date: dayOffset(0), value: 1 },
+      { id: '2', habitId: 'h1', userId: 'u1', date: dayOffset(1), value: 1 },
+    ];
+    expect(yesterdayOnlyLogs.find((l) => l.date === nextDayKey)).toBeUndefined();
+    expect(calculateForgivingStreak(habit, yesterdayOnlyLogs, nextDay)).toBe(2);
   });
 
   it('computes daily score bounded between 0 and 100', () => {
@@ -279,8 +290,8 @@ describe('REWIND Core Logic', () => {
     expect(csv).toContain(`"'=SUM(A1:A2)"`);
   });
 
-  it('computes overload warnings, estimate accuracy, and real-data insights honestly', async () => {
-    const { computeOverloadSummary, computeEstimateAccuracy, computeRealInsights } =
+  it('computes overload warnings and estimate accuracy honestly', async () => {
+    const { computeOverloadSummary, computeEstimateAccuracy } =
       await import('./rewindLogic');
 
     const tasks: Task[] = [
@@ -331,15 +342,6 @@ describe('REWIND Core Logic', () => {
       },
     ]);
     expect(est?.averageRatio).toBe(2);
-
-    const lowData = computeRealInsights({
-      tasks,
-      sleepLogs: [],
-      timeLogs: [],
-      reviews: [],
-      goals: [],
-    });
-    expect(lowData.enoughData).toBe(false);
   });
 
   it('generates repeating instances idempotently across frequencies, DST, far timezones, year boundary, and gaps without backlog', () => {

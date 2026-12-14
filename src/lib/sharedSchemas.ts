@@ -97,6 +97,15 @@ export const CreateHabitInputSchema = z.object({
   targetPerDay: z.number().int().min(1).max(20).default(1),
 });
 
+export const UpdateHabitInputSchema = z
+  .object({
+    name: z.string().trim().min(1, 'Habit name is required').max(140).optional(),
+    targetPerDay: z.number().int().min(1).max(20).optional(),
+  })
+  .refine((v) => v.name !== undefined || v.targetPerDay !== undefined, {
+    message: 'Nothing to update',
+  });
+
 export const LogHabitInputSchema = z.object({
   id: z.string().max(120).optional(),
   date: DateKeySchema,
@@ -188,11 +197,28 @@ export const ImportLocalWorkspaceSchema = z.object({
   activeTimerSession: TimerSessionSnapshotSchema.nullable().optional(),
 });
 
+function stripControlChars(value: string): string {
+  return value.replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g, '');
+}
+
 export const FeedbackInputSchema = z.object({
-  category: z.enum(['bug', 'feedback', 'feature']),
-  message: z.string().trim().min(5, 'Describe your feedback in at least 5 characters').max(1500),
-  page: z.string().max(120).default('/today'),
-  viewport: z.string().max(40).default('unknown'),
+  category: z.enum(['bug', 'feedback', 'feature']).default('feedback'),
+  message: z.preprocess(
+    (v) => (typeof v === 'string' ? stripControlChars(v).trim() : v),
+    z
+      .string()
+      .min(5, 'Write 5 to 2000 characters.')
+      .max(2000, 'Write 5 to 2000 characters.')
+  ),
+  page: z.preprocess(
+    (v) => (typeof v === 'string' ? stripControlChars(v).trim() : v),
+    z.string().max(120).default('/today')
+  ),
+  viewport: z.preprocess(
+    (v) => (typeof v === 'string' ? stripControlChars(v).trim() : v),
+    z.string().max(40).default('unknown')
+  ),
+  website: z.string().max(200).optional(),
 });
 
 export const ParseTasksBodySchema = z.object({

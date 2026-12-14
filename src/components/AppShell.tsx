@@ -4,8 +4,6 @@ import {
   BookOpen,
   CalendarClock,
   CheckSquare,
-  Compass,
-  Flame,
   HelpCircle,
   LayoutGrid,
   LogOut,
@@ -64,10 +62,8 @@ const PRIMARY_NAV: { route: RoutePath; label: string; icon: typeof CheckSquare }
 ];
 
 const TRACKING_NAV: { route: RoutePath; label: string; icon: typeof CheckSquare }[] = [
-  { route: '/habits', label: 'Habits', icon: Flame },
   { route: '/review', label: 'Review', icon: MoonStar },
   { route: '/week', label: 'Week', icon: BarChart3 },
-  { route: '/insights', label: 'Insights', icon: Compass },
   { route: '/goals', label: 'Goals', icon: Target },
   { route: '/syllabus', label: 'Syllabus', icon: BookOpen },
   { route: '/groups', label: 'Groups', icon: Users },
@@ -77,9 +73,7 @@ const MORE_ITEMS: { route: RoutePath; label: string; icon: typeof CheckSquare }[
   { route: '/syllabus', label: 'Syllabus', icon: BookOpen },
   { route: '/groups', label: 'Groups', icon: Users },
   { route: '/plan', label: 'Plan', icon: CalendarClock },
-  { route: '/habits', label: 'Habits', icon: Flame },
   { route: '/week', label: 'Week', icon: BarChart3 },
-  { route: '/insights', label: 'Insights', icon: Compass },
   { route: '/goals', label: 'Goals', icon: Target },
   { route: '/settings', label: 'Settings', icon: Settings },
   { route: '/help', label: 'Help', icon: HelpCircle },

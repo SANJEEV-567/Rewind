@@ -54,11 +54,19 @@ import {
 
 export interface FeedbackRecord {
   id: string;
-  userId: string;
+  userId: string | null;
+  userEmail?: string;
   category: 'bug' | 'feedback' | 'feature';
   message: string;
   page: string;
   viewport: string;
+  appVersion: string;
+  userAgent: string;
+  emailStatus: 'pending' | 'sent' | 'failed';
+  emailAttempts: number;
+  lastEmailError: string | null;
+  lastAttemptAt: string | null;
+  nextRetryAt: string | null;
   createdAt: string;
 }
 
@@ -880,6 +888,19 @@ export class RewindRepository {
     return habit;
   }
 
+  updateHabit(
+    userId: string,
+    habitId: string,
+    patch: { name?: string; targetPerDay?: number }
+  ): Habit | null {
+    const record = this.ensureUser(userId);
+    const habit = record.habits.find((h) => h.id === habitId && h.userId === userId);
+    if (!habit) return null;
+    if (patch.name !== undefined) habit.name = patch.name;
+    if (patch.targetPerDay !== undefined) habit.targetPerDay = patch.targetPerDay;
+    return habit;
+  }
+
   deleteHabit(userId: string, habitId: string): boolean {
     const record = this.ensureUser(userId);
     const before = record.habits.length;
@@ -1173,16 +1194,72 @@ export class RewindRepository {
 
   submitFeedback(
     userId: string,
-    input: { category: 'bug' | 'feedback' | 'feature'; message: string; page: string; viewport: string }
+    input: {
+      category: 'bug' | 'feedback' | 'feature';
+      message: string;
+      page: string;
+      viewport: string;
+      appVersion?: string;
+      userAgent?: string;
+      userEmail?: string;
+    }
   ): FeedbackRecord {
     const entry: FeedbackRecord = {
       id: `fb-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       userId,
-      ...input,
+      userEmail: input.userEmail,
+      category: input.category,
+      message: input.message,
+      page: input.page,
+      viewport: input.viewport,
+      appVersion: input.appVersion || '0.1.0',
+      userAgent: input.userAgent || 'unknown',
+      emailStatus: 'pending',
+      emailAttempts: 0,
+      lastEmailError: null,
+      lastAttemptAt: null,
+      nextRetryAt: null,
       createdAt: new Date().toISOString(),
     };
     this.feedbackList.push(entry);
     return entry;
+  }
+
+  updateFeedbackEmailStatus(
+    feedbackId: string,
+    patch: {
+      emailStatus: 'pending' | 'sent' | 'failed';
+      emailAttempts: number;
+      lastEmailError: string | null;
+      lastAttemptAt: string;
+      nextRetryAt: string | null;
+    }
+  ): FeedbackRecord | null {
+    const found = this.feedbackList.find((f) => f.id === feedbackId);
+    if (!found) return null;
+    found.emailStatus = patch.emailStatus;
+    found.emailAttempts = patch.emailAttempts;
+    found.lastEmailError = patch.lastEmailError;
+    found.lastAttemptAt = patch.lastAttemptAt;
+    found.nextRetryAt = patch.nextRetryAt;
+    return found;
+  }
+
+  listRetryableFeedback(nowIso = new Date().toISOString(), limit = 20): FeedbackRecord[] {
+    const nowMs = Date.parse(nowIso);
+    return this.feedbackList
+      .filter((f) => {
+        if (f.emailStatus === 'sent') return false;
+        if (f.emailAttempts >= 5) return false;
+        if (f.emailStatus === 'pending' && nowMs - Date.parse(f.createdAt) < 60_000) return false;
+        if (f.nextRetryAt && Date.parse(f.nextRetryAt) > nowMs) return false;
+        return true;
+      })
+      .slice(0, limit);
+  }
+
+  getFeedbackById(feedbackId: string): FeedbackRecord | null {
+    return this.feedbackList.find((f) => f.id === feedbackId) ?? null;
   }
 
   getAdminSummary(): {
