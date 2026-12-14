@@ -9,6 +9,7 @@ const BANNED_WORD_REGEX = /\b(failed|overdue|lazy|behind|missed|you should)\b/gi
 const ALLOWED_BUTTON_EXCEPTIONS = new Set([
   'Skip to content',
   'All & Clear',
+  'This and future',
 ]);
 
 const ALLOWED_HEADING_EXCEPTIONS = new Set([
