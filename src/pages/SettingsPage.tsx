@@ -46,7 +46,6 @@ const COMMON_TIMEZONES = [
 
 interface SettingsPageProps {
   state: RewindStoreState;
-  emailVerified?: boolean;
   onUpdateProfile: (updates: Partial<RewindStoreState['profile']>) => void;
   onDeleteAllData: (confirmation: string) => Promise<void> | void;
   onLogout: () => void;
@@ -57,7 +56,6 @@ interface SettingsPageProps {
 
 export function SettingsPage({
   state,
-  emailVerified = true,
   onUpdateProfile,
   onDeleteAllData,
   onLogout,
@@ -89,8 +87,6 @@ export function SettingsPage({
   const [emailPassword, setEmailPassword] = useState('');
   const [emailSaving, setEmailSaving] = useState(false);
   const [emailMsg, setEmailMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
-  const [verifyingEmail, setVerifyingEmail] = useState(false);
-  const [verifyMsg, setVerifyMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
   const supabase = getSupabaseBrowserClient();
 
@@ -240,11 +236,7 @@ export function SettingsPage({
     setEmailSaving(true);
     try {
       if (supabase) {
-        if (!emailPassword.trim()) {
-          setEmailMsg({ type: 'err', text: 'Enter current password to confirm email change.' });
-          return;
-        }
-        if (state.profile.email) {
+        if (state.profile.email && emailPassword) {
           const { error: reauthError } = await supabase.auth.signInWithPassword({
             email: state.profile.email,
             password: emailPassword,
@@ -277,30 +269,6 @@ export function SettingsPage({
       setEmailMsg({ type: 'err', text: normalizeAuthError(err).message });
     } finally {
       setEmailSaving(false);
-    }
-  };
-
-  const handleVerifyEmailLater = async () => {
-    if (!supabase || !state.profile.email || verifyingEmail) return;
-    setVerifyingEmail(true);
-    setVerifyMsg(null);
-    try {
-      const { error } = await supabase.auth.resend({
-        type: 'signup',
-        email: state.profile.email,
-        options: {
-          emailRedirectTo: `${window.location.origin}/auth/callback`,
-        },
-      });
-      if (error) {
-        setVerifyMsg({ type: 'err', text: normalizeAuthError(error).message });
-      } else {
-        setVerifyMsg({ type: 'ok', text: 'Verification link sent. Optional.' });
-      }
-    } catch (err) {
-      setVerifyMsg({ type: 'err', text: normalizeAuthError(err).message });
-    } finally {
-      setVerifyingEmail(false);
     }
   };
 
@@ -538,47 +506,12 @@ export function SettingsPage({
         </div>
 
         <div className="space-y-5 pt-3 border-t border-[var(--border-hairline)]">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <h3 className="text-sm font-bold text-[var(--ink-primary)]">Account</h3>
-                {supabase && (
-                  <span
-                    className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${
-                      emailVerified
-                        ? 'bg-[var(--success-bg)] text-[var(--success-ink)]'
-                        : 'bg-[var(--q2-bg)] text-[var(--q2-ink)]'
-                    }`}
-                  >
-                    {emailVerified ? 'Verified' : 'Unverified'}
-                  </span>
-                )}
-              </div>
-              <p className="text-xs text-[var(--ink-muted)] mt-0.5 truncate">
-                {state.profile.email || 'Signed in'}
-              </p>
-            </div>
-            {supabase && !emailVerified && state.profile.email && (
-              <button
-                type="button"
-                disabled={verifyingEmail}
-                onClick={() => void handleVerifyEmailLater()}
-                className="px-3 py-2 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] hover:border-[var(--brand-primary)] disabled:opacity-60 text-xs font-semibold text-[var(--brand-accent-ink)] min-h-[44px] shrink-0"
-              >
-                {verifyingEmail ? 'Sending...' : 'Verify email'}
-              </button>
-            )}
-          </div>
-          {verifyMsg && (
-            <p
-              role={verifyMsg.type === 'err' ? 'alert' : 'status'}
-              className={`text-xs font-medium ${
-                verifyMsg.type === 'err' ? 'text-[var(--q1-ink)]' : 'text-[var(--success-ink)]'
-              }`}
-            >
-              {verifyMsg.text}
+          <div>
+            <h3 className="text-sm font-bold text-[var(--ink-primary)]">Account</h3>
+            <p className="text-xs text-[var(--ink-muted)] mt-0.5 truncate">
+              {state.profile.email || 'Signed in'}
             </p>
-          )}
+          </div>
 
           {/* Change Password */}
           <form onSubmit={handleChangePassword} className="space-y-3 p-4 rounded-[18px] bg-[var(--bg-subtle)] border border-[var(--border-hairline)]">

@@ -4,7 +4,6 @@ test.describe('Cloud Sync, Empty Onboarding & Strict Two-User Isolation', () => 
   test('new signup starts empty, syncs across 3 devices (desktop/tablet/mobile), flushes offline queue once without duplicates, isolates two users on same browser, and deletes account cleanly', async ({
     browser,
   }) => {
-    test.setTimeout(60_000);
     const unique = `${Date.now()}-${Math.floor(Math.random() * 10000)}`;
     const emailA = `cloud.a.${unique}@university.edu`;
     const passA = 'strong cloud password a 2026';
@@ -154,9 +153,8 @@ test.describe('Cloud Sync, Empty Onboarding & Strict Two-User Isolation', () => 
     await device1.getByLabel(/Type email or password/).fill(emailB);
     await device1.getByRole('button', { name: 'Delete', exact: true }).click();
     await expect(device1).toHaveURL(/\/login$/);
-    await expect(device1.getByRole('heading', { name: 'Log in' })).toBeVisible();
 
-    await device1.getByLabel('Email', { exact: true }).fill(emailB);
+    await device1.getByLabel('Email').fill(emailB);
     await device1.getByLabel('Password', { exact: true }).fill(passB);
     await device1.getByRole('button', { name: 'Log in' }).click();
     await expect(device1.getByRole('alert')).toContainText('Email or password is incorrect.');

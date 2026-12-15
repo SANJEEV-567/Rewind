@@ -90,7 +90,7 @@ import {
   AuthForgotPasswordSchema,
   AuthPasswordLoginSchema,
   AuthPasswordSignupSchema,
-  AuthSignupGuardSchema,
+  AuthResendSchema,
   ChangeEmailSchema,
   ChangePasswordSchema,
   CreateGoalInputSchema,
@@ -138,15 +138,12 @@ const aiRateLimitMap = new Map<string, { day: string; count: number }>();
 const writeRateLimitMap = new Map<string, { minuteBucket: number; count: number }>();
 const authIpLimitMap = new Map<string, { windowStart: number; count: number }>();
 const authEmailLimitMap = new Map<string, { windowStart: number; count: number }>();
-const signupIpLimitMap = new Map<string, { windowStart: number; count: number }>();
 const parseCache = new Map<string, unknown[]>();
 const insightCache = new Map<string, string>();
 
 const AUTH_WINDOW_MS = 15 * 60 * 1000;
 const AUTH_IP_LIMIT = 60;
 const AUTH_EMAIL_LIMIT = 10;
-const SIGNUP_WINDOW_MS = 60 * 60 * 1000;
-const SIGNUP_IP_LIMIT = 5;
 
 function isSecureRequest(req: Request): boolean {
   return req.secure || req.header('x-forwarded-proto') === 'https';
@@ -161,12 +158,11 @@ function getClientIp(req: Request): string {
 function consumeAuthBucket(
   store: Map<string, { windowStart: number; count: number }>,
   key: string,
-  limit: number,
-  windowMs = AUTH_WINDOW_MS
+  limit: number
 ): boolean {
   const now = Date.now();
   const entry = store.get(key);
-  if (!entry || now - entry.windowStart > windowMs) {
+  if (!entry || now - entry.windowStart > AUTH_WINDOW_MS) {
     store.set(key, { windowStart: now, count: 1 });
     return true;
   }
@@ -175,17 +171,6 @@ function consumeAuthBucket(
   }
   entry.count += 1;
   return true;
-}
-
-function isDirectLoopback(req: Request): boolean {
-  if (req.header('x-forwarded-for') || isProductionSupabaseRequired()) return false;
-  const ip = req.ip || '';
-  return ip === '127.0.0.1' || ip === '::1' || ip === '::ffff:127.0.0.1';
-}
-
-function checkSignupIpRateLimit(req: Request): boolean {
-  const limit = isDirectLoopback(req) ? 60 : SIGNUP_IP_LIMIT;
-  return consumeAuthBucket(signupIpLimitMap, getClientIp(req), limit, SIGNUP_WINDOW_MS);
 }
 
 function checkAuthAttemptRateLimit(req: Request, email?: string): boolean {
@@ -366,7 +351,7 @@ export function createApiRouter() {
     });
   });
 
-  // Auth routes (Email + Password only; immediate login with no verification step)
+  // Auth routes (Email + Password only; in production Supabase Auth is required)
   router.post('/auth/signup', async (req: Request, res: Response) => {
     if (isProductionSupabaseRequired()) {
       res.status(503).json({
@@ -382,21 +367,16 @@ export function createApiRouter() {
       return;
     }
 
-    if (body.data.website && body.data.website.trim().length > 0) {
-      res.status(400).json({ error: 'Could not complete signup. Check your details.' });
-      return;
-    }
-
     const email = body.data.email.toLowerCase();
-    if (!checkSignupIpRateLimit(req) || !checkAuthAttemptRateLimit(req, email)) {
+    if (!checkAuthAttemptRateLimit(req, email)) {
       await delayAuthResponse();
-      res.status(429).json({ error: 'Too many signup attempts. Please wait and try again.' });
+      res.status(429).json({ error: 'Too many attempts. Please wait a minute before trying again.' });
       return;
     }
 
     const captchaValid = await verifyTurnstileToken(body.data.turnstileToken, getClientIp(req));
     if (!captchaValid) {
-      res.status(400).json({ error: 'Security check could not verify. Please retry.' });
+      res.status(400).json({ error: 'Security verification failed. Please retry.' });
       return;
     }
 
@@ -408,7 +388,8 @@ export function createApiRouter() {
     if (!record) {
       await delayAuthResponse();
       res.status(409).json({
-        error: 'Try logging in instead.',
+        error:
+          'Could not complete signup with those details. If you already have an account, try signing in or resetting your password.',
       });
       return;
     }
@@ -424,57 +405,6 @@ export function createApiRouter() {
       token,
       user: { userId: record.profile.id, email, name: record.profile.name },
     });
-  });
-
-  // Server-side guard (5 sign-ups/IP/hour + honeypot + Turnstile) paired with Supabase client signUp
-  router.post('/auth/signup-guard', async (req: Request, res: Response) => {
-    const body = AuthSignupGuardSchema.safeParse(req.body);
-    if (!body.success) {
-      res.status(400).json({ error: body.error.issues[0]?.message || 'Enter a valid email address.' });
-      return;
-    }
-    if (body.data.website && body.data.website.trim().length > 0) {
-      res.status(400).json({ error: 'Could not complete signup. Check your details.' });
-      return;
-    }
-    if (!checkSignupIpRateLimit(req) || !checkAuthAttemptRateLimit(req, body.data.email)) {
-      await delayAuthResponse();
-      res.status(429).json({ error: 'Too many signup attempts. Please wait and try again.' });
-      return;
-    }
-    const captchaValid = await verifyTurnstileToken(body.data.turnstileToken, getClientIp(req));
-    if (!captchaValid) {
-      res.status(400).json({ error: 'Security check could not verify. Please retry.' });
-      return;
-    }
-    res.json({ ok: true });
-  });
-
-  router.post('/auth/login-guard', async (req: Request, res: Response) => {
-    const body = AuthForgotPasswordSchema.safeParse(req.body);
-    if (!body.success) {
-      res.status(400).json({ error: 'Enter a valid email address.' });
-      return;
-    }
-    if (!checkAuthAttemptRateLimit(req, body.data.email)) {
-      await delayAuthResponse();
-      res.status(429).json({ error: 'Too many attempts. Please wait a minute before trying again.' });
-      return;
-    }
-    res.json({ ok: true });
-  });
-
-  router.post('/auth/config-warning', (req: Request, res: Response) => {
-    const reason =
-      req.body && typeof req.body === 'object' && typeof (req.body as { reason?: unknown }).reason === 'string'
-        ? (req.body as { reason: string }).reason
-        : 'unknown';
-    if (reason === 'signup_missing_session') {
-      console.warn(
-        '[auth-config] WARNING: Supabase signUp returned session=null. Disable "Confirm email" in Supabase Dashboard -> Authentication -> Providers -> Email so new users sign in immediately.'
-      );
-    }
-    res.json({ ok: true });
   });
 
   router.post('/auth/login', async (req: Request, res: Response) => {
@@ -532,6 +462,24 @@ export function createApiRouter() {
     }
     await delayAuthResponse(100);
     res.json({ ok: true, message: 'If that email exists, we sent a reset link.' });
+  });
+
+  router.post('/auth/resend', async (req: Request, res: Response) => {
+    const parsed = AuthResendSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: 'Enter a valid email address.' });
+      return;
+    }
+    if (!checkAuthAttemptRateLimit(req, parsed.data.email)) {
+      await delayAuthResponse();
+      res.status(429).json({ error: 'Too many attempts. Please wait a minute before trying again.' });
+      return;
+    }
+    await delayAuthResponse(100);
+    res.json({
+      ok: true,
+      message: 'If that account is waiting for confirmation, a new email has been sent.',
+    });
   });
 
   router.post('/auth/change-password', requireAuth, async (req: AuthedRequest, res: Response) => {
