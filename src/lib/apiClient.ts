@@ -176,13 +176,14 @@ export async function signupWithPasswordApi(
   password: string,
   name?: string,
   confirmPassword?: string,
-  turnstileToken?: string
+  turnstileToken?: string,
+  website?: string
 ): Promise<{ token: string; user: { userId: string; email: string; name: string } }> {
   const data = await apiFetch<{ token: string; user: { userId: string; email: string; name: string } }>(
     '/api/auth/signup',
     {
       method: 'POST',
-      body: JSON.stringify({ email, password, name, confirmPassword, turnstileToken }),
+      body: JSON.stringify({ email, password, name, confirmPassword, turnstileToken, website }),
     }
   );
   setAuthToken(data.token);
@@ -206,10 +207,28 @@ export function forgotPasswordApi(email: string): Promise<{ ok: boolean; message
   });
 }
 
-export function resendConfirmationApi(email: string): Promise<{ ok: boolean; message: string }> {
-  return apiFetch('/api/auth/resend', {
+export function signupGuardApi(
+  email: string,
+  turnstileToken?: string,
+  website?: string
+): Promise<{ ok: boolean }> {
+  return apiFetch('/api/auth/signup-guard', {
+    method: 'POST',
+    body: JSON.stringify({ email, turnstileToken, website }),
+  });
+}
+
+export function loginGuardApi(email: string): Promise<{ ok: boolean }> {
+  return apiFetch('/api/auth/login-guard', {
     method: 'POST',
     body: JSON.stringify({ email }),
+  });
+}
+
+export function reportAuthConfigWarningApi(reason: 'signup_missing_session'): Promise<{ ok: boolean }> {
+  return apiFetch('/api/auth/config-warning', {
+    method: 'POST',
+    body: JSON.stringify({ reason }),
   });
 }
 
