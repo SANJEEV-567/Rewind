@@ -272,7 +272,6 @@ export const AuthPasswordSignupSchema = AuthPasswordLoginSchema.extend({
   name: z.string().trim().min(1, 'Name is required.').max(100).optional(),
   confirmPassword: z.string().optional(),
   turnstileToken: z.string().max(4096).optional(),
-  website: z.string().max(200).optional(),
 }).refine(
   (data) => data.confirmPassword === undefined || data.password === data.confirmPassword,
   {
@@ -288,7 +287,6 @@ export const AuthSignupFormSchema = z
     password: PasswordSchema,
     confirmPassword: z.string().min(1, 'Confirm your password.'),
     turnstileToken: z.string().max(4096).optional(),
-    website: z.string().max(200).optional(),
   })
   .refine((data) => data.password === data.confirmPassword, {
     message: 'Passwords do not match.',
@@ -299,10 +297,8 @@ export const AuthForgotPasswordSchema = z.object({
   email: EmailSchema,
 });
 
-export const AuthSignupGuardSchema = z.object({
+export const AuthResendSchema = z.object({
   email: EmailSchema,
-  turnstileToken: z.string().max(4096).optional(),
-  website: z.string().max(200).optional(),
 });
 
 export const AuthResetPasswordSchema = z
@@ -484,7 +480,7 @@ export const ToggleGroupTopicHelperInputSchema = z.object({
 
 export function normalizeAuthError(err: unknown): {
   message: string;
-  alreadyRegistered?: boolean;
+  unconfirmed?: boolean;
   rateLimited?: boolean;
   expiredSession?: boolean;
 } {
@@ -493,7 +489,8 @@ export function normalizeAuthError(err: unknown): {
 
   if (lower.includes('email not confirmed') || lower.includes('confirm your email')) {
     return {
-      message: 'Account waiting confirmation. Ask support.',
+      message: 'Confirm your email, then log in.',
+      unconfirmed: true,
     };
   }
   if (
@@ -540,16 +537,9 @@ export function normalizeAuthError(err: unknown): {
   if (lower.includes('same password')) {
     return { message: 'Pick a new password.' };
   }
-  if (
-    lower.includes('user already registered') ||
-    lower.includes('already exists') ||
-    lower.includes('already registered') ||
-    lower.includes('email_exists') ||
-    lower.includes('try logging in instead')
-  ) {
+  if (lower.includes('user already registered') || lower.includes('already exists')) {
     return {
-      message: 'Try logging in instead.',
-      alreadyRegistered: true,
+      message: 'Check details, log in, or reset password.',
     };
   }
   return { message: raw || 'Could not sign in. Try again.' };
