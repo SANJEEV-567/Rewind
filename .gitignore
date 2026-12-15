@@ -1,13 +1,1 @@
-node_modules/
-build/
-dist/
-.next/
-.vercel/
-coverage/
-test-results/
-playwright-report/
-.DS_Store
-*.log
-.env*
-!.env.example
-.aistudio/
+node_modules

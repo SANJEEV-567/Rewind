@@ -1,0 +1,16 @@
+User-agent: *
+Allow: /
+Allow: /privacy
+Allow: /terms
+Allow: /help
+Allow: /changelog
+Disallow: /today
+Disallow: /matrix
+Disallow: /review
+Disallow: /week
+Disallow: /habits
+Disallow: /settings
+Disallow: /admin
+Disallow: /api/
+
+Sitemap: /sitemap.xml

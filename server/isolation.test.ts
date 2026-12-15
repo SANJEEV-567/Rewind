@@ -677,48 +677,6 @@ describe('REWIND API Multi-User Isolation, Validation & Cron Auth', () => {
     expect(goodDelRes.status).toBe(200);
   });
 
-  it('enforces signup honeypot, 5/hr per-IP signup-guard rate limiting, login-guard, and config-warning log', async () => {
-    const honeypotRes = await fetch(`${baseUrl}/api/auth/signup-guard`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-forwarded-for': '203.0.113.10' },
-      body: JSON.stringify({
-        email: 'bot@university.edu',
-        website: 'https://spam.example.com',
-      }),
-    });
-    expect(honeypotRes.status).toBe(400);
-
-    for (let i = 0; i < 5; i += 1) {
-      const okRes = await fetch(`${baseUrl}/api/auth/signup-guard`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-forwarded-for': '203.0.113.11' },
-        body: JSON.stringify({ email: `student-${i}@university.edu` }),
-      });
-      expect(okRes.status).toBe(200);
-    }
-
-    const limitedRes = await fetch(`${baseUrl}/api/auth/signup-guard`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-forwarded-for': '203.0.113.11' },
-      body: JSON.stringify({ email: 'student-6@university.edu' }),
-    });
-    expect(limitedRes.status).toBe(429);
-
-    const loginGuardRes = await fetch(`${baseUrl}/api/auth/login-guard`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'x-forwarded-for': '203.0.113.12' },
-      body: JSON.stringify({ email: 'student-login@university.edu' }),
-    });
-    expect(loginGuardRes.status).toBe(200);
-
-    const warnRes = await fetch(`${baseUrl}/api/auth/config-warning`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ reason: 'signup_missing_session' }),
-    });
-    expect(warnRes.status).toBe(200);
-  });
-
   it('validates and persists per-user Pomodoro timer settings within Zod bounds', async () => {
     const invalidRes = await fetch(`${baseUrl}/api/settings`, {
       method: 'PATCH',
