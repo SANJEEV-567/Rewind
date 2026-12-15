@@ -1,0 +1,31 @@
+{
+  "id": "/",
+  "name": "Rewind",
+  "short_name": "Rewind",
+  "description": "Stop firefighting. Start planning. Eisenhower matrix tasks, adjustable Pomodoro focus, forgiving habit streaks, and 30-second night reviews.",
+  "start_url": "/today",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#F2F4F7",
+  "theme_color": "#1C1D21",
+  "icons": [
+    {
+      "src": "/pwa-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/pwa-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/pwa-maskable-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
