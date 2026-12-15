@@ -82,8 +82,12 @@ describe('Auth Zod Schemas & Password Rules', () => {
     expect(normalizeAuthError(new Error('Invalid login credentials')).message).toBe(
       'Email or password is incorrect.'
     );
-    const unconfirmed = normalizeAuthError(new Error('Email not confirmed'));
-    expect(unconfirmed.unconfirmed).toBe(true);
+    const dup = normalizeAuthError(new Error('User already registered'));
+    expect(dup.alreadyRegistered).toBe(true);
+    expect(dup.message).toBe('Try logging in instead.');
+    expect(normalizeAuthError(new Error('Email not confirmed')).message).toBe(
+      'Account waiting confirmation. Ask support.'
+    );
     expect(normalizeAuthError(new Error('over_email_send_rate_limit')).rateLimited).toBe(true);
     expect(normalizeAuthError(new Error('otp_expired')).expiredSession).toBe(true);
   });

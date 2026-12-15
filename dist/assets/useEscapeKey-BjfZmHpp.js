@@ -1,1 +1,0 @@
-import{Qt as e,tn as t}from"./index-BSDuEbzp.js";var n=t(e(),1);function r(e,t){(0,n.useEffect)(()=>{if(!e)return;let n=e=>{e.key===`Escape`&&t()};return window.addEventListener(`keydown`,n),()=>window.removeEventListener(`keydown`,n)},[e,t])}export{r as t};

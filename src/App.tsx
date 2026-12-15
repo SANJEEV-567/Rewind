@@ -219,6 +219,7 @@ function RewindApp() {
   const [authReady, setAuthReady] = useState(false);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [authUserId, setAuthUserId] = useState<string | null>(null);
+  const [emailVerified, setEmailVerified] = useState(true);
   const authUserIdRef = useRef<string | null>(null);
   authUserIdRef.current = authUserId;
 
@@ -303,11 +304,13 @@ function RewindApp() {
           setAuthToken(sessionData.session.access_token);
           setActiveUserId(userData.user.id);
           setAuthUserId(userData.user.id);
+          setEmailVerified(Boolean(userData.user.email_confirmed_at));
           setIsAuthenticated(true);
         } else {
           setAuthToken(null);
           setActiveUserId(null);
           setAuthUserId(null);
+          setEmailVerified(true);
           setIsAuthenticated(false);
         }
         setAuthReady(true);
@@ -342,6 +345,7 @@ function RewindApp() {
         setAuthToken(session.access_token);
         setActiveUserId(nextUid);
         setAuthUserId(nextUid);
+        setEmailVerified(Boolean(session.user.email_confirmed_at));
         setIsAuthenticated(true);
         void queryClient.invalidateQueries({ queryKey: ['workspace', nextUid] });
         if (event === 'PASSWORD_RECOVERY') {
@@ -1162,10 +1166,12 @@ function RewindApp() {
       if (data.session?.access_token) {
         setAuthToken(data.session.access_token);
         nextUid = data.session.user?.id ?? null;
+        setEmailVerified(Boolean(data.session.user?.email_confirmed_at));
       }
     } else {
       const me = await fetchCurrentSessionApi();
       nextUid = me?.user?.userId ?? null;
+      setEmailVerified(true);
     }
 
     if (authUserIdRef.current && nextUid && authUserIdRef.current !== nextUid) {
@@ -1548,6 +1554,7 @@ function RewindApp() {
             {route === '/settings' && (
               <SettingsPage
                 state={storeState}
+                emailVerified={emailVerified}
                 onUpdateProfile={(updates) => {
                   void runOptimistic(
                     (prev) => ({ ...prev, profile: { ...prev.profile, ...updates } }),

@@ -7,13 +7,14 @@ import {
   EyeOff,
   Lock,
   Mail,
-  RefreshCw,
   User,
 } from 'lucide-react';
 import {
   forgotPasswordApi,
+  loginGuardApi,
   loginWithPasswordApi,
-  resendConfirmationApi,
+  reportAuthConfigWarningApi,
+  signupGuardApi,
   signupWithPasswordApi,
 } from '../lib/apiClient';
 import {
@@ -283,10 +284,6 @@ export function LoginPage({
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
-  const [infoMsg, setInfoMsg] = useState('');
-  const [needsConfirmation, setNeedsConfirmation] = useState(false);
-  const [resending, setResending] = useState(false);
-  const { cooldown, startCooldown } = useResendCooldown(0);
 
   const supabase = getSupabaseBrowserClient();
 
@@ -299,19 +296,16 @@ export function LoginPage({
     }
 
     setErrorMsg('');
-    setInfoMsg('');
-    setNeedsConfirmation(false);
     setLoading(true);
     try {
       if (supabase) {
+        await loginGuardApi(parsed.data.email);
         const { error } = await supabase.auth.signInWithPassword({
           email: parsed.data.email,
           password: parsed.data.password,
         });
         if (error) {
-          const normalized = normalizeAuthError(error);
-          setErrorMsg(normalized.message);
-          setNeedsConfirmation(Boolean(normalized.unconfirmed));
+          setErrorMsg(normalizeAuthError(error).message);
           return;
         }
       } else if (isHostedDeployment()) {
@@ -326,37 +320,9 @@ export function LoginPage({
         redirectTo === '/login' || redirectTo === '/signup' ? '/today' : redirectTo;
       onNavigate(target);
     } catch (err) {
-      const normalized = normalizeAuthError(err);
-      setErrorMsg(normalized.message);
-      setNeedsConfirmation(Boolean(normalized.unconfirmed));
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleResendConfirmation = async () => {
-    const trimmedEmail = email.trim().toLowerCase();
-    if (!trimmedEmail || cooldown > 0 || resending) return;
-    setResending(true);
-    setErrorMsg('');
-    try {
-      if (supabase) {
-        await supabase.auth.resend({
-          type: 'signup',
-          email: trimmedEmail,
-          options: {
-            emailRedirectTo: `${window.location.origin}/auth/callback`,
-          },
-        });
-      } else {
-        await resendConfirmationApi(trimmedEmail);
-      }
-      setInfoMsg('If that account needs confirmation, we sent a fresh link to your inbox.');
-      startCooldown(60);
-    } catch (err) {
       setErrorMsg(normalizeAuthError(err).message);
     } finally {
-      setResending(false);
+      setLoading(false);
     }
   };
 
@@ -375,24 +341,7 @@ export function LoginPage({
         </div>
       )}
 
-      <FormInfoBanner message={infoMsg} />
       <FormErrorBanner message={errorMsg} />
-
-      {needsConfirmation && (
-        <button
-          type="button"
-          disabled={cooldown > 0 || resending}
-          onClick={() => void handleResendConfirmation()}
-          className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-xs font-semibold text-[var(--brand-accent-ink)] min-h-[44px] disabled:opacity-60"
-        >
-          <RefreshCw size={14} aria-hidden="true" />
-          {cooldown > 0
-            ? `Resend (${cooldown}s)`
-            : resending
-              ? 'Sending...'
-              : 'Resend email'}
-        </button>
-      )}
 
       <form onSubmit={handleSubmit} className="space-y-4" noValidate>
         <div>
@@ -470,12 +419,10 @@ export function SignupPage({ onAuthComplete, onNavigate }: SignupPageProps) {
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [turnstileToken, setTurnstileToken] = useState('');
+  const [website, setWebsite] = useState('');
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
-  const [awaitingConfirmation, setAwaitingConfirmation] = useState(false);
-  const [resending, setResending] = useState(false);
-  const [resendInfo, setResendInfo] = useState('');
-  const { cooldown, startCooldown } = useResendCooldown(0);
+  const [alreadyRegistered, setAlreadyRegistered] = useState(false);
 
   const supabase = getSupabaseBrowserClient();
 
@@ -487,34 +434,42 @@ export function SignupPage({ onAuthComplete, onNavigate }: SignupPageProps) {
       password,
       confirmPassword,
       turnstileToken: turnstileToken || undefined,
+      website: website || undefined,
     });
     if (!parsed.success) {
       setErrorMsg(parsed.error.issues[0]?.message || 'Check your signup details.');
+      setAlreadyRegistered(false);
       return;
     }
 
     setErrorMsg('');
-    setResendInfo('');
+    setAlreadyRegistered(false);
     setLoading(true);
     try {
       if (supabase) {
+        await signupGuardApi(
+          parsed.data.email,
+          parsed.data.turnstileToken,
+          website || undefined
+        );
         const { data, error } = await supabase.auth.signUp({
           email: parsed.data.email,
           password: parsed.data.password,
           options: {
             data: { full_name: parsed.data.name },
-            emailRedirectTo: `${window.location.origin}/auth/callback`,
             captchaToken: parsed.data.turnstileToken,
           },
         });
         if (error) {
-          setErrorMsg(normalizeAuthError(error).message);
+          const normalized = normalizeAuthError(error);
+          setErrorMsg(normalized.message);
+          setAlreadyRegistered(Boolean(normalized.alreadyRegistered));
           return;
         }
-        // When email confirmation is ON or email already exists (empty identities), stay neutral
+        // Email confirmation must be OFF so users receive a live session immediately
         if (!data.session) {
-          setAwaitingConfirmation(true);
-          startCooldown(60);
+          void reportAuthConfigWarningApi('signup_missing_session').catch(() => undefined);
+          setErrorMsg("Sign-up isn't ready. Try again soon.");
           return;
         }
       } else if (isHostedDeployment()) {
@@ -526,85 +481,21 @@ export function SignupPage({ onAuthComplete, onNavigate }: SignupPageProps) {
           parsed.data.password,
           parsed.data.name,
           parsed.data.confirmPassword,
-          parsed.data.turnstileToken
+          parsed.data.turnstileToken,
+          website || undefined
         );
       }
 
       await onAuthComplete();
       onNavigate('/welcome');
     } catch (err) {
-      setErrorMsg(normalizeAuthError(err).message);
+      const normalized = normalizeAuthError(err);
+      setErrorMsg(normalized.message);
+      setAlreadyRegistered(Boolean(normalized.alreadyRegistered));
     } finally {
       setLoading(false);
     }
   };
-
-  const handleResend = async () => {
-    const trimmedEmail = email.trim().toLowerCase();
-    if (!trimmedEmail || cooldown > 0 || resending) return;
-    setResending(true);
-    setErrorMsg('');
-    try {
-      if (supabase) {
-        await supabase.auth.resend({
-          type: 'signup',
-          email: trimmedEmail,
-          options: {
-            emailRedirectTo: `${window.location.origin}/auth/callback`,
-          },
-        });
-      } else {
-        await resendConfirmationApi(trimmedEmail);
-      }
-      setResendInfo('If your account is awaiting verification, a new confirmation email is on the way.');
-      startCooldown(60);
-    } catch (err) {
-      setErrorMsg(normalizeAuthError(err).message);
-    } finally {
-      setResending(false);
-    }
-  };
-
-  if (awaitingConfirmation) {
-    return (
-      <AuthShell
-        title="Check your email"
-        subtitle="Open the confirmation link we sent."
-        onNavigate={onNavigate}
-      >
-        <div className="p-4 rounded-xl bg-[var(--bg-subtle)] border border-[var(--border-hairline)] text-xs text-[var(--ink-secondary)]">
-          Sent to <strong className="text-[var(--ink-primary)]">{email.trim().toLowerCase()}</strong>.
-        </div>
-
-        <FormInfoBanner message={resendInfo} />
-        <FormErrorBanner message={errorMsg} />
-
-        <div className="space-y-3">
-          <button
-            type="button"
-            disabled={cooldown > 0 || resending}
-            onClick={() => void handleResend()}
-            className="w-full inline-flex items-center justify-center gap-2 py-3 px-4 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-xs font-semibold text-[var(--ink-primary)] min-h-[44px] disabled:opacity-60"
-          >
-            <RefreshCw size={14} aria-hidden="true" />
-            {cooldown > 0
-              ? `Resend (${cooldown}s)`
-              : resending
-                ? 'Sending...'
-                : 'Resend email'}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => onNavigate('/login')}
-            className="w-full py-3 rounded-full bg-[var(--brand-primary)] hover:bg-[var(--brand-primary-hover)] text-[var(--brand-primary-ink)] text-sm font-semibold min-h-[44px]"
-          >
-            Log in
-          </button>
-        </div>
-      </AuthShell>
-    );
-  }
 
   return (
     <AuthShell
@@ -613,8 +504,31 @@ export function SignupPage({ onAuthComplete, onNavigate }: SignupPageProps) {
       onNavigate={onNavigate}
     >
       <FormErrorBanner message={errorMsg} />
+      {alreadyRegistered && (
+        <div className="flex justify-end -mt-2">
+          <button
+            type="button"
+            onClick={() => onNavigate('/login')}
+            className="text-xs font-semibold text-[var(--brand-accent-ink)] hover:underline min-h-[44px] px-2 inline-flex items-center"
+          >
+            Log in
+          </button>
+        </div>
+      )}
 
       <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+        {/* Honeypot field against automated bot submissions */}
+        <input
+          type="text"
+          name="website"
+          tabIndex={-1}
+          autoComplete="off"
+          aria-hidden="true"
+          value={website}
+          onChange={(e) => setWebsite(e.target.value)}
+          className="hidden"
+        />
+
         <div>
           <label htmlFor="signup-name" className="block text-sm font-semibold mb-1.5">
             Name
@@ -655,10 +569,14 @@ export function SignupPage({ onAuthComplete, onNavigate }: SignupPageProps) {
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
+              aria-describedby="signup-email-hint"
               placeholder="you@university.edu"
               className="w-full pl-10 pr-4 py-3 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-base min-h-[44px] focus:outline-none focus:border-[var(--brand-primary)]"
             />
           </div>
+          <p id="signup-email-hint" className="text-xs text-[var(--ink-muted)] mt-1">
+            Check your email address — used for password resets.
+          </p>
         </div>
 
         <div>

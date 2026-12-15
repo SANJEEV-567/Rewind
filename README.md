@@ -64,8 +64,9 @@ A responsive daily-life tracker and Eisenhower matrix task manager for students 
 
 1. **Supabase**:
    - Apply the migrations in `supabase/migrations/` (`0001_init.sql` through `0004_revoke_rpc_on_definer_functions.sql`).
-   - Under **Authentication -> Providers**, enable **Email** (Confirm email ON for production) and disable Google/Phone/Anonymous providers.
-   - Under **Authentication -> URL Configuration**, set Site URL and Redirect URLs (`/auth/callback`, `/reset-password`).
+   - Under **Authentication -> Providers**, enable **Email** (**Confirm email OFF** for immediate sign-up without email verification) and disable Google/Phone/Anonymous providers.
+   - Under **Authentication -> Password settings**, enforce minimum `8+` characters and enable **Leaked password protection**.
+   - Under **Authentication -> URL Configuration**, set Site URL and Redirect URLs (`/auth/callback`, `/reset-password`) for password recovery and optional email changes.
    - Schedule `select public.run_midnight_carryover();` via `pg_cron` at `00:05` daily.
 2. **Vercel**:
    - Connect your GitHub repository to Vercel (`npm run build` / output `dist`).
