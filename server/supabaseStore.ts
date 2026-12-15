@@ -18,10 +18,8 @@ import {
 import {
   Goal,
   GoalCategory,
-  GroupActivity,
   GroupHelpReply,
   GroupNote,
-  GroupRole,
   GroupSyllabusSubject,
   GroupSyllabusTopic,
   GroupSyllabusUnit,
