@@ -34,7 +34,9 @@ Set identically in Vercel **Production** and **Preview**, and locally in `.env.l
 
 1. **Authentication -> Providers:**
    - Enable **Email** (Email + Password). Disable unused social/OTP providers.
-   - Keep **Confirm email ON** in production (may disable only on a separate dev Supabase project).
+   - Set **Confirm email OFF** in production AND dev/preview so new sign-ups receive an active session immediately and redirect straight to `/welcome` with no email confirmation gate.
+   - Keep bot/abuse protections active: server-side signup rate limit (`5` sign-ups/IP/hour via `/api/auth/signup-guard` and `/api/auth/signup`), hidden honeypot field (`website`), and optional Cloudflare Turnstile (`NEXT_PUBLIC_TURNSTILE_SITE_KEY` / `TURNSTILE_SECRET_KEY`).
+   - Users can optionally trigger email verification later from **Settings -> Account** without blocking app access; changing account email re-authenticates via current password and triggers verification on the new email.
 2. **Authentication -> URL Configuration:**
    - **Site URL:** `https://rewind-os-smoky.vercel.app`
    - **Redirect URLs:**
@@ -105,4 +107,5 @@ npm run smoke
 
 - **Uptime & Logs:** Monitor `GET /api/health` (`{ ok: true, supabase: "ok" }`), Vercel Runtime Logs, and Supabase Logs / Security Advisor. Never log user task, review, or feedback message text.
 - **App Rollback:** In Vercel Dashboard (`rewind-os` -> Deployments), click **Promote to Production** on the last healthy deployment.
+- **Recent Deployment Fix (`main` -> `fix/signup-no-verify-and-deploy`):** Restored `TodayPage` habit props, `LazyFeedbackModal` `onNotify` callback, and `check-text-budget.mjs` button exceptions after PR #14 merge conflicts caused `tsc --noEmit` and Vercel builds to fail on commit `dbf9a885`.
 - **Database Rollback:** All migrations (`0014`–`0019`) are additive; if reverting code, old deployments remain compatible with new nullable columns/tables. For `0019`, manual `DOWN` statements are documented at the bottom of [supabase/migrations/0019_feedback_email_delivery.sql](supabase/migrations/0019_feedback_email_delivery.sql).

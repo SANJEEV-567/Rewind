@@ -4,6 +4,7 @@ test.describe('REWIND Email + Password Authentication Flows', () => {
   test('protected route redirects when logged out; signup, onboarding, refresh persistence, wrong password neutral error, forgot/reset, settings change password & delete work', async ({
     page,
   }) => {
+    test.setTimeout(60_000);
     const unique = `${Date.now()}-${Math.floor(Math.random() * 10000)}`;
     const email = `e2e.${unique}@university.edu`;
     const password = 'correct horse battery staple';
@@ -24,6 +25,7 @@ test.describe('REWIND Email + Password Authentication Flows', () => {
     await page.getByRole('button', { name: 'Sign up' }).click();
     await expect(page).toHaveURL(/\/signup$/);
     await expect(page.getByRole('heading', { name: 'Sign up' })).toBeVisible();
+    await expect(page.getByText(/Check your email address/)).toBeVisible();
 
     await page.getByLabel('Name').fill('E2E Student');
     await page.getByLabel('Email').fill(email);
@@ -57,6 +59,18 @@ test.describe('REWIND Email + Password Authentication Flows', () => {
     await page.getByLabel('Password', { exact: true }).fill('wrong-password-123');
     await page.getByRole('button', { name: 'Log in' }).click();
     await expect(page.getByRole('alert')).toContainText('Email or password is incorrect.');
+
+    // 6b. Duplicate email signup shows neutral guidance under 10 words + Log in link
+    await page.getByRole('button', { name: 'Sign up' }).click();
+    await expect(page).toHaveURL(/\/signup$/);
+    await page.getByLabel('Name').fill('Duplicate Student');
+    await page.getByLabel('Email').fill(email);
+    await page.getByLabel('Password', { exact: true }).fill(password);
+    await page.getByLabel('Confirm', { exact: true }).fill(password);
+    await page.getByRole('button', { name: 'Sign up' }).click();
+    await expect(page.getByRole('alert')).toContainText('Try logging in instead.');
+    await page.getByRole('button', { name: 'Log in' }).first().click();
+    await expect(page).toHaveURL(/\/login$/);
 
     // 7. Forgot password shows neutral confirmation message
     await page.getByRole('button', { name: 'Forgot password?' }).click();
